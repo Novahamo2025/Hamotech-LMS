@@ -1,0 +1,26 @@
+from django.urls import path
+from .views import (
+    StudentDashboardView, StudentAssignmentsView, StudentLeaderboardView,
+    StudentCertificatesView, StudentFeesView, TrainerDashboardView,
+    AdminDashboardView, AdminStudentsListView, AdminCourseBuilderView,
+    PublicWebsiteDataView, PublicContactEnquiryView
+)
+
+urlpatterns = [
+    # Student Views
+    path('student/dashboard/', StudentDashboardView.as_view(), name='student-dashboard'),
+    path('student/assignments/', StudentAssignmentsView.as_view(), name='student-assignments'),
+    path('student/leaderboard/', StudentLeaderboardView.as_view(), name='student-leaderboard'),
+    path('student/certificates/', StudentCertificatesView.as_view(), name='student-certificates'),
+    path('student/fees/', StudentFeesView.as_view(), name='student-fees'),
+    
+    # Trainer & Admin Views
+    path('trainer/dashboard/', TrainerDashboardView.as_view(), name='trainer-dashboard'),
+    path('admin/dashboard/', AdminDashboardView.as_view(), name='admin-dashboard'),
+    path('admin/students/', AdminStudentsListView.as_view(), name='admin-students'),
+    path('admin/course-builder/', AdminCourseBuilderView.as_view(), name='admin-course-builder'),
+
+    # Public Views
+    path('public/website/', PublicWebsiteDataView.as_view(), name='public-website-data'),
+    path('public/contact-enquiry/', PublicContactEnquiryView.as_view(), name='public-contact-enquiry'),
+]

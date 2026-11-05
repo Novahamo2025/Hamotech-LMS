@@ -1,0 +1,151 @@
+from django.test import TestCase
+from django.urls import reverse
+from rest_framework.test import APIClient
+from accounts.models import User
+from courses.models import Course, Module, Topic
+from learning.models import PracticeExercise, GameChallenge, ModuleProgress, TopicProgress
+from assessments.models import MockExam, MockAttempt
+from projects.models import LiveProject, ProjectSubmission
+
+class HamotechLMSAPITests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        # Seed test student
+        self.student = User.objects.create_user(
+            email="ravi@email.com",
+            full_name="Ravi Kumar",
+            password="password123",
+            role="STUDENT"
+        )
+        # Login or authenticate
+        self.client.force_authenticate(user=self.student)
+
+        # Create Course
+        self.course = Course.objects.create(
+            title="Python Programming",
+            slug="python-programming",
+            description="Master Python step-by-step",
+            pass_score_default=70
+        )
+
+        from courses.models import CourseEnrollment
+        CourseEnrollment.objects.create(student=self.student, course=self.course, status='active')
+
+        # Create Modules
+        self.m1 = Module.objects.create(course=self.course, sequence_number=1, name="Basics", pass_mark=70)
+        self.m2 = Module.objects.create(course=self.course, sequence_number=2, name="Control flow", pass_mark=70)
+
+        # Create Topics for Module 1
+        self.t1 = Topic.objects.create(module=self.m1, order_number=1, name="Variables and data types")
+        self.t2 = Topic.objects.create(module=self.m1, order_number=2, name="Input and output")
+
+        # Create Exercise for Topic 1.2
+        self.exercise = PracticeExercise.objects.create(
+            topic=self.t2,
+            sequence_number=2,
+            title="Program 2 · Add two marks",
+            prompt="Read two marks and print sum",
+            sample_input="40\n35",
+            sample_output="75",
+            hidden_tests=[{"input": "50\n50", "expected": "100"}]
+        )
+
+        # Create Mini-game
+        self.game = GameChallenge.objects.create(
+            topic=self.t2,
+            title="Game: Predict output",
+            question="What is printed?",
+            code_snippet='x = "5"\nprint(x + x)',
+            options=["A. 10", "B. 55", "C. Error"],
+            correct_answer="B. 55",
+            points=100
+        )
+
+        # Create Live Project
+        self.project = LiveProject.objects.create(
+            module=self.m1,
+            title="Student Result Report",
+            use_case="Marks analyzer",
+            rubric={"correct_output": 40, "code_clarity": 30, "handles_bad_input": 30}
+        )
+
+        # Create Mock Exam
+        self.mock_exam = MockExam.objects.create(
+            module=self.m1,
+            title="Module 1 mock exam",
+            pass_score=70
+        )
+
+    def test_course_list_api(self):
+        response = self.client.get('/api/courses/')
+        self.assertEqual(response.status_code, 200)
+        self.assertGreaterEqual(len(response.data), 1)
+
+    def test_course_syllabus_landing_api(self):
+        response = self.client.get(f'/api/courses/{self.course.id}/syllabus/')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('course_objective', response.data)
+        self.assertIn('modules', response.data)
+
+    def test_code_sandbox_run_success(self):
+        code = "a = int(input())\nb = int(input())\nprint(a + b)"
+        response = self.client.post(f'/api/learning/exercises/{self.exercise.id}/run/', {
+            'code': code,
+            'input': "40\n35"
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data['success'])
+        self.assertEqual(response.data['stdout'].strip(), "75")
+
+    def test_code_sandbox_submission_and_tests(self):
+        code = "a = int(input())\nb = int(input())\nprint(a + b)"
+        response = self.client.post(f'/api/learning/exercises/{self.exercise.id}/submit/', {
+            'code': code
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['status'], 'passed')
+        self.assertTrue(response.data['passed'])
+
+    def test_mini_game_evaluation(self):
+        response = self.client.post(f'/api/learning/games/{self.game.id}/attempt/', {
+            'selected_answer': 'B. 55',
+            'hints_used': 0
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data['is_correct'])
+        self.assertEqual(response.data['score_awarded'], 100)
+
+    def test_locked_module_state_logic(self):
+        """Screen S27 test: Module 2 must show locked when Module 1 criteria not met."""
+        response = self.client.get(f'/api/learning/modules/{self.m2.id}/locked-state/')
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data['is_locked'])
+        self.assertIn('requirements', response.data)
+        self.assertIn('do_this_next', response.data)
+
+    def test_sequential_unlock_triggers_only_on_mastery(self):
+        """Module 2 unlocks only when score >= 70, project approved, and topics done."""
+        # 1. Complete topics
+        TopicProgress.objects.create(student=self.student, topic=self.t1, is_completed=True)
+        TopicProgress.objects.create(student=self.student, topic=self.t2, is_completed=True)
+
+        # 2. Approve project
+        ProjectSubmission.objects.create(
+            student=self.student,
+            project=self.project,
+            status='approved',
+            score=85
+        )
+
+        # 3. Submit passing mock exam score (75/100)
+        response = self.client.post(f'/api/assessments/mock-exams/{self.mock_exam.id}/submit/', {
+            'score': 75
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data['is_passed'])
+        self.assertTrue(response.data['next_module_unlocked'])
+
+        # Check Module 2 is now unlocked!
+        m2_prog = ModuleProgress.objects.filter(student=self.student, module=self.m2).first()
+        self.assertIsNotNone(m2_prog)
+        self.assertTrue(m2_prog.is_unlocked)
