@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 40" fill="none">
+  <g transform="translate(6, 8)">
+    <text x="2" y="19" fill="#000000" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-weight="700" font-size="19" letter-spacing="-0.5">accenture</text>
+    <path d="M47 3l4 3.5-4 3.5" stroke="#A100FF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </g>
+</svg>

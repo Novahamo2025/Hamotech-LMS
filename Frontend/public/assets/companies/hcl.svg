@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 40" fill="none">
+  <g transform="translate(8, 8)">
+    <rect width="26" height="24" rx="4" fill="#0066B3"/>
+    <text x="5" y="17" fill="#FFFFFF" font-family="sans-serif" font-weight="900" font-size="12" letter-spacing="1">HCL</text>
+    <text x="34" y="18" fill="#111827" font-family="sans-serif" font-weight="800" font-size="16" letter-spacing="0.5">HCLTech</text>
+  </g>
+</svg>

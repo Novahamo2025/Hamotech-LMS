@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 40" fill="none">
+  <g transform="translate(6, 8)">
+    <text x="2" y="20" fill="#007CC3" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-weight="800" font-size="22" letter-spacing="-0.5">Infosys</text>
+    <circle cx="92" cy="18" r="3" fill="#007CC3"/>
+    <text x="98" y="24" fill="#6B7280" font-family="sans-serif" font-weight="600" font-size="6" letter-spacing="0.2">BPM</text>
+  </g>
+</svg>

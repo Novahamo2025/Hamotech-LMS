@@ -269,6 +269,15 @@ class AdminCourseBuilderView(views.APIView):
         """Publish topic/module changes."""
         return Response({"message": "Curriculum changes published successfully!"})
 
+STUDENT_METADATA = {
+    "Karthik M": {"image": "/assets/students/karthik.jpg", "company_logo": "/assets/companies/wipro.svg", "batch": "Full Stack 2025"},
+    "Priya S": {"image": "/assets/students/priya.jpg", "company_logo": "/assets/companies/tcs.svg", "batch": "Python 2025"},
+    "Ravi Kumar": {"image": "/assets/students/ravi.jpg", "company_logo": "/assets/companies/infosys.svg", "batch": "Full Stack 2025"},
+    "Ananya Sharma": {"image": "/assets/students/ananya.jpg", "company_logo": "/assets/companies/accenture.svg", "batch": "Java 2025"},
+    "Rahul Verma": {"image": "/assets/students/rahul.jpg", "company_logo": "/assets/companies/capgemini.svg", "batch": "Java 2025"},
+    "Sneha Reddy": {"image": "/assets/students/sneha.jpg", "company_logo": "/assets/companies/cognizant.svg", "batch": "Testing 2025"},
+}
+
 class PublicWebsiteDataView(views.APIView):
     """
     Screens W1 & W3: Public website stats, hero, and placements.
@@ -278,27 +287,85 @@ class PublicWebsiteDataView(views.APIView):
         brand_name = profile.company_name if profile else "HAMOTECH IT Solutions"
         tagline = profile.tagline if profile else "Software Training and Coaching Institute"
 
+        COURSE_METADATA = {
+            "python-programming": {
+                "image": "/assets/courses/python.jpg",
+                "badge": "Bestseller",
+                "rating": "4.9",
+                "students_count": "1,450+",
+                "skills": ["Python 3", "Django", "PostgreSQL", "REST API"],
+                "level": "Beginner to Advanced",
+                "tagline": "Master Python, OOP, Django REST Framework and real database projects."
+            },
+            "full-stack-development": {
+                "image": "/assets/courses/fullstack.jpg",
+                "badge": "Highest Placement",
+                "rating": "4.9",
+                "students_count": "2,100+",
+                "skills": ["React 19", "Node.js", "Express", "MongoDB", "Tailwind"],
+                "level": "Job Ready Track",
+                "tagline": "End-to-end full stack web applications with modern frontend and scalable backends."
+            },
+            "java-programming": {
+                "image": "/assets/courses/java.jpg",
+                "badge": "Enterprise Pick",
+                "rating": "4.8",
+                "students_count": "980+",
+                "skills": ["Java 21", "Spring Boot", "Hibernate", "Microservices"],
+                "level": "Intermediate",
+                "tagline": "Enterprise Java systems, microservices architecture and cloud-ready APIs."
+            },
+            "software-testing": {
+                "image": "/assets/courses/testing.jpg",
+                "badge": "Fastest Hiring",
+                "rating": "4.8",
+                "students_count": "820+",
+                "skills": ["Manual QA", "Selenium", "Postman API", "JIRA"],
+                "level": "Beginner Friendly",
+                "tagline": "Automation test suites, Selenium WebDriver, API testing and defect life cycle."
+            },
+        }
+
         courses = Course.objects.filter(is_active=True, is_popular=True).order_by('id')
-        popular_courses_data = [
-            {
+        popular_courses_data = []
+        for c in courses:
+            meta = COURSE_METADATA.get(c.slug, {
+                "image": f"/assets/courses/{c.slug}.jpg",
+                "badge": "Trending",
+                "rating": "4.8",
+                "students_count": "500+",
+                "skills": ["Software Engineering"],
+                "level": "All Levels",
+                "tagline": "Comprehensive hands-on training with mentor feedback."
+            })
+            popular_courses_data.append({
                 "id": c.id,
                 "title": c.title,
                 "slug": c.slug,
                 "duration": c.duration_text,
                 "icon_letter": c.icon_letter,
-                "color": "red"
-            }
-            for c in courses
-        ]
+                "color": "red",
+                "image": meta["image"],
+                "badge": meta["badge"],
+                "rating": meta["rating"],
+                "students_count": meta["students_count"],
+                "skills": meta["skills"],
+                "level": meta["level"],
+                "tagline": meta["tagline"],
+            })
 
         placements_records = PlacementRecord.objects.all()[:6]
         recent_placed = [
             {
+                "id": p.id,
                 "name": p.student_name,
                 "company": p.company,
                 "package": p.lpa_package,
                 "initials": p.avatar_initials,
-                "role": p.role
+                "role": p.role,
+                "image": STUDENT_METADATA.get(p.student_name, {}).get("image", "/assets/students/karthik.jpg"),
+                "company_logo": STUDENT_METADATA.get(p.student_name, {}).get("company_logo", ""),
+                "batch": STUDENT_METADATA.get(p.student_name, {}).get("batch", "Cohort 2025"),
             }
             for p in placements_records
         ]
@@ -360,7 +427,10 @@ class PublicPlacementsPageView(views.APIView):
                     "company": p.company,
                     "package": p.lpa_package,
                     "role": p.role,
-                    "initials": p.avatar_initials
+                    "initials": p.avatar_initials,
+                    "image": STUDENT_METADATA.get(p.student_name, {}).get("image", "/assets/students/karthik.jpg"),
+                    "company_logo": STUDENT_METADATA.get(p.student_name, {}).get("company_logo", ""),
+                    "batch": STUDENT_METADATA.get(p.student_name, {}).get("batch", "Cohort 2025"),
                 }
                 for p in placements_records
             ],

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 40" fill="none">
+  <g transform="translate(8, 7)">
+    <!-- Wipro Multi-color Dots Cluster -->
+    <circle cx="8" cy="13" r="3.2" fill="#E41B13"/>
+    <circle cx="14" cy="7" r="2.8" fill="#F37021"/>
+    <circle cx="21" cy="9" r="3.2" fill="#F8B133"/>
+    <circle cx="24" cy="16" r="3" fill="#78BE20"/>
+    <circle cx="19" cy="22" r="3.2" fill="#009A44"/>
+    <circle cx="11" cy="21" r="2.8" fill="#0072CE"/>
+    <circle cx="15" cy="14" r="2" fill="#683995"/>
+    <text x="36" y="19" fill="#1E293B" font-family="sans-serif" font-weight="800" font-size="18" letter-spacing="-0.5">wipro</text>
+  </g>
+</svg>

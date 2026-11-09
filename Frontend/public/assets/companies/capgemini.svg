@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 40" fill="none">
+  <g transform="translate(6, 8)">
+    <!-- Capgemini Spade -->
+    <path d="M14 6C11 11 7 14 7 17a6 6 0 0 0 11 3.5A6 6 0 0 0 21 17c0-3-4-6-7-11z" fill="#0070AD"/>
+    <path d="M12 21h4v4h-4z" fill="#0070AD"/>
+    <text x="28" y="19" fill="#1F2532" font-family="sans-serif" font-weight="800" font-size="15" letter-spacing="-0.3">Capgemini</text>
+  </g>
+</svg>
