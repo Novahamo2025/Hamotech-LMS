@@ -8,7 +8,7 @@ from learning.models import PracticeExercise, CodeAttempt, GameChallenge, GameAt
 from assessments.models import MCQSet, Question, PracticeAttempt, MockExam, MockAttempt
 from projects.models import LiveProject, ProjectSubmission
 from support.models import VideoResource, DoubtTicket, Notification, Feedback
-from operations.models import FeeRecord, FeeInstalment, Certificate, Assignment, PlacementRecord
+from operations.models import FeeRecord, FeeInstalment, Certificate, Assignment, PlacementRecord, InstituteProfile
 
 class Command(BaseCommand):
     help = "Seeds database with comprehensive Hamotech LMS data matching PRD and 36-screen mockups"
@@ -494,6 +494,55 @@ class Command(BaseCommand):
                 "certificate_id": "HAMO-PY-2026-098",
                 "status": "earned",
                 "issued_at": timezone.now()
+            }
+        )
+
+        # 17. Seed Modules for Full Stack Development (Matches Screen W2)
+        fs_modules_data = [
+            ("Programming basics", 6),
+            ("Web development", 8),
+            ("Databases", 6),
+            ("Django and projects", 9)
+        ]
+        for seq, (m_name, t_count) in enumerate(fs_modules_data, start=1):
+            fs_mod, _ = Module.objects.get_or_create(
+                course=course_fs,
+                sequence_number=seq,
+                defaults={"name": m_name, "pass_mark": 70}
+            )
+            # Create placeholder topics
+            if fs_mod.topics.count() < t_count:
+                for t_num in range(fs_mod.topics.count() + 1, t_count + 1):
+                    Topic.objects.create(
+                        module=fs_mod,
+                        order_number=t_num,
+                        name=f"{m_name} Topic {t_num}",
+                        summary=f"Core concepts of {m_name}"
+                    )
+
+        # 18. Institute Profile (Matches Screens W1, W3, W4)
+        InstituteProfile.objects.get_or_create(
+            id=1,
+            defaults={
+                "company_name": "HAMOTECH IT Solutions",
+                "tagline": "Software Training and Coaching Institute",
+                "badge_text": "Software training and coaching",
+                "hero_title": "Learn. Build. Get hired.",
+                "hero_subtitle": "Live classes, real projects, mentor support and placement training.",
+                "students_trained": "500+",
+                "hiring_partners_count": "50+",
+                "placement_rate": "90%",
+                "years_experience": "8+",
+                "highest_package": "Rs. 12 LPA",
+                "companies_visited": "50+",
+                "hiring_partners_list": [
+                    "TCS", "Infosys", "Wipro", "Cognizant",
+                    "HCL", "Accenture", "Tech Mahindra", "Capgemini"
+                ],
+                "address": "Plot 42, Hitech City Main Road, Madhapur, Hyderabad, Telangana 500081",
+                "phone": "+91 98765 43210 / 040-23456789",
+                "email": "admissions@hamotech.com",
+                "map_location_url": "https://maps.google.com/?q=Hitech+City+Hyderabad"
             }
         )
 

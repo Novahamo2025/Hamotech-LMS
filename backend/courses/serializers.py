@@ -166,14 +166,30 @@ class CourseDetailSerializer(serializers.ModelSerializer):
     modules = ModuleListSerializer(many=True, read_only=True)
     is_enrolled = serializers.SerializerMethodField()
     overall_progress = serializers.SerializerMethodField()
+    syllabus_summary = serializers.SerializerMethodField()
 
     class Meta:
         model = Course
         fields = [
             'id', 'title', 'slug', 'description', 'duration_text', 'category',
-            'tools_learned', 'fee_amount', 'pass_score_default', 'is_popular',
-            'icon_letter', 'batches', 'modules', 'is_enrolled', 'overall_progress'
+            'tools_learned', 'fee_amount', 'emi_available', 'is_live_plus_recorded',
+            'brochure_file', 'trainer_name', 'trainer_experience',
+            'pass_score_default', 'is_popular', 'icon_letter',
+            'batches', 'modules', 'syllabus_summary', 'is_enrolled', 'overall_progress'
         ]
+
+    def get_syllabus_summary(self, obj):
+        result = []
+        for mod in obj.modules.all().order_by('sequence_number'):
+            result.append({
+                "module_id": mod.id,
+                "sequence_number": mod.sequence_number,
+                "name": mod.name,
+                "title": f"Module {mod.sequence_number} · {mod.name}",
+                "topic_count": mod.topics.count(),
+                "topic_count_text": f"{mod.topics.count()} topics"
+            })
+        return result
 
     def get_is_enrolled(self, obj):
         return CourseListSerializer(context=self.context).get_is_enrolled(obj)

@@ -1,5 +1,8 @@
 from rest_framework import serializers
-from .models import FeeRecord, FeeInstalment, Certificate, Assignment, PlacementRecord
+from .models import (
+    FeeRecord, FeeInstalment, Certificate, Assignment,
+    PlacementRecord, ContactEnquiry, InstituteProfile
+)
 
 class FeeInstalmentSerializer(serializers.ModelSerializer):
     class Meta:
@@ -34,3 +37,25 @@ class PlacementRecordSerializer(serializers.ModelSerializer):
     class Meta:
         model = PlacementRecord
         fields = ['id', 'student_name', 'company', 'lpa_package', 'role', 'avatar_initials']
+
+class ContactEnquirySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ContactEnquiry
+        fields = ['id', 'name', 'mobile', 'course_interested', 'message', 'status', 'created_at']
+        read_only_fields = ['id', 'status', 'created_at']
+
+    def validate_name(self, value):
+        if not value or len(value.strip()) < 2:
+            raise serializers.ValidationError("Please provide your full name.")
+        return value.strip()
+
+    def validate_mobile(self, value):
+        cleaned = value.strip().replace(' ', '').replace('-', '')
+        if len(cleaned) < 10:
+            raise serializers.ValidationError("Please enter a valid 10-digit mobile number.")
+        return value.strip()
+
+class InstituteProfileSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = InstituteProfile
+        fields = '__all__'

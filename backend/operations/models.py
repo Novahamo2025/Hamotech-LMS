@@ -82,3 +82,53 @@ class PlacementRecord(models.Model):
 
     def __str__(self):
         return f"{self.student_name} - {self.company} ({self.lpa_package})"
+
+class ContactEnquiry(models.Model):
+    STATUS_CHOICES = (
+        ('new', 'New'),
+        ('contacted', 'Contacted'),
+        ('converted', 'Converted'),
+        ('closed', 'Closed'),
+    )
+    name = models.CharField(max_length=150)
+    mobile = models.CharField(max_length=20)
+    course_interested = models.CharField(max_length=150, default="Full Stack Development")
+    message = models.TextField(blank=True, default='')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='new')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"Enquiry #{self.id} from {self.name} ({self.mobile}) - {self.course_interested}"
+
+class InstituteProfile(models.Model):
+    company_name = models.CharField(max_length=150, default="HAMOTECH IT Solutions")
+    tagline = models.CharField(max_length=255, default="Software Training and Coaching Institute")
+    badge_text = models.CharField(max_length=100, default="Software training and coaching")
+    hero_title = models.CharField(max_length=200, default="Learn. Build. Get hired.")
+    hero_subtitle = models.TextField(default="Live classes, real projects, mentor support and placement training.")
+    
+    # Trust statistics (Screen W1)
+    students_trained = models.CharField(max_length=50, default="500+")
+    hiring_partners_count = models.CharField(max_length=50, default="50+")
+    placement_rate = models.CharField(max_length=50, default="90%")
+    years_experience = models.CharField(max_length=50, default="8+")
+    
+    # Placements page stats (Screen W3)
+    highest_package = models.CharField(max_length=50, default="Rs. 12 LPA")
+    companies_visited = models.CharField(max_length=50, default="50+")
+    hiring_partners_list = models.JSONField(
+        default=list,
+        help_text="e.g. ['TCS', 'Infosys', 'Wipro', 'Cognizant', 'HCL', 'Accenture', 'Tech Mahindra', 'Capgemini']"
+    )
+
+    # Contact Info (Screen W4)
+    address = models.TextField(default="Plot 42, Hitech City Main Road, Madhapur, Hyderabad, Telangana 500081")
+    phone = models.CharField(max_length=100, default="+91 98765 43210 / 040-23456789")
+    email = models.EmailField(default="admissions@hamotech.com")
+    map_location_url = models.URLField(default="https://maps.google.com/?q=Hitech+City+Hyderabad")
+
+    def __str__(self):
+        return f"{self.company_name} - Settings"

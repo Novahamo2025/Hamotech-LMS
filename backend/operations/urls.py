@@ -3,7 +3,8 @@ from .views import (
     StudentDashboardView, StudentAssignmentsView, StudentLeaderboardView,
     StudentCertificatesView, StudentFeesView, TrainerDashboardView,
     AdminDashboardView, AdminStudentsListView, AdminCourseBuilderView,
-    PublicWebsiteDataView, PublicContactEnquiryView
+    PublicWebsiteDataView, PublicContactEnquiryView,
+    PublicPlacementsPageView, PublicContactPageView
 )
 
 urlpatterns = [
@@ -20,7 +21,10 @@ urlpatterns = [
     path('admin/students/', AdminStudentsListView.as_view(), name='admin-students'),
     path('admin/course-builder/', AdminCourseBuilderView.as_view(), name='admin-course-builder'),
 
-    # Public Views
+    # Public Website Views (W1, W3, W4)
     path('public/website/', PublicWebsiteDataView.as_view(), name='public-website-data'),
+    path('public/home/', PublicWebsiteDataView.as_view(), name='public-home-data'),
+    path('public/placements/', PublicPlacementsPageView.as_view(), name='public-placements-data'),
+    path('public/contact/', PublicContactPageView.as_view(), name='public-contact-page'),
     path('public/contact-enquiry/', PublicContactEnquiryView.as_view(), name='public-contact-enquiry'),
 ]

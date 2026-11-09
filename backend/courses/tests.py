@@ -149,3 +149,45 @@ class HamotechLMSAPITests(TestCase):
         m2_prog = ModuleProgress.objects.filter(student=self.student, module=self.m2).first()
         self.assertIsNotNone(m2_prog)
         self.assertTrue(m2_prog.is_unlocked)
+
+    def test_public_website_home_api(self):
+        """Screen W1: Home page must return hero, trust metrics, and popular courses."""
+        response = self.client.get('/api/operations/public/home/')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('hero', response.data)
+        self.assertIn('trust_stats', response.data)
+        self.assertIn('popular_courses', response.data)
+
+    def test_public_course_detail_api(self):
+        """Screen W2: Course detail must return tools, fees, and syllabus modules summary."""
+        response = self.client.get(f'/api/courses/{self.course.slug}/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['title'], self.course.title)
+        self.assertIn('syllabus_summary', response.data)
+        self.assertIn('tools_learned', response.data)
+
+    def test_public_placements_api(self):
+        """Screen W3: Placements must return placement rate, highest package, and alumni cards."""
+        from operations.models import PlacementRecord
+        PlacementRecord.objects.create(
+            student_name="Test Student", company="Infosys", lpa_package="6.5 LPA", role="Developer"
+        )
+        response = self.client.get('/api/operations/public/placements/')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('stats', response.data)
+        self.assertIn('recently_placed', response.data)
+        self.assertGreaterEqual(len(response.data['recently_placed']), 1)
+
+    def test_public_contact_enquiry_api(self):
+        """Screen W4: Contact form must save enquiry to DB and return confirmation."""
+        payload = {
+            'name': 'Pooja Sharma',
+            'mobile': '9876543210',
+            'course_interested': 'Full Stack Development',
+            'message': 'Looking for morning batch'
+        }
+        response = self.client.post('/api/operations/public/contact/', payload, format='json')
+        self.assertEqual(response.status_code, 201)
+        self.assertIn('enquiry_id', response.data)
+        from operations.models import ContactEnquiry
+        self.assertTrue(ContactEnquiry.objects.filter(mobile='9876543210').exists())

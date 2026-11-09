@@ -1,8 +1,14 @@
 from rest_framework import status, views
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
-from .models import FeeRecord, FeeInstalment, Certificate, Assignment, PlacementRecord
-from .serializers import FeeRecordSerializer, CertificateSerializer, AssignmentSerializer, PlacementRecordSerializer
+from .models import (
+    FeeRecord, FeeInstalment, Certificate, Assignment,
+    PlacementRecord, ContactEnquiry, InstituteProfile
+)
+from .serializers import (
+    FeeRecordSerializer, CertificateSerializer, AssignmentSerializer,
+    PlacementRecordSerializer, ContactEnquirySerializer
+)
 from accounts.models import User
 from courses.models import Course, Batch, Module, Topic
 
@@ -268,49 +274,134 @@ class PublicWebsiteDataView(views.APIView):
     Screens W1 & W3: Public website stats, hero, and placements.
     """
     def get(self, request):
+        profile = InstituteProfile.objects.first()
+        brand_name = profile.company_name if profile else "HAMOTECH IT Solutions"
+        tagline = profile.tagline if profile else "Software Training and Coaching Institute"
+
+        courses = Course.objects.filter(is_active=True, is_popular=True).order_by('id')
+        popular_courses_data = [
+            {
+                "id": c.id,
+                "title": c.title,
+                "slug": c.slug,
+                "duration": c.duration_text,
+                "icon_letter": c.icon_letter,
+                "color": "red"
+            }
+            for c in courses
+        ]
+
+        placements_records = PlacementRecord.objects.all()[:6]
+        recent_placed = [
+            {
+                "name": p.student_name,
+                "company": p.company,
+                "package": p.lpa_package,
+                "initials": p.avatar_initials,
+                "role": p.role
+            }
+            for p in placements_records
+        ]
+
+        hiring_partners = profile.hiring_partners_list if (profile and profile.hiring_partners_list) else [
+            "TCS", "Infosys", "Wipro", "Cognizant", "HCL", "Accenture"
+        ]
+
         return Response({
-            "brand": "HAMOTECH IT Solutions",
-            "tagline": "Software Training and Coaching Institute",
+            "brand": brand_name,
+            "tagline": tagline,
             "hero": {
-                "badge": "Software training and coaching",
-                "title": "Learn. Build. Get hired.",
-                "subtitle": "Live classes, real projects, mentor support and placement training."
+                "badge": profile.badge_text if profile else "Software training and coaching",
+                "title": profile.hero_title if profile else "Learn. Build. Get hired.",
+                "subtitle": profile.hero_subtitle if profile else "Live classes, real projects, mentor support and placement training."
             },
             "trust_stats": {
-                "students_trained": "500+",
-                "hiring_partners": "50+",
-                "placement_rate": "90%",
-                "years_experience": "8+"
+                "students_trained": profile.students_trained if profile else "500+",
+                "hiring_partners": profile.hiring_partners_count if profile else "50+",
+                "placement_rate": profile.placement_rate if profile else "90%",
+                "years_experience": profile.years_experience if profile else "8+"
             },
-            "popular_courses": [
-                {"title": "Full Stack Development", "duration": "6 months", "color": "red"},
-                {"title": "Python and Data Science", "duration": "4 months", "color": "red"},
-                {"title": "Java Programming", "duration": "4 months", "color": "red"},
-                {"title": "Software Testing", "duration": "3 months", "color": "red"}
+            "trust_stats_items": [
+                {"key": "students", "letter": "S", "label": "Students trained", "value": profile.students_trained if profile else "[500+]"},
+                {"key": "partners", "letter": "H", "label": "Hiring partners", "value": profile.hiring_partners_count if profile else "[50+]"},
+                {"key": "rate", "letter": "P", "label": "Placement rate", "value": profile.placement_rate if profile else "[90%]"},
+                {"key": "experience", "letter": "Y", "label": "Years of experience", "value": profile.years_experience if profile else "[8+]"}
             ],
+            "popular_courses": popular_courses_data,
             "placements": {
-                "highest_package": "Rs. 12 LPA",
-                "placement_rate": "90%",
-                "companies_visited": "50+",
-                "recent_placed": [
-                    {"name": "Ravi Kumar", "company": "Infosys", "package": "6.5 LPA", "initials": "RK"},
-                    {"name": "Priya S", "company": "TCS", "package": "7.2 LPA", "initials": "PS"},
-                    {"name": "Karthik M", "company": "Wipro", "package": "5.8 LPA", "initials": "KM"}
-                ],
-                "hiring_partners": ["TCS", "Infosys", "Wipro", "Cognizant", "HCL", "Accenture"]
+                "highest_package": profile.highest_package if profile else "Rs. 12 LPA",
+                "placement_rate": profile.placement_rate if profile else "90%",
+                "companies_visited": profile.companies_visited if profile else "50+",
+                "recent_placed": recent_placed,
+                "hiring_partners": hiring_partners
             }
         })
 
-class PublicContactEnquiryView(views.APIView):
+class PublicPlacementsPageView(views.APIView):
     """
-    Screen W4: Contact page enquiry form.
+    Screen W3: Placements page.
+    Placement results, recent offers, and hiring partners.
     """
-    def post(self, request):
-        name = request.data.get('name')
-        mobile = request.data.get('mobile')
-        course = request.data.get('course_interested', 'Full Stack Development')
+    def get(self, request):
+        profile = InstituteProfile.objects.first()
+        placements_records = PlacementRecord.objects.all().order_by('-id')
         
         return Response({
-            "message": "Thank you! Our coaching counselor will call you within 2 hours to book your free demo.",
-            "enquiry_received": {"name": name, "mobile": mobile, "course": course}
-        }, status=status.HTTP_201_CREATED)
+            "title": "Placements that change careers",
+            "stats": {
+                "placement_rate": profile.placement_rate if profile else "90%",
+                "highest_package": profile.highest_package if profile else "Rs. 12 LPA",
+                "companies_visited": profile.companies_visited if profile else "50+"
+            },
+            "recently_placed": [
+                {
+                    "id": p.id,
+                    "name": p.student_name,
+                    "company": p.company,
+                    "package": p.lpa_package,
+                    "role": p.role,
+                    "initials": p.avatar_initials
+                }
+                for p in placements_records
+            ],
+            "hiring_partners": profile.hiring_partners_list if (profile and profile.hiring_partners_list) else [
+                "TCS", "Infosys", "Wipro", "Cognizant", "HCL", "Accenture", "Tech Mahindra", "Capgemini"
+            ]
+        })
+
+class PublicContactPageView(views.APIView):
+    """
+    Screen W4: Contact page (GET contact info + POST send enquiry).
+    """
+    def get(self, request):
+        profile = InstituteProfile.objects.first()
+        available_courses = Course.objects.filter(is_active=True).values('id', 'title', 'slug')
+
+        return Response({
+            "title": "Talk to us",
+            "address": profile.address if profile else "Plot 42, Hitech City Main Road, Madhapur, Hyderabad, Telangana 500081",
+            "phone": profile.phone if profile else "+91 98765 43210 / 040-23456789",
+            "email": profile.email if profile else "admissions@hamotech.com",
+            "map_location_url": profile.map_location_url if profile else "https://maps.google.com/?q=Hitech+City+Hyderabad",
+            "courses_options": list(available_courses)
+        })
+
+    def post(self, request):
+        serializer = ContactEnquirySerializer(data=request.data)
+        if serializer.is_valid():
+            enquiry = serializer.save()
+            return Response({
+                "message": "Thank you! Our counseling team will call you within 2 hours to confirm your demo session.",
+                "enquiry_id": enquiry.id,
+                "status": "success",
+                "data": serializer.data
+            }, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+class PublicContactEnquiryView(views.APIView):
+    """
+    Backwards-compatible legacy route for Contact enquiry.
+    """
+    def post(self, request):
+        view = PublicContactPageView()
+        return view.post(request)

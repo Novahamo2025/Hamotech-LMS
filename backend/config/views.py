@@ -13,9 +13,12 @@ def api_root_view(request):
         "version": "1.0.0",
         "endpoints": {
             "public_website": {
-                "website_data": "/api/operations/public/website/",
+                "home_page_w1": "/api/operations/public/home/",
+                "course_detail_w2": "/api/courses/full-stack-development/",
+                "placements_page_w3": "/api/operations/public/placements/",
+                "contact_page_w4": "/api/operations/public/contact/",
                 "course_catalog": "/api/courses/",
-                "course_detail": "/api/courses/python-programming/",
+                "website_data": "/api/operations/public/website/",
                 "contact_enquiry": "/api/operations/public/contact-enquiry/"
             },
             "auth": {
@@ -175,9 +178,11 @@ def api_root_view(request):
                     <div class="card-title">Public Website (W1 - W4)</div>
                 </div>
                 <ul class="endpoint-list">
-                    <li class="endpoint-item"><span class="ep-label">W1 / W3 Home & Placements:</span> <a class="ep-link" href="/api/operations/public/website/" target="_blank">/api/operations/public/website/</a></li>
-                    <li class="endpoint-item"><span class="ep-label">W2 Courses Catalog:</span> <a class="ep-link" href="/api/courses/" target="_blank">/api/courses/</a></li>
-                    <li class="endpoint-item"><span class="ep-label">W2 Python Detail:</span> <a class="ep-link" href="/api/courses/python-programming/" target="_blank">/api/courses/python-programming/</a></li>
+                    <li class="endpoint-item"><span class="ep-label">W1 Home Page:</span> <a class="ep-link" href="/api/operations/public/home/" target="_blank">/api/operations/public/home/</a></li>
+                    <li class="endpoint-item"><span class="ep-label">W2 Course Detail (Full Stack):</span> <a class="ep-link" href="/api/courses/full-stack-development/" target="_blank">/api/courses/full-stack-development/</a></li>
+                    <li class="endpoint-item"><span class="ep-label">W3 Placements Page:</span> <a class="ep-link" href="/api/operations/public/placements/" target="_blank">/api/operations/public/placements/</a></li>
+                    <li class="endpoint-item"><span class="ep-label">W4 Contact & Enquiry:</span> <a class="ep-link" href="/api/operations/public/contact/" target="_blank">/api/operations/public/contact/</a></li>
+                    <li class="endpoint-item"><span class="ep-label">Course Catalog:</span> <a class="ep-link" href="/api/courses/" target="_blank">/api/courses/</a></li>
                     <li class="endpoint-item"><span class="ep-label">S18 Current User Profile:</span> <a class="ep-link" href="/api/auth/me/" target="_blank">/api/auth/me/</a></li>
                 </ul>
             </div>
