@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   TrendingUp,
   Building2,
@@ -41,6 +42,15 @@ const COMPANY_LOGOS: Record<string, { logo: string; name: string }> = {
 export const PlacementsPage: React.FC = () => {
   const [data, setData] = useState<PlacementsPageData | null>(null);
   const [loading, setLoading] = useState(true);
+  const location = useLocation();
+
+  useEffect(() => {
+    if (location.pathname === '/success-stories') {
+      setTimeout(() => {
+        document.getElementById('success-stories')?.scrollIntoView({ behavior: 'smooth' });
+      }, 150);
+    }
+  }, [location.pathname]);
 
   useEffect(() => {
     publicService.getPlacements()
@@ -146,7 +156,7 @@ export const PlacementsPage: React.FC = () => {
       </div>
 
       {/* Recently Placed Alumni Cards with REAL STUDENT IMAGES */}
-      <div className="space-y-6">
+      <div id="success-stories" className="space-y-6 scroll-mt-24">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-[#E52320] block mb-1">
