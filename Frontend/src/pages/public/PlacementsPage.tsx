@@ -3,11 +3,9 @@ import { useLocation } from 'react-router-dom';
 import {
   TrendingUp,
   Building2,
-  Award,
   CheckCircle2,
   Sparkles,
   Briefcase,
-  Users,
   ArrowUpRight,
   ShieldCheck
 } from 'lucide-react';
@@ -23,19 +21,19 @@ const STUDENT_IMAGES: Record<string, string> = {
   'Sneha Reddy': '/assets/students/sneha.jpg',
 };
 
-// Mapping of company names to their official SVG logos
+// Mapping of company names to their official authentic vector logos
 const COMPANY_LOGOS: Record<string, { logo: string; name: string }> = {
   'TCS': { logo: '/assets/companies/tcs.svg', name: 'Tata Consultancy Services' },
   'Tata Consultancy Services': { logo: '/assets/companies/tcs.svg', name: 'Tata Consultancy Services' },
-  'Infosys': { logo: '/assets/companies/infosys.svg', name: 'Infosys BPM' },
-  'Wipro': { logo: '/assets/companies/wipro.svg', name: 'Wipro Limited' },
-  'Cognizant': { logo: '/assets/companies/cognizant.svg', name: 'Cognizant Technology' },
+  'Infosys': { logo: '/assets/companies/infosys.svg', name: 'Infosys' },
+  'Wipro': { logo: '/assets/companies/wipro.svg', name: 'Wipro' },
+  'Cognizant': { logo: '/assets/companies/cognizant.svg', name: 'Cognizant' },
   'HCL': { logo: '/assets/companies/hcl.svg', name: 'HCLTech' },
   'HCLTech': { logo: '/assets/companies/hcl.svg', name: 'HCLTech' },
   'Accenture': { logo: '/assets/companies/accenture.svg', name: 'Accenture' },
   'Tech Mahindra': { logo: '/assets/companies/tech-mahindra.svg', name: 'Tech Mahindra' },
   'Capgemini': { logo: '/assets/companies/capgemini.svg', name: 'Capgemini' },
-  'Zoho': { logo: '/assets/companies/zoho.svg', name: 'Zoho Corporation' },
+  'Zoho': { logo: '/assets/companies/zoho.svg', name: 'Zoho' },
   'Amazon': { logo: '/assets/companies/amazon.svg', name: 'Amazon' },
 };
 
@@ -156,7 +154,7 @@ export const PlacementsPage: React.FC = () => {
       </div>
 
       {/* Recently Placed Alumni Cards with REAL STUDENT IMAGES */}
-      <div id="success-stories" className="space-y-6 scroll-mt-24">
+      <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-[#E52320] block mb-1">
@@ -173,7 +171,6 @@ export const PlacementsPage: React.FC = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {data?.recently_placed.map((alumnus) => {
-            // Resolve photo and company logo
             const studentImg = alumnus.image || STUDENT_IMAGES[alumnus.name] || '/assets/students/karthik.jpg';
             const companyMeta = COMPANY_LOGOS[alumnus.company];
             const companyLogo = alumnus.company_logo || companyMeta?.logo || '';
@@ -220,11 +217,11 @@ export const PlacementsPage: React.FC = () => {
                   </div>
 
                   {/* Company & Offer Details Card */}
-                  <div className="mt-5 p-3.5 rounded-xl bg-gray-50/80 border border-gray-100 flex items-center justify-between gap-3">
+                  <div className="mt-5 p-3 rounded-xl bg-gray-50/80 border border-gray-100 flex items-center justify-between gap-3">
                     {/* Company Logo & Name */}
                     <div className="flex items-center gap-2.5 min-w-0">
                       {companyLogo ? (
-                        <div className="h-7 w-20 flex items-center shrink-0 bg-white px-2 py-1 rounded-lg border border-gray-100 shadow-2xs">
+                        <div className="h-8 w-24 flex items-center justify-center shrink-0 bg-white px-2 py-1 rounded-lg border border-gray-100 shadow-2xs">
                           <img
                             src={companyLogo}
                             alt={alumnus.company}
@@ -264,7 +261,7 @@ export const PlacementsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Hiring Partners Section WITH OFFICIAL COMPANY LOGOS */}
+      {/* Hiring Partners Section WITH OFFICIAL COLOR LOGOS */}
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
           <div>
@@ -291,16 +288,15 @@ export const PlacementsPage: React.FC = () => {
               return (
                 <div
                   key={idx}
-                  className="p-5 rounded-2xl bg-white border border-gray-200 hover:border-red-200 hover:shadow-lg transition-all duration-200 flex flex-col items-center justify-center gap-3 text-center group cursor-pointer"
+                  className="p-6 rounded-2xl bg-white border border-gray-200 hover:border-red-200 hover:shadow-lg transition-all duration-200 flex flex-col items-center justify-center gap-3 text-center group cursor-pointer"
                 >
-                  {/* Company Logo Display */}
-                  <div className="h-10 w-full flex items-center justify-center px-2">
+                  {/* Company Logo Display with True Brand Colors */}
+                  <div className="h-12 w-full flex items-center justify-center px-3">
                     <img
                       src={logoUrl}
                       alt={displayName}
-                      className="max-h-9 max-w-full object-contain filter grayscale group-hover:grayscale-0 transition-all duration-300"
+                      className="max-h-10 max-w-full object-contain transition-transform duration-300 group-hover:scale-105"
                       onError={(e) => {
-                        // Fallback in case SVG not found
                         const target = e.target as HTMLImageElement;
                         target.style.display = 'none';
                       }}
