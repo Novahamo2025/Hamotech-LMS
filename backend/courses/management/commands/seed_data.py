@@ -663,20 +663,20 @@ class Command(BaseCommand):
                 "badge_text": "Software training and coaching",
                 "hero_title": "Learn. Build. Get hired.",
                 "hero_subtitle": "Live classes, real projects, mentor support and placement training.",
-                "students_trained": "500+",
+                "students_trained": "1000+",
                 "hiring_partners_count": "50+",
                 "placement_rate": "90%",
-                "years_experience": "8+",
+                "years_experience": "10+",
                 "highest_package": "Rs. 12 LPA",
                 "companies_visited": "50+",
                 "hiring_partners_list": [
                     "TCS", "Infosys", "Wipro", "Cognizant",
                     "HCL", "Accenture", "Tech Mahindra", "Capgemini"
                 ],
-                "address": "Plot 42, Hitech City Main Road, Madhapur, Hyderabad, Telangana 500081",
-                "phone": "+91 98765 43210 / 040-23456789",
-                "email": "admissions@hamotech.com",
-                "map_location_url": "https://maps.google.com/?q=Hitech+City+Hyderabad"
+                "address": "Guduvanchery, Chennai, Tamil Nadu – 603202",
+                "phone": "+91 9884166198",
+                "email": "hamotechitsolution@gmail.com",
+                "map_location_url": "https://maps.app.goo.gl/gFyQ6qD1h1Egod1N6"
             }
         )
 

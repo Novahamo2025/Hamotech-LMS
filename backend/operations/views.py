@@ -796,10 +796,10 @@ class PublicContactPageView(views.APIView):
 
         return Response({
             "title": "Talk to us",
-            "address": profile.address if profile else "Plot 42, Hitech City Main Road, Madhapur, Hyderabad, Telangana 500081",
-            "phone": profile.phone if profile else "+91 98765 43210 / 040-23456789",
-            "email": profile.email if profile else "admissions@hamotech.com",
-            "map_location_url": profile.map_location_url if profile else "https://maps.google.com/?q=Hitech+City+Hyderabad",
+            "address": profile.address if profile else "Guduvanchery, Chennai, Tamil Nadu – 603202",
+            "phone": profile.phone if profile else "+91 9884166198",
+            "email": profile.email if profile else "hamotechitsolution@gmail.com",
+            "map_location_url": profile.map_location_url if profile else "https://maps.app.goo.gl/gFyQ6qD1h1Egod1N6",
             "courses_options": list(available_courses)
         })
 

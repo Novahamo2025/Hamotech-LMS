@@ -11,6 +11,7 @@ import { ProtectedRoute } from './ProtectedRoute';
 import { HomePage } from '../pages/public/HomePage';
 import { CourseDetailPage } from '../pages/public/CourseDetailPage';
 import { PlacementsPage } from '../pages/public/PlacementsPage';
+import { AboutPage } from '../pages/public/AboutPage';
 import { ContactPage } from '../pages/public/ContactPage';
 
 // Auth Pages (Screens S01, S02, S26)
@@ -69,6 +70,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="/courses/:courseSlug" element={<CourseDetailPage />} />
         <Route path="/placements" element={<PlacementsPage />} />
         <Route path="/success-stories" element={<PlacementsPage />} />
+        <Route path="/about" element={<AboutPage />} />
         <Route path="/contact" element={<ContactPage />} />
       </Route>
 
