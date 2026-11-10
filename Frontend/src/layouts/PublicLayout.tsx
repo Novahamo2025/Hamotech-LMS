@@ -99,7 +99,9 @@ export const PublicLayout: React.FC = () => {
           <nav className="hidden lg:flex items-center gap-7 text-sm font-semibold text-[#4B5563]">
             {navLinks.map((link) => {
               const isActive =
-                link.path.startsWith('/#')
+                link.path === '/'
+                  ? location.pathname === '/' && (!location.hash || location.hash === '' || location.hash === '#')
+                  : link.path.startsWith('/#')
                   ? location.pathname === '/' && location.hash === link.path.substring(1)
                   : location.pathname === link.path;
               return (
@@ -162,16 +164,26 @@ export const PublicLayout: React.FC = () => {
         {mobileMenuOpen && (
           <div className="lg:hidden bg-white border-b border-gray-200 px-6 py-5 shadow-xl space-y-4">
             <div className="flex flex-col space-y-3">
-              {navLinks.map((link) => (
-                <Link
-                  key={link.label}
-                  to={link.path}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="text-base font-semibold text-gray-700 hover:text-[#E52320] py-1 border-b border-gray-100"
-                >
-                  {link.label}
-                </Link>
-              ))}
+              {navLinks.map((link) => {
+                const isActive =
+                  link.path === '/'
+                    ? location.pathname === '/' && (!location.hash || location.hash === '' || location.hash === '#')
+                    : link.path.startsWith('/#')
+                    ? location.pathname === '/' && location.hash === link.path.substring(1)
+                    : location.pathname === link.path;
+                return (
+                  <Link
+                    key={link.label}
+                    to={link.path}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`text-base font-semibold py-1 border-b border-gray-100 transition-colors ${
+                      isActive ? 'text-[#E52320] font-bold' : 'text-gray-700 hover:text-[#E52320]'
+                    }`}
+                  >
+                    {link.label}
+                  </Link>
+                );
+              })}
             </div>
 
             <div className="pt-2 flex flex-col gap-2.5">
