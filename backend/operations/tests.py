@@ -124,3 +124,136 @@ class PublicWebsiteAPITests(TestCase):
         res = self.client.post('/api/v1/operations/public/contact/', payload, format='json')
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("mobile", res.json())
+
+    def test_admin_dashboard_endpoint(self):
+        """Test GET /api/v1/operations/admin/dashboard/ (Screen A1)"""
+        res = self.client.get('/api/v1/operations/admin/dashboard/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        data = res.json()
+        self.assertEqual(data["title"], "Institute overview")
+        self.assertIn("students", data["metrics"])
+        self.assertIn("active_batches", data["metrics"])
+        self.assertIn("fees_due", data["metrics"])
+        self.assertIn("placed", data["metrics"])
+        self.assertGreater(len(data["monthly_admissions"]), 0)
+
+    def test_admin_students_list_and_create(self):
+        """Test GET & POST /api/v1/operations/admin/students/ (Screen A2)"""
+        # GET
+        res = self.client.get('/api/v1/operations/admin/students/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        # POST
+        payload = {
+            "name": "Test Student",
+            "email": "teststudent@email.com",
+            "phone": "9876543210",
+            "college": "Test College",
+            "course": "Full Stack Development",
+            "batch": "Morning"
+        }
+        create_res = self.client.post('/api/v1/operations/admin/students/', payload, format='json')
+        self.assertEqual(create_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(create_res.json()["student"]["name"], "Test Student")
+
+    def test_admin_trainers_list_and_create(self):
+        """Test GET & POST /api/v1/operations/admin/trainers/"""
+        # GET
+        res = self.client.get('/api/v1/operations/admin/trainers/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        # POST
+        payload = {
+            "name": "Test Trainer",
+            "email": "testtrainer@hamotech.com",
+            "phone": "9123456789",
+            "specialization": "Python & Django"
+        }
+        create_res = self.client.post('/api/v1/operations/admin/trainers/', payload, format='json')
+        self.assertEqual(create_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(create_res.json()["trainer"]["name"], "Test Trainer")
+
+    def test_admin_batches_list_and_create(self):
+        """Test GET & POST /api/v1/operations/admin/batches/"""
+        res = self.client.get('/api/v1/operations/admin/batches/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        payload = {
+            "name": "Weekend Batch",
+            "course_title": "Full Stack Development",
+            "timing": "10:00 AM - 01:00 PM"
+        }
+        create_res = self.client.post('/api/v1/operations/admin/batches/', payload, format='json')
+        self.assertEqual(create_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(create_res.json()["batch"]["name"], "Weekend Batch")
+
+    def test_super_admin_create_course_with_learning_path(self):
+        """Test Super Admin adding course, price, and skeleton learning path"""
+        payload = {
+            "title": "MERN Stack Engineering",
+            "slug": "mern-stack-engineering",
+            "duration_text": "5 months",
+            "fee_amount": 32000.00,
+            "emi_available": True,
+            "learning_path": [
+                {
+                    "name": "Module 1 · React Deep Dive",
+                    "topics": ["Components & Props", "Hooks & State", "Routing & Context"]
+                },
+                {
+                    "name": "Module 2 · Node & Express",
+                    "topics": ["REST APIs", "MongoDB Mongoose", "JWT Auth"]
+                }
+            ]
+        }
+        res = self.client.post('/api/v1/operations/admin/courses-manage/', payload, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res.json()["title"], "MERN Stack Engineering")
+
+        # Verify skeleton topics created
+        course = Course.objects.get(slug="mern-stack-engineering")
+        self.assertEqual(course.modules.count(), 2)
+        m1 = course.modules.first()
+        self.assertEqual(m1.topics.count(), 3)
+        self.assertEqual(m1.topics.first().content_status, 'skeleton')
+
+    def test_instructor_assigned_courses_and_topic_authoring(self):
+        """Test Instructor viewing assigned courses and authoring topic content"""
+        # 1. Fetch assigned courses
+        res = self.client.get('/api/v1/operations/instructor/assigned-courses/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn("assigned_courses", res.json())
+
+        # 2. Author and publish content for Topic 1
+        topic = Topic.objects.first()
+        content_payload = {
+            "content_status": "published",
+            "summary": "Master variables and fundamental datatypes",
+            "lesson_en": {
+                "title": "Variables in Python",
+                "what_and_why": "Variables store values in memory.",
+                "syntax_sample": "x = 10\nprint(x)",
+                "line_by_line_explanation": "Line 1 assigns 10 to x.",
+                "common_mistakes": "Don't use spaces in variable names."
+            },
+            "lesson_te": {
+                "title": "వేరియబుల్స్ మరియు డేటా రకాలు",
+                "what_and_why": "వేరియబుల్స్ డేటాను స్టోర్ చేయడానికి ఉపయోగిస్తారు."
+            },
+            "real_use_case": {
+                "feature_name": "Student billing system",
+                "sample_code": "fee = 25000\ngst = fee * 0.18\ntotal = fee + gst"
+            },
+            "exercises": [
+                {
+                    "sequence_number": 1,
+                    "title": "Calculate Total Marks",
+                    "prompt": "Read 2 numbers and print sum",
+                    "starter_code": "a = int(input())\nb = int(input())\nprint(a + b)"
+                }
+            ]
+        }
+        post_res = self.client.post(f'/api/v1/operations/instructor/topic/{topic.id}/content/', content_payload, format='json')
+        self.assertEqual(post_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(post_res.json()["content_status"], "published")
+
+        topic.refresh_from_db()
+        self.assertEqual(topic.content_status, "published")
+        self.assertTrue(topic.localized_lessons.filter(language_code='te').exists())

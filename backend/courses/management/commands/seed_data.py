@@ -33,6 +33,56 @@ class Command(BaseCommand):
         student_user.set_password("password123")
         student_user.save()
 
+        # Additional Students for Admin Dashboard (Screen A1 & A2)
+        priya_user, _ = User.objects.get_or_create(
+            email="priya@email.com",
+            defaults={
+                "full_name": "Priya S",
+                "role": "STUDENT",
+                "phone": "+91 98765 43211",
+                "college": "JNTU Hyderabad",
+                "student_id_code": "HAMO-ST-102",
+                "preferred_language": "en",
+                "streak_days": 12,
+                "batch_rank": 1
+            }
+        )
+        priya_user.set_password("password123")
+        priya_user.save()
+
+        karthik_user, _ = User.objects.get_or_create(
+            email="karthik@email.com",
+            defaults={
+                "full_name": "Karthik M",
+                "role": "STUDENT",
+                "phone": "+91 98765 43212",
+                "college": "Osmania University",
+                "student_id_code": "HAMO-ST-103",
+                "preferred_language": "en",
+                "streak_days": 5,
+                "batch_rank": 2
+            }
+        )
+        karthik_user.set_password("password123")
+        karthik_user.save()
+
+        divya_user, _ = User.objects.get_or_create(
+            email="divya@email.com",
+            defaults={
+                "full_name": "Divya N",
+                "role": "STUDENT",
+                "phone": "+91 98765 43213",
+                "college": "CBIT Hyderabad",
+                "student_id_code": "HAMO-ST-104",
+                "preferred_language": "en",
+                "streak_days": 9,
+                "batch_rank": 3
+            }
+        )
+        divya_user.set_password("password123")
+        divya_user.save()
+
+        # Trainers for Admin Management
         trainer_user, _ = User.objects.get_or_create(
             email="trainer@hamotech.com",
             defaults={
@@ -43,6 +93,39 @@ class Command(BaseCommand):
         )
         trainer_user.set_password("password123")
         trainer_user.save()
+
+        trainer_suresh, _ = User.objects.get_or_create(
+            email="suresh@hamotech.com",
+            defaults={
+                "full_name": "Dr. Suresh Varma",
+                "role": "TRAINER",
+                "phone": "+91 91234 56790"
+            }
+        )
+        trainer_suresh.set_password("password123")
+        trainer_suresh.save()
+
+        trainer_pooja, _ = User.objects.get_or_create(
+            email="pooja@hamotech.com",
+            defaults={
+                "full_name": "Ms. Pooja Reddy",
+                "role": "TRAINER",
+                "phone": "+91 91234 56791"
+            }
+        )
+        trainer_pooja.set_password("password123")
+        trainer_pooja.save()
+
+        trainer_rajesh, _ = User.objects.get_or_create(
+            email="rajesh@hamotech.com",
+            defaults={
+                "full_name": "Mr. Rajesh Nair",
+                "role": "TRAINER",
+                "phone": "+91 91234 56792"
+            }
+        )
+        trainer_rajesh.set_password("password123")
+        trainer_rajesh.save()
 
         admin_user, _ = User.objects.get_or_create(
             email="admin@hamotech.com",
@@ -115,7 +198,16 @@ class Command(BaseCommand):
             }
         )
 
-        # 3. Batches
+        # 3. Batches & Assigned Instructors
+        course_python.assigned_instructor = trainer_user
+        course_python.save()
+        course_fs.assigned_instructor = trainer_user
+        course_fs.save()
+        course_java.assigned_instructor = trainer_suresh
+        course_java.save()
+        course_qa.assigned_instructor = trainer_rajesh
+        course_qa.save()
+
         batch_morning, _ = Batch.objects.get_or_create(
             course=course_python,
             name="Morning",
@@ -128,11 +220,49 @@ class Command(BaseCommand):
             defaults={"timing": "Starts 25 Nov · 06:30 PM", "trainer": trainer_user}
         )
 
-        # 4. Enrollment for Ravi
+        # 4. Enrollments matching Screen A1 & A2
         CourseEnrollment.objects.get_or_create(
             student=student_user,
             course=course_python,
             defaults={"batch": batch_morning, "status": "active"}
+        )
+        CourseEnrollment.objects.get_or_create(
+            student=priya_user,
+            course=course_fs,
+            defaults={"batch": batch_evening, "status": "active"}
+        )
+        CourseEnrollment.objects.get_or_create(
+            student=karthik_user,
+            course=course_java,
+            defaults={"batch": batch_morning, "status": "active"}
+        )
+        CourseEnrollment.objects.get_or_create(
+            student=divya_user,
+            course=course_python,
+            defaults={"batch": batch_evening, "status": "active"}
+        )
+
+        # Link batches to trainers
+        batch_morning.trainer = trainer_user
+        batch_morning.save()
+        batch_evening.trainer = trainer_user
+        batch_evening.save()
+
+        # Additional batches
+        batch_fs_morning, _ = Batch.objects.get_or_create(
+            course=course_fs,
+            name="Morning",
+            defaults={"timing": "Starts 15 Nov · 10:00 AM", "trainer": trainer_user}
+        )
+        batch_java_morning, _ = Batch.objects.get_or_create(
+            course=course_java,
+            name="Morning",
+            defaults={"timing": "Starts 20 Nov · 09:00 AM", "trainer": trainer_suresh}
+        )
+        batch_py_data, _ = Batch.objects.get_or_create(
+            course=course_python,
+            name="Weekend",
+            defaults={"timing": "Saturday & Sunday · 11:00 AM", "trainer": trainer_pooja}
         )
 
         # 5. Modules for Python
@@ -204,6 +334,10 @@ class Command(BaseCommand):
 
         t1_1 = created_topics[0]
         t1_2 = created_topics[1]
+        t1_1.content_status = 'published'
+        t1_1.save()
+        t1_2.content_status = 'published'
+        t1_2.save()
 
         # Topic Progress for Ravi
         # Topic 1.1: Completed

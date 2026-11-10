@@ -12,6 +12,7 @@ class Course(models.Model):
     emi_available = models.BooleanField(default=True)
     is_live_plus_recorded = models.BooleanField(default=True)
     brochure_file = models.CharField(max_length=255, blank=True, default='/media/brochures/course-brochure.pdf')
+    assigned_instructor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='assigned_courses')
     trainer_name = models.CharField(max_length=150, default='Mr. Arun Kumar')
     trainer_experience = models.CharField(max_length=100, default='8+ years experience')
     pass_score_default = models.PositiveIntegerField(default=70)
@@ -74,6 +75,15 @@ class Topic(models.Model):
     summary = models.TextField(blank=True, default='')
     is_mandatory = models.BooleanField(default=True)
     expected_outcomes = models.TextField(blank=True, default='')
+    content_status = models.CharField(
+        max_length=20, 
+        default='skeleton', 
+        choices=(
+            ('skeleton', 'Outline Only (Pending Instructor Content)'),
+            ('draft', 'Instructor Drafting'),
+            ('published', 'Published to Students')
+        )
+    )
 
     class Meta:
         unique_together = ('module', 'order_number')

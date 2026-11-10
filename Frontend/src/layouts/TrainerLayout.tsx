@@ -9,7 +9,8 @@ import {
   FolderGit2, 
   CheckCircle2, 
   LogOut,
-  LayoutDashboard
+  LayoutDashboard,
+  BookOpen
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 
@@ -19,6 +20,7 @@ export const TrainerLayout: React.FC = () => {
 
   const trainerLinks = [
     { to: '/trainer/dashboard', label: 'Mentor Overview', icon: LayoutDashboard },
+    { to: '/trainer/studio', label: 'Course Content Studio', icon: BookOpen, badge: 'Author' },
     { to: '/trainer/students', label: 'Assigned Students', icon: Users },
     { to: '/trainer/doubts', label: 'Doubts Queue (2 Open)', icon: HelpCircle, badge: 'Active' },
     { to: '/trainer/projects', label: 'Project Code Reviews', icon: FolderGit2, badge: '1 Pending' },

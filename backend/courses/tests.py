@@ -191,3 +191,40 @@ class HamotechLMSAPITests(TestCase):
         self.assertIn('enquiry_id', response.data)
         from operations.models import ContactEnquiry
         self.assertTrue(ContactEnquiry.objects.filter(mobile='9876543210').exists())
+
+    def test_student_topic_tutorial_reader_multilingual_and_exercises(self):
+        """Screen S07: Student fetches tutorial with multilingual content and 5 exercises."""
+        from courses.models import LocalizedLesson, RealUseCase
+
+        # Instructor creates localized lesson for Telugu
+        LocalizedLesson.objects.create(
+            topic=self.t1,
+            language_code="te",
+            title="వేరియబుల్స్ మరియు డేటా రకాలు",
+            what_and_why="వేరియబుల్ అంటే మెమొరీలో విలువలను భద్రపరిచే బాక్స్.",
+            syntax_sample="student_name = 'Ravi'\nmarks = 95\nprint(student_name)",
+            line_by_line_explanation="లైన్ 1 పేరుని స్టోర్ చేస్తుంది\nలైన్ 2 మార్కులను స్టోర్ చేస్తుంది",
+            common_mistakes="నంబర్లతో వేరియబుల్ పేరు ప్రారంభించరాదు"
+        )
+        RealUseCase.objects.create(
+            topic=self.t1,
+            feature_name="Hamotech Admissions Fee Calculator",
+            project_context="Calculates fees balance",
+            sample_code="total = 35000\npaid = 15000\nprint(total - paid)"
+        )
+
+        # 1. Fetch via /api/v1/courses/topics/<id>/tutorial/?lang=te
+        response_te = self.client.get(f'/api/v1/courses/topics/{self.t1.id}/tutorial/?lang=te')
+        self.assertEqual(response_te.status_code, 200)
+        self.assertEqual(response_te.data['language'], 'te')
+        self.assertIn("వేరియబుల్ అంటే మెమొరీలో", response_te.data['content']['simpleExplanation'])
+        self.assertEqual(len(response_te.data['content']['lineByLineExplanation']), 2)
+        self.assertIn("Hamotech Admissions Fee Calculator", response_te.data['content']['realWorldApplication'])
+        self.assertEqual(len(response_te.data['exercises']), 5)
+
+        # 2. Fetch via string ID /api/v1/topics/top_11/tutorial/?lang=en
+        response_str = self.client.get('/api/v1/topics/top_11/tutorial/?lang=en')
+        self.assertEqual(response_str.status_code, 200)
+        self.assertEqual(response_str.data['id'], 'top_11')
+        self.assertEqual(response_str.data['moduleTitle'], 'Module 1: Basics')
+        self.assertIn('exercises', response_str.data)

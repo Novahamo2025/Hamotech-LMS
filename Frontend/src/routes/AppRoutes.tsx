@@ -43,6 +43,7 @@ import { StudentProfilePage } from '../pages/profile/StudentProfilePage';
 
 // Trainer Pages (Screens T1 - T2)
 import { TrainerDashboard } from '../pages/trainer/TrainerDashboard';
+import { InstructorContentStudio } from '../pages/trainer/InstructorContentStudio';
 import { TrainerDoubtsQueue } from '../pages/trainer/TrainerDoubtsQueue';
 import { TrainerProjectReviews } from '../pages/trainer/TrainerProjectReviews';
 import { TrainerStudentsRoster } from '../pages/trainer/TrainerStudentsRoster';
@@ -53,6 +54,7 @@ import { ContentAdminMultilingualLessons } from '../pages/admin/ContentAdminMult
 import { ContentAdminQuestionBank } from '../pages/admin/ContentAdminQuestionBank';
 
 // LMS Admin Pages (Screens A1 - A2)
+import { AdminDashboard } from '../pages/admin/AdminDashboard';
 import { LMSAdminUsers } from '../pages/admin/LMSAdminUsers';
 import { LMSAdminBatches } from '../pages/admin/LMSAdminBatches';
 import { LMSAdminAuditLogs } from '../pages/admin/LMSAdminAuditLogs';
@@ -108,9 +110,11 @@ export const AppRoutes: React.FC = () => {
       </Route>
 
       {/* Trainer Portal (Screens T1 - T2) */}
-      <Route element={<ProtectedRoute allowedRoles={['trainer']} />}>
+      <Route element={<ProtectedRoute allowedRoles={['trainer', 'lms_admin']} />}>
         <Route element={<TrainerLayout />}>
           <Route path="/trainer/dashboard" element={<TrainerDashboard />} />
+          <Route path="/trainer/studio" element={<InstructorContentStudio />} />
+          <Route path="/trainer/courses/:courseId/studio" element={<InstructorContentStudio />} />
           <Route path="/trainer/doubts" element={<TrainerDoubtsQueue />} />
           <Route path="/trainer/projects" element={<TrainerProjectReviews />} />
           <Route path="/trainer/students" element={<TrainerStudentsRoster />} />
@@ -118,7 +122,7 @@ export const AppRoutes: React.FC = () => {
       </Route>
 
       {/* Content Admin Portal (Screen A3) */}
-      <Route element={<ProtectedRoute allowedRoles={['content_admin']} />}>
+      <Route element={<ProtectedRoute allowedRoles={['content_admin', 'lms_admin']} />}>
         <Route element={<AdminLayout />}>
           <Route path="/content-admin/courses" element={<ContentAdminCourses />} />
           <Route path="/content-admin/lessons" element={<ContentAdminMultilingualLessons />} />
@@ -127,11 +131,19 @@ export const AppRoutes: React.FC = () => {
       </Route>
 
       {/* LMS Admin Portal (Screens A1 - A2) */}
-      <Route element={<ProtectedRoute allowedRoles={['lms_admin']} />}>
+      <Route element={<ProtectedRoute allowedRoles={['lms_admin', 'content_admin']} />}>
         <Route element={<AdminLayout />}>
-          <Route path="/admin/users" element={<LMSAdminUsers />} />
+          <Route path="/admin" element={<AdminDashboard />} />
+          <Route path="/admin/dashboard" element={<AdminDashboard />} />
+          <Route path="/admin/students" element={<AdminDashboard />} />
+          <Route path="/admin/trainers" element={<AdminDashboard />} />
           <Route path="/admin/batches" element={<LMSAdminBatches />} />
+          <Route path="/admin/users" element={<LMSAdminUsers />} />
           <Route path="/admin/audit" element={<LMSAdminAuditLogs />} />
+          <Route path="/admin/fees" element={<AdminDashboard />} />
+          <Route path="/admin/placements" element={<AdminDashboard />} />
+          <Route path="/admin/reports" element={<AdminDashboard />} />
+          <Route path="/admin/settings" element={<AdminDashboard />} />
         </Route>
       </Route>
 

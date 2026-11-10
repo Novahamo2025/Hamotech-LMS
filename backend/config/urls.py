@@ -6,6 +6,7 @@ from django.contrib import admin
 from django.urls import path, include
 from django.http import HttpResponse
 from .views import api_root_view
+from courses.views import TopicTutorialReaderView
 
 urlpatterns = [
     path('', api_root_view, name='api-root'),
@@ -20,6 +21,10 @@ urlpatterns = [
     path('api/projects/', include('projects.urls')),
     path('api/support/', include('support.urls')),
     path('api/operations/', include('operations.urls')),
+
+    # Direct topic tutorial endpoints for frontend compatibility
+    path('api/topics/<str:pk>/tutorial/', TopicTutorialReaderView.as_view(), name='api-topic-tutorial'),
+    path('api/v1/topics/<str:pk>/tutorial/', TopicTutorialReaderView.as_view(), name='api-v1-topic-tutorial'),
 
     # /api/v1/ compatibility endpoints for React frontend services
     path('api/v1/auth/', include('accounts.urls')),
