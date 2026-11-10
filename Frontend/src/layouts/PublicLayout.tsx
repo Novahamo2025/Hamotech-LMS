@@ -1,14 +1,25 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import { BrandLogo } from '../components/navigation/BrandLogo';
 
 export const PublicLayout: React.FC = () => {
   const location = useLocation();
 
+  useEffect(() => {
+    if (location.hash) {
+      const el = document.querySelector(location.hash);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth' });
+      }
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [location.pathname, location.hash]);
+
   const navLinks = [
     { label: 'Courses', path: '/#courses' },
     { label: 'Placements', path: '/placements' },
-    { label: 'Success stories', path: '/placements' },
+    { label: 'Success stories', path: '/success-stories' },
     { label: 'About', path: '/#about' },
     { label: 'Contact', path: '/contact' },
   ];
@@ -24,7 +35,10 @@ export const PublicLayout: React.FC = () => {
           {/* Nav Links */}
           <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-[#4B5563]">
             {navLinks.map((link) => {
-              const isActive = location.pathname === link.path;
+              const isActive =
+                link.path.startsWith('/#')
+                  ? location.pathname === '/' && location.hash === link.path.substring(1)
+                  : location.pathname === link.path;
               return (
                 <Link
                   key={link.label}

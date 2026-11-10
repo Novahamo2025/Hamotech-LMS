@@ -14,6 +14,13 @@ export interface PopularCourseItem {
   duration: string;
   icon_letter: string;
   color?: string;
+  image?: string;
+  badge?: string;
+  rating?: string;
+  students_count?: string;
+  skills?: string[];
+  level?: string;
+  tagline?: string;
 }
 
 export interface HomePageData {
@@ -60,6 +67,9 @@ export interface PlacedAlumnus {
   package: string;
   role: string;
   initials: string;
+  image?: string;
+  company_logo?: string;
+  batch?: string;
 }
 
 export interface PlacementsPageData {
@@ -105,10 +115,62 @@ const FALLBACK_HOME: HomePageData = {
     { key: "experience", letter: "Y", label: "Years of experience", value: "[8+]" }
   ],
   popular_courses: [
-    { id: 2, title: "Full Stack Development", slug: "full-stack-development", duration: "6 months", icon_letter: "F" },
-    { id: 1, title: "Python and Data Science", slug: "python-programming", duration: "4 months", icon_letter: "P" },
-    { id: 3, title: "Java Programming", slug: "java-programming", duration: "4 months", icon_letter: "J" },
-    { id: 4, title: "Software Testing", slug: "software-testing", duration: "3 months", icon_letter: "S" }
+    {
+      id: 1,
+      title: "Python Programming",
+      slug: "python-programming",
+      duration: "4 months",
+      icon_letter: "P",
+      image: "/assets/courses/python.jpg",
+      badge: "Bestseller",
+      rating: "4.9",
+      students_count: "1,450+",
+      skills: ["Python 3", "Django", "PostgreSQL", "REST API"],
+      level: "Beginner to Advanced",
+      tagline: "Master Python, OOP, Django REST Framework and real database projects."
+    },
+    {
+      id: 2,
+      title: "Full Stack Development",
+      slug: "full-stack-development",
+      duration: "6 months",
+      icon_letter: "F",
+      image: "/assets/courses/fullstack.jpg",
+      badge: "Highest Placement",
+      rating: "4.9",
+      students_count: "2,100+",
+      skills: ["React 19", "Node.js", "Express", "MongoDB", "Tailwind"],
+      level: "Job Ready Track",
+      tagline: "End-to-end full stack web applications with modern frontend and scalable backends."
+    },
+    {
+      id: 3,
+      title: "Java Programming",
+      slug: "java-programming",
+      duration: "4 months",
+      icon_letter: "J",
+      image: "/assets/courses/java.jpg",
+      badge: "Enterprise Pick",
+      rating: "4.8",
+      students_count: "980+",
+      skills: ["Java 21", "Spring Boot", "Hibernate", "Microservices"],
+      level: "Intermediate",
+      tagline: "Enterprise Java systems, microservices architecture and cloud-ready APIs."
+    },
+    {
+      id: 4,
+      title: "Software Testing",
+      slug: "software-testing",
+      duration: "3 months",
+      icon_letter: "S",
+      image: "/assets/courses/testing.jpg",
+      badge: "Fastest Hiring",
+      rating: "4.8",
+      students_count: "820+",
+      skills: ["Manual QA", "Selenium", "Postman API", "JIRA"],
+      level: "Beginner Friendly",
+      tagline: "Automation test suites, Selenium WebDriver, API testing and defect life cycle."
+    }
   ]
 };
 
@@ -137,15 +199,18 @@ const FALLBACK_PLACEMENTS: PlacementsPageData = {
   title: "Placements that change careers",
   stats: {
     placement_rate: "90%",
-    highest_package: "[Rs. LPA]",
-    companies_visited: "[50+]"
+    highest_package: "Rs. 12 LPA",
+    companies_visited: "50+"
   },
   recently_placed: [
-    { id: 1, name: "Ravi Kumar", company: "[Company]", package: "[LPA]", role: "Python Developer", initials: "RK" },
-    { id: 2, name: "Priya S", company: "[Company]", package: "[LPA]", role: "Software Engineer", initials: "PS" },
-    { id: 3, name: "Karthik M", company: "[Company]", package: "[LPA]", role: "Full Stack Developer", initials: "KM" }
+    { id: 1, name: "Ravi Kumar", company: "Infosys", package: "6.5 LPA", role: "Python Full Stack Developer", initials: "RK", image: "/assets/students/ravi.jpg", company_logo: "/assets/companies/infosys.svg", batch: "Full Stack 2025" },
+    { id: 2, name: "Priya S", company: "TCS", package: "7.2 LPA", role: "Software Engineer", initials: "PS", image: "/assets/students/priya.jpg", company_logo: "/assets/companies/tcs.svg", batch: "Python 2025" },
+    { id: 3, name: "Karthik M", company: "Wipro", package: "5.8 LPA", role: "Backend Python Developer", initials: "KM", image: "/assets/students/karthik.jpg", company_logo: "/assets/companies/wipro.svg", batch: "Full Stack 2025" },
+    { id: 4, name: "Ananya Sharma", company: "Accenture", package: "8.5 LPA", role: "Cloud Solutions Engineer", initials: "AS", image: "/assets/students/ananya.jpg", company_logo: "/assets/companies/accenture.svg", batch: "Java 2025" },
+    { id: 5, name: "Rahul Verma", company: "Capgemini", package: "7.0 LPA", role: "Java Backend Engineer", initials: "RV", image: "/assets/students/rahul.jpg", company_logo: "/assets/companies/capgemini.svg", batch: "Java 2025" },
+    { id: 6, name: "Sneha Reddy", company: "Cognizant", package: "6.0 LPA", role: "Full Stack Developer", initials: "SR", image: "/assets/students/sneha.jpg", company_logo: "/assets/companies/cognizant.svg", batch: "Testing 2025" }
   ],
-  hiring_partners: ["[Company 1]", "[Company 2]", "[Company 3]", "[Company 4]", "[Company 5]", "[Company 6]"]
+  hiring_partners: ["TCS", "Infosys", "Wipro", "Cognizant", "HCL", "Accenture", "Tech Mahindra", "Capgemini"]
 };
 
 const FALLBACK_CONTACT: ContactPageData = {
