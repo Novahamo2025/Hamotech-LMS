@@ -1,17 +1,22 @@
 from rest_framework import status, views
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
+from django.db.models import Sum
+from django.utils import timezone
+import datetime
 from .models import (
     FeeRecord, FeeInstalment, Certificate, Assignment,
     PlacementRecord, ContactEnquiry, InstituteProfile
 )
 from .serializers import (
     FeeRecordSerializer, CertificateSerializer, AssignmentSerializer,
-    PlacementRecordSerializer, ContactEnquirySerializer
+    PlacementRecordSerializer, ContactEnquirySerializer,
+    AdminContactEnquiryUpdateSerializer, InstituteProfileSerializer
 )
 from accounts.models import User
+from accounts.permissions import IsLMSAdmin, IsTrainerOrAdmin
 from courses.models import Course, Batch, Module, Topic, CourseEnrollment, LocalizedLesson, RealUseCase
-from learning.models import PracticeExercise, GameChallenge
+from learning.models import PracticeExercise, GameChallenge, ModuleProgress
 from assessments.models import MCQSet, Question
 
 def get_current_user(request):
@@ -164,6 +169,8 @@ class TrainerDashboardView(views.APIView):
     Screen T1: Trainer dashboard
     Classes, pending reviews, and batch performance.
     """
+    permission_classes = [IsTrainerOrAdmin]
+
     def get(self, request):
         return Response({
             "greeting": "Welcome, Mr. Arun",
@@ -189,27 +196,59 @@ class TrainerDashboardView(views.APIView):
 
 class AdminDashboardView(views.APIView):
     """
-    Screen A1: Admin dashboard
-    Students, revenue, admissions, placements, and trainer overview.
+    Hamotech LMS Super Admin Dashboard:
+    Live counts, admissions trend, students, registrations, enrollments, demo requests, and trainers.
     """
-    def get(self, request):
-        db_student_count = User.objects.filter(role='STUDENT').count()
-        db_trainer_count = User.objects.filter(role='TRAINER').count()
-        db_batch_count = Batch.objects.filter(is_active=True).count()
-        db_placed_count = PlacementRecord.objects.count()
+    permission_classes = [IsLMSAdmin]
 
-        # Institute metrics formatted as per Screen A1
-        students_display = max(db_student_count, 320)
-        batches_display = max(db_batch_count, 12)
-        placed_display = max(db_placed_count, 86)
-        trainers_display = max(db_trainer_count, 8)
+    def get(self, request):
+        students_count = User.objects.filter(role='STUDENT').count()
+        trainers_count = User.objects.filter(role='TRAINER').count()
+        courses_count = Course.objects.filter(is_active=True).count()
+        batches_count = Batch.objects.filter(is_active=True).count()
+        enrollments_count = CourseEnrollment.objects.filter(status='active').count()
+        enquiries_total = ContactEnquiry.objects.count()
+        enquiries_new = ContactEnquiry.objects.filter(status='new').count()
+        placed_count = PlacementRecord.objects.count()
+
+        # Calculate real due fees from FeeRecord (total_fee - paid_amount)
+        fee_totals = FeeRecord.objects.aggregate(
+            total=Sum('total_fee'),
+            paid=Sum('paid_amount')
+        )
+        total_fee = float(fee_totals['total'] or 0)
+        paid_fee = float(fee_totals['paid'] or 0)
+        due_amount = max(total_fee - paid_fee, 0.0)
+        if due_amount >= 100000:
+            fees_due_display = f"Rs. {due_amount / 100000:.1f}L"
+        elif due_amount > 0:
+            fees_due_display = f"Rs. {int(round(due_amount)):,}"
+        else:
+            fees_due_display = "Rs. 0"
+
+        # Monthly admissions for the last 5 months from real student records
+        now = timezone.now()
+        monthly_admissions = []
+        for offset in range(4, -1, -1):
+            month_num = (now.month - 1 - offset) % 12 + 1
+            year_num = now.year + ((now.month - 1 - offset) // 12)
+            month_date = datetime.date(year_num, month_num, 1)
+            count = User.objects.filter(
+                role='STUDENT',
+                created_at__year=year_num,
+                created_at__month=month_num
+            ).count()
+            monthly_admissions.append({
+                "month": month_date.strftime("%b"),
+                "count": count
+            })
 
         # Recent students from DB
         recent_students_qs = User.objects.filter(role='STUDENT').order_by('-id')[:6]
         recent_students = []
         for s in recent_students_qs:
-            enrollment = CourseEnrollment.objects.filter(student=s).first()
-            course_name = enrollment.course.title if enrollment and enrollment.course else "Python"
+            enrollment = CourseEnrollment.objects.filter(student=s).select_related('course', 'batch').first()
+            course_name = enrollment.course.title if enrollment and enrollment.course else "Registered (Not Enrolled)"
             name_parts = s.full_name.split()
             initials = "".join([p[0].upper() for p in name_parts[:2]]) if name_parts else "ST"
             recent_students.append({
@@ -217,26 +256,15 @@ class AdminDashboardView(views.APIView):
                 "initials": initials,
                 "name": s.full_name,
                 "email": s.email,
+                "phone": s.phone or "",
                 "course": course_name,
-                "batch": enrollment.batch.name if enrollment and enrollment.batch else "Morning"
+                "batch": enrollment.batch.name if enrollment and enrollment.batch else "Unassigned",
+                "created_at": s.created_at.strftime("%Y-%m-%d") if s.created_at else "",
             })
 
-        if not recent_students:
-            recent_students = [
-                {"id": 1, "initials": "RK", "name": "Ravi Kumar", "course": "Python", "batch": "Morning", "email": "ravi@email.com"},
-                {"id": 2, "initials": "PS", "name": "Priya S", "course": "Full Stack", "batch": "Evening", "email": "priya@email.com"},
-                {"id": 3, "initials": "KM", "name": "Karthik M", "course": "Java", "batch": "Morning", "email": "karthik@email.com"}
-            ]
-
-        # Recent trainers
+        # Recent trainers from DB
         trainers_qs = User.objects.filter(role='TRAINER').order_by('-id')[:5]
         recent_trainers = []
-        specialization_map = {
-            "Mr. Arun": "Python & Full Stack Development",
-            "Dr. Suresh Varma": "Java & Enterprise Architecture",
-            "Ms. Pooja Reddy": "Python & Data Science",
-            "Mr. Rajesh Nair": "Software Testing & QA"
-        }
         for t in trainers_qs:
             batches = Batch.objects.filter(trainer=t)
             batch_names = [b.name for b in batches]
@@ -248,84 +276,99 @@ class AdminDashboardView(views.APIView):
                 "initials": initials,
                 "name": t.full_name,
                 "email": t.email,
-                "phone": t.phone or "+91 91234 56789",
-                "specialization": specialization_map.get(t.full_name, "Software Development"),
-                "batches": batch_names or ["Morning", "Evening"],
-                "students_count": max(students_under, 28),
+                "phone": t.phone or "",
+                "specialization": t.specialization or "Software Development",
+                "experience": t.experience or "5+ years",
+                "batches": batch_names,
+                "students_count": students_under,
                 "rating": "4.9 / 5.0"
             })
 
+        # Recent demo/contact enquiries
+        recent_enquiries = list(
+            ContactEnquiry.objects.all()[:5].values(
+                'id', 'name', 'mobile', 'course_interested', 'status', 'follow_up_notes', 'created_at'
+            )
+        )
+        for enq in recent_enquiries:
+            if enq['created_at']:
+                enq['created_at'] = enq['created_at'].strftime("%Y-%m-%d %H:%M")
+
         return Response({
-            "title": "Institute overview",
-            "subtitle": "Admissions up this month",
+            "title": "Hamotech LMS Admin Dashboard",
+            "subtitle": "Live database summary",
             "metrics": {
-                "students": students_display,
-                "active_batches": batches_display,
-                "fees_due": "Rs. 4.2L",
-                "placed": placed_display,
-                "trainers": trainers_display
+                "students": students_count,
+                "trainers": trainers_count,
+                "courses": courses_count,
+                "active_batches": batches_count,
+                "enrollments": enrollments_count,
+                "enquiries_new": enquiries_new,
+                "enquiries_total": enquiries_total,
+                "fees_due": fees_due_display,
+                "placed": placed_count,
             },
-            "monthly_admissions": [
-                {"month": "Jul", "count": 28},
-                {"month": "Aug", "count": 35},
-                {"month": "Sep", "count": 42},
-                {"month": "Oct", "count": 65},
-                {"month": "Nov", "count": 52}
-            ],
+            "monthly_admissions": monthly_admissions,
             "recent_students": recent_students,
-            "recent_trainers": recent_trainers
+            "recent_trainers": recent_trainers,
+            "recent_enquiries": recent_enquiries,
         })
+
+def _serialize_admin_student(s):
+    enrollments = CourseEnrollment.objects.filter(student=s).select_related('course', 'batch').order_by('-enrolled_at')
+    first_enr = enrollments.first()
+    course_title = first_enr.course.title if first_enr and first_enr.course else "Not Enrolled"
+    batch_name = first_enr.batch.name if first_enr and first_enr.batch else "Unassigned"
+    status_val = "Active" if s.is_active else "Inactive"
+    if s.is_active and first_enr and first_enr.status == 'dropped':
+        status_val = "Inactive"
+    elif s.is_active and FeeRecord.objects.filter(student=s).exists():
+        if FeeInstalment.objects.filter(fee_record__student=s, status='due').exists():
+            status_val = "Fee due"
+
+    name_parts = s.full_name.split()
+    initials = "".join([p[0].upper() for p in name_parts[:2]]) if name_parts else "ST"
+
+    return {
+        "id": s.id,
+        "initials": initials,
+        "name": s.full_name,
+        "email": s.email,
+        "phone": s.phone or "",
+        "college": s.college or "",
+        "student_id_code": s.student_id_code or "",
+        "course": course_title,
+        "course_id": first_enr.course.id if first_enr and first_enr.course else None,
+        "batch": batch_name,
+        "batch_id": first_enr.batch.id if first_enr and first_enr.batch else None,
+        "status": status_val,
+        "is_active": s.is_active,
+        "enrollments_count": enrollments.count(),
+        "created_at": s.created_at.strftime("%Y-%m-%d") if s.created_at else "",
+    }
+
 
 class AdminStudentsListView(views.APIView):
     """
-    Screen A2: Admin students
-    Search, filter, manage, and create students.
+    Admin students: search, filter, list registered/enrolled students, and create students.
     """
+    permission_classes = [IsLMSAdmin]
+
     def get(self, request):
         batch_filter = request.query_params.get('batch')
         search_query = request.query_params.get('search', '').lower()
 
         students_qs = User.objects.filter(role='STUDENT').order_by('-id')
-        students_data = []
-
-        for s in students_qs:
-            enrollment = CourseEnrollment.objects.filter(student=s).first()
-            course_title = enrollment.course.title if enrollment and enrollment.course else "Python Programming"
-            batch_name = enrollment.batch.name if enrollment and enrollment.batch else "Morning"
-            status_val = "Active"
-            if "karthik" in s.email.lower() or "karthik" in s.full_name.lower():
-                status_val = "Fee due"
-            elif enrollment and enrollment.status == 'dropped':
-                status_val = "Inactive"
-
-            name_parts = s.full_name.split()
-            initials = "".join([p[0].upper() for p in name_parts[:2]]) if name_parts else "ST"
-
-            item = {
-                "id": s.id,
-                "initials": initials,
-                "name": s.full_name,
-                "email": s.email,
-                "phone": s.phone or "+91 98765 43210",
-                "college": s.college or "University",
-                "course": course_title,
-                "batch": batch_name,
-                "status": status_val,
-                "created_at": s.created_at.strftime("%Y-%m-%d") if s.created_at else "2026-11-01"
-            }
-            students_data.append(item)
-
-        # Fallback to Screen A2 mock list if DB is sparse
-        if not students_data:
-            students_data = [
-                {"id": 1, "initials": "RK", "name": "Ravi Kumar", "course": "Python", "batch": "Morning", "status": "Active", "email": "ravi@email.com", "phone": "+91 98765 43210", "college": "SV University"},
-                {"id": 2, "initials": "PS", "name": "Priya S", "course": "Full Stack", "batch": "Evening", "status": "Active", "email": "priya@email.com", "phone": "+91 98765 43211", "college": "JNTU Hyderabad"},
-                {"id": 3, "initials": "KM", "name": "Karthik M", "course": "Java", "batch": "Morning", "status": "Fee due", "email": "karthik@email.com", "phone": "+91 98765 43212", "college": "Osmania University"},
-                {"id": 4, "initials": "DN", "name": "Divya N", "course": "Python", "batch": "Evening", "status": "Active", "email": "divya@email.com", "phone": "+91 98765 43213", "college": "CBIT Hyderabad"}
-            ]
+        students_data = [_serialize_admin_student(s) for s in students_qs]
 
         if search_query:
-            students_data = [s for s in students_data if search_query in s['name'].lower() or search_query in s['course'].lower() or search_query in s['email'].lower()]
+            students_data = [
+                s for s in students_data
+                if search_query in s['name'].lower()
+                or search_query in s['course'].lower()
+                or search_query in s['email'].lower()
+                or search_query in s['phone'].lower()
+            ]
 
         if batch_filter and batch_filter.lower() != 'all':
             students_data = [s for s in students_data if s['batch'].lower() == batch_filter.lower()]
@@ -337,132 +380,250 @@ class AdminStudentsListView(views.APIView):
 
     def post(self, request):
         """Add new student from admin dashboard"""
-        name = request.data.get('name')
-        email = request.data.get('email')
-        phone = request.data.get('phone', '')
-        college = request.data.get('college', '')
-        course_name = request.data.get('course', 'Full Stack Development')
+        name = (request.data.get('name') or '').strip()
+        email = (request.data.get('email') or '').strip()
+        phone = (request.data.get('phone') or '').strip()
+        college = (request.data.get('college') or '').strip()
+        student_id_code = (request.data.get('student_id_code') or '').strip()
+        password = request.data.get('password') or ''
+        course_id = request.data.get('course_id')
+        course_name = request.data.get('course', '')
+        batch_id = request.data.get('batch_id')
         batch_name = request.data.get('batch', 'Morning')
-        status_val = request.data.get('status', 'Active')
 
         if not name or not email:
             return Response({"error": "Name and Email are required."}, status=status.HTTP_400_BAD_REQUEST)
 
         user, created = User.objects.get_or_create(
-            email=email,
+            email__iexact=email,
             defaults={
+                "email": email,
                 "full_name": name,
                 "role": "STUDENT",
                 "phone": phone,
-                "college": college
+                "college": college,
+                "student_id_code": student_id_code,
             }
         )
         if not created:
             user.full_name = name
             user.phone = phone
             user.college = college
+            if student_id_code:
+                user.student_id_code = student_id_code
+            if password:
+                user.set_password(password)
+            user.save()
+        elif password:
+            user.set_password(password)
             user.save()
 
-        # Enroll in course & batch
-        course = Course.objects.filter(title__icontains=course_name).first() or Course.objects.first()
-        batch = None
+        # Enroll in course & batch if specified or available
+        course = None
+        if course_id:
+            course = Course.objects.filter(id=course_id).first()
+        elif course_name:
+            course = Course.objects.filter(title__icontains=course_name).first()
+
         if course:
-            batch = Batch.objects.filter(name__iexact=batch_name, course=course).first()
+            batch = None
+            if batch_id:
+                batch = Batch.objects.filter(id=batch_id, course=course).first()
+            elif batch_name:
+                batch = Batch.objects.filter(name__iexact=batch_name, course=course).first()
             if not batch:
                 batch = Batch.objects.filter(course=course).first()
+
             enrollment, _ = CourseEnrollment.objects.get_or_create(
                 student=user,
                 course=course,
                 defaults={"batch": batch, "status": "active"}
             )
-            if batch:
+            if batch and enrollment.batch != batch:
                 enrollment.batch = batch
                 enrollment.save()
-
-        name_parts = user.full_name.split()
-        initials = "".join([p[0].upper() for p in name_parts[:2]]) if name_parts else "ST"
+            first_mod = course.modules.order_by('sequence_number').first()
+            if first_mod:
+                mp, _ = ModuleProgress.objects.get_or_create(student=user, module=first_mod)
+                mp.is_unlocked = True
+                mp.save()
 
         return Response({
             "message": "Student added successfully.",
-            "student": {
-                "id": user.id,
-                "initials": initials,
-                "name": user.full_name,
-                "email": user.email,
-                "phone": user.phone,
-                "college": user.college,
-                "course": course.title if course else course_name,
-                "batch": batch.name if batch else batch_name,
-                "status": status_val
-            }
+            "student": _serialize_admin_student(user)
         }, status=status.HTTP_201_CREATED)
+
+
+class AdminStudentDetailView(views.APIView):
+    """Edit or delete a specific student."""
+    permission_classes = [IsLMSAdmin]
+
+    def patch(self, request, student_id):
+        student = get_object_or_404(User, id=student_id, role='STUDENT')
+        if 'name' in request.data and request.data['name']:
+            student.full_name = request.data['name'].strip()
+        if 'email' in request.data and request.data['email']:
+            student.email = request.data['email'].strip()
+        if 'phone' in request.data:
+            student.phone = (request.data['phone'] or '').strip()
+        if 'college' in request.data:
+            student.college = (request.data['college'] or '').strip()
+        if 'student_id_code' in request.data:
+            student.student_id_code = (request.data['student_id_code'] or '').strip()
+        if 'is_active' in request.data:
+            student.is_active = bool(request.data['is_active'])
+        if request.data.get('password'):
+            student.set_password(request.data['password'])
+        student.save()
+
+        course_id = request.data.get('course_id')
+        batch_id = request.data.get('batch_id')
+        if course_id:
+            course = Course.objects.filter(id=course_id).first()
+            if course:
+                batch = Batch.objects.filter(id=batch_id).first() if batch_id else Batch.objects.filter(course=course).first()
+                enr, _ = CourseEnrollment.objects.get_or_create(student=student, course=course, defaults={'batch': batch, 'status': 'active'})
+                if batch:
+                    enr.batch = batch
+                    enr.save()
+
+        return Response({
+            "message": "Student updated successfully.",
+            "student": _serialize_admin_student(student)
+        })
+
+    def put(self, request, student_id):
+        return self.patch(request, student_id)
+
+    def delete(self, request, student_id):
+        student = get_object_or_404(User, id=student_id, role='STUDENT')
+        student.delete()
+        return Response({"message": "Student deleted successfully."}, status=status.HTTP_200_OK)
+
+
+class AdminEnrollmentsView(views.APIView):
+    """List all course enrollments and enroll students into courses/batches."""
+    permission_classes = [IsLMSAdmin]
+
+    def get(self, request):
+        course_id = request.query_params.get('course_id')
+        status_filter = request.query_params.get('status')
+        qs = CourseEnrollment.objects.select_related('student', 'course', 'batch').order_by('-enrolled_at')
+        if course_id:
+            qs = qs.filter(course_id=course_id)
+        if status_filter and status_filter != 'all':
+            qs = qs.filter(status=status_filter)
+
+        items = []
+        for enr in qs:
+            items.append({
+                "id": enr.id,
+                "student_id": enr.student.id,
+                "student_name": enr.student.full_name,
+                "student_email": enr.student.email,
+                "student_phone": enr.student.phone or "",
+                "course_id": enr.course.id,
+                "course_title": enr.course.title,
+                "batch_id": enr.batch.id if enr.batch else None,
+                "batch_name": enr.batch.name if enr.batch else "Unassigned",
+                "batch_timing": enr.batch.timing if enr.batch else "",
+                "status": enr.status,
+                "enrolled_at": enr.enrolled_at.strftime("%Y-%m-%d %H:%M") if enr.enrolled_at else "",
+            })
+        return Response({"total_count": len(items), "enrollments": items})
+
+    def post(self, request):
+        student_id = request.data.get('student_id')
+        course_id = request.data.get('course_id')
+        batch_id = request.data.get('batch_id')
+        status_val = request.data.get('status', 'active')
+
+        if not student_id or not course_id:
+            return Response({"error": "student_id and course_id are required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        student = get_object_or_404(User, id=student_id, role='STUDENT')
+        course = get_object_or_404(Course, id=course_id)
+        batch = Batch.objects.filter(id=batch_id, course=course).first() if batch_id else Batch.objects.filter(course=course).first()
+
+        enr, created = CourseEnrollment.objects.update_or_create(
+            student=student,
+            course=course,
+            defaults={"batch": batch, "status": status_val}
+        )
+        first_mod = course.modules.order_by('sequence_number').first()
+        if first_mod:
+            mp, _ = ModuleProgress.objects.get_or_create(student=student, module=first_mod)
+            mp.is_unlocked = True
+            mp.save()
+
+        return Response({
+            "message": "Enrollment saved successfully.",
+            "enrollment": {
+                "id": enr.id,
+                "student_id": student.id,
+                "student_name": student.full_name,
+                "student_email": student.email,
+                "student_phone": student.phone or "",
+                "course_id": course.id,
+                "course_title": course.title,
+                "batch_id": batch.id if batch else None,
+                "batch_name": batch.name if batch else "Unassigned",
+                "batch_timing": batch.timing if batch else "",
+                "status": enr.status,
+                "enrolled_at": enr.enrolled_at.strftime("%Y-%m-%d %H:%M") if enr.enrolled_at else "",
+            }
+        }, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+
+class AdminEnrollmentDetailView(views.APIView):
+    """Update or remove a course enrollment."""
+    permission_classes = [IsLMSAdmin]
+
+    def patch(self, request, enrollment_id):
+        enr = get_object_or_404(CourseEnrollment, id=enrollment_id)
+        if 'status' in request.data and request.data['status'] in ('active', 'completed', 'dropped'):
+            enr.status = request.data['status']
+        if 'batch_id' in request.data:
+            enr.batch = Batch.objects.filter(id=request.data['batch_id']).first() if request.data['batch_id'] else None
+        enr.save()
+        return Response({"message": "Enrollment updated successfully.", "status": enr.status})
+
+    def delete(self, request, enrollment_id):
+        enr = get_object_or_404(CourseEnrollment, id=enrollment_id)
+        enr.delete()
+        return Response({"message": "Enrollment removed successfully."})
+
+def _serialize_admin_trainer(t):
+    batches = Batch.objects.filter(trainer=t).select_related('course')
+    batch_list = [f"{b.course.title} ({b.name})" for b in batches]
+    students_count = CourseEnrollment.objects.filter(batch__in=batches).count()
+    name_parts = t.full_name.split()
+    initials = "".join([p[0].upper() for p in name_parts[:2]]) if name_parts else "TR"
+    return {
+        "id": t.id,
+        "initials": initials,
+        "name": t.full_name,
+        "email": t.email,
+        "phone": t.phone or "",
+        "specialization": t.specialization or "Software Development",
+        "experience": t.experience or "5+ years",
+        "batches": batch_list,
+        "students_count": students_count,
+        "rating": "4.9 / 5.0",
+        "status": "Active" if t.is_active else "Inactive",
+        "is_active": t.is_active,
+    }
+
 
 class AdminTrainersListView(views.APIView):
     """
     Manage trainers: list trainers, specializations, batches, student counts, and add new trainers.
     """
+    permission_classes = [IsLMSAdmin]
+
     def get(self, request):
         trainers_qs = User.objects.filter(role='TRAINER').order_by('-id')
-        trainers_data = []
-
-        specialization_map = {
-            "Mr. Arun": "Python & Full Stack Development",
-            "Dr. Suresh Varma": "Java & Enterprise Architecture",
-            "Ms. Pooja Reddy": "Python, Data Science & Machine Learning",
-            "Mr. Rajesh Nair": "Software Testing, QA Automation & Selenium"
-        }
-
-        for t in trainers_qs:
-            batches = Batch.objects.filter(trainer=t)
-            batch_list = [f"{b.course.title} ({b.name})" for b in batches]
-            students_count = CourseEnrollment.objects.filter(batch__in=batches).count()
-            name_parts = t.full_name.split()
-            initials = "".join([p[0].upper() for p in name_parts[:2]]) if name_parts else "TR"
-
-            trainers_data.append({
-                "id": t.id,
-                "initials": initials,
-                "name": t.full_name,
-                "email": t.email,
-                "phone": t.phone or "+91 91234 56789",
-                "specialization": specialization_map.get(t.full_name, "Software Development"),
-                "experience": "8+ years",
-                "batches": batch_list or ["Full Stack Development (Morning)"],
-                "students_count": max(students_count, 35),
-                "rating": "4.9 / 5.0",
-                "status": "Active"
-            })
-
-        if not trainers_data:
-            trainers_data = [
-                {
-                    "id": 1,
-                    "initials": "AS",
-                    "name": "Mr. Arun Sharma",
-                    "email": "trainer@hamotech.com",
-                    "phone": "+91 91234 56789",
-                    "specialization": "Python & Full Stack Development",
-                    "experience": "10+ years",
-                    "batches": ["Python Programming (Morning)", "Full Stack Development (Evening)"],
-                    "students_count": 48,
-                    "rating": "4.9 / 5.0",
-                    "status": "Active"
-                },
-                {
-                    "id": 2,
-                    "initials": "SV",
-                    "name": "Dr. Suresh Varma",
-                    "email": "suresh@hamotech.com",
-                    "phone": "+91 91234 56790",
-                    "specialization": "Java & Enterprise Architecture",
-                    "experience": "12+ years",
-                    "batches": ["Java Programming (Morning)"],
-                    "students_count": 32,
-                    "rating": "4.8 / 5.0",
-                    "status": "Active"
-                }
-            ]
-
+        trainers_data = [_serialize_admin_trainer(t) for t in trainers_qs]
         return Response({
             "total_count": len(trainers_data),
             "trainers": trainers_data
@@ -470,32 +631,36 @@ class AdminTrainersListView(views.APIView):
 
     def post(self, request):
         """Add new trainer and generate login credentials for the instructor"""
-        name = request.data.get('name')
-        email = request.data.get('email')
-        phone = request.data.get('phone', '')
-        specialization = request.data.get('specialization', 'Software Development')
-        experience = request.data.get('experience', '5+ years')
-        password = request.data.get('password') or 'Hamo@2026'
+        import secrets
+        name = (request.data.get('name') or '').strip()
+        email = (request.data.get('email') or '').strip()
+        phone = (request.data.get('phone') or '').strip()
+        specialization = (request.data.get('specialization') or 'Software Development').strip()
+        experience = (request.data.get('experience') or '5+ years').strip()
+        password = request.data.get('password') or f"Hamo@{secrets.randbelow(900000) + 100000}"
 
         if not name or not email:
             return Response({"error": "Trainer name and email are required."}, status=status.HTTP_400_BAD_REQUEST)
 
         user, created = User.objects.get_or_create(
-            email=email,
+            email__iexact=email,
             defaults={
+                "email": email,
                 "full_name": name,
                 "role": "TRAINER",
-                "phone": phone
+                "phone": phone,
+                "specialization": specialization,
+                "experience": experience,
             }
         )
         user.full_name = name
         user.phone = phone
+        user.specialization = specialization
+        user.experience = experience
         user.role = "TRAINER"
+        user.is_active = True
         user.set_password(password)
         user.save()
-
-        name_parts = user.full_name.split()
-        initials = "".join([p[0].upper() for p in name_parts[:2]]) if name_parts else "TR"
 
         return Response({
             "message": "Instructor account created successfully with login credentials.",
@@ -505,27 +670,70 @@ class AdminTrainersListView(views.APIView):
                 "role": "Trainer / Instructor",
                 "login_url": "/login"
             },
-            "trainer": {
-                "id": user.id,
-                "initials": initials,
-                "name": user.full_name,
-                "email": user.email,
-                "phone": user.phone,
-                "specialization": specialization,
-                "experience": experience,
-                "batches": [],
-                "students_count": 0,
-                "rating": "5.0 / 5.0",
-                "status": "Active"
-            }
+            "trainer": _serialize_admin_trainer(user)
         }, status=status.HTTP_201_CREATED)
+
+
+class AdminTrainerDetailView(views.APIView):
+    """Edit, reset password, or delete a trainer."""
+    permission_classes = [IsLMSAdmin]
+
+    def patch(self, request, trainer_id):
+        trainer = get_object_or_404(User, id=trainer_id, role='TRAINER')
+        if 'name' in request.data and request.data['name']:
+            trainer.full_name = request.data['name'].strip()
+        if 'email' in request.data and request.data['email']:
+            trainer.email = request.data['email'].strip()
+        if 'phone' in request.data:
+            trainer.phone = (request.data['phone'] or '').strip()
+        if 'specialization' in request.data:
+            trainer.specialization = (request.data['specialization'] or '').strip()
+        if 'experience' in request.data:
+            trainer.experience = (request.data['experience'] or '').strip()
+        if 'is_active' in request.data:
+            trainer.is_active = bool(request.data['is_active'])
+
+        new_password = request.data.get('password')
+        if new_password:
+            trainer.set_password(new_password)
+        trainer.save()
+
+        # Sync trainer_name on any courses assigned to this trainer
+        Course.objects.filter(assigned_instructor=trainer).update(
+            trainer_name=trainer.full_name,
+            trainer_experience=trainer.experience or '8+ years experience'
+        )
+
+        resp = {
+            "message": "Trainer updated successfully.",
+            "trainer": _serialize_admin_trainer(trainer),
+        }
+        if new_password:
+            resp["credentials"] = {
+                "email": trainer.email,
+                "temporary_password": new_password,
+                "role": "Trainer / Instructor",
+                "login_url": "/login",
+            }
+        return Response(resp)
+
+    def put(self, request, trainer_id):
+        return self.patch(request, trainer_id)
+
+    def delete(self, request, trainer_id):
+        trainer = get_object_or_404(User, id=trainer_id, role='TRAINER')
+        trainer.delete()
+        return Response({"message": "Trainer removed successfully."})
+
 
 class AdminBatchesListView(views.APIView):
     """
     Manage Batches: list batches and create batches.
     """
+    permission_classes = [IsLMSAdmin]
+
     def get(self, request):
-        batches = Batch.objects.all().select_related('course', 'trainer')
+        batches = Batch.objects.all().select_related('course', 'trainer').order_by('-id')
         data = []
         for b in batches:
             students_count = CourseEnrollment.objects.filter(batch=b).count()
@@ -559,12 +767,10 @@ class AdminBatchesListView(views.APIView):
             course = Course.objects.filter(title__icontains=course_title).first()
         if not course:
             course = Course.objects.first()
+        if not course:
+            return Response({"error": "Please create a course before adding a batch."}, status=status.HTTP_400_BAD_REQUEST)
 
-        trainer = None
-        if trainer_id:
-            trainer = User.objects.filter(id=trainer_id, role='TRAINER').first()
-        else:
-            trainer = User.objects.filter(role='TRAINER').first()
+        trainer = User.objects.filter(id=trainer_id, role='TRAINER').first() if trainer_id else None
 
         batch = Batch.objects.create(
             name=name,
@@ -579,42 +785,42 @@ class AdminBatchesListView(views.APIView):
             "batch": {
                 "id": batch.id,
                 "name": batch.name,
-                "course_id": course.id if course else None,
-                "course_title": course.title if course else "",
+                "course_id": course.id,
+                "course_title": course.title,
                 "timing": batch.timing,
                 "trainer_name": trainer.full_name if trainer else "Unassigned",
+                "trainer_id": trainer.id if trainer else None,
                 "students_count": 0,
                 "is_active": True
             }
         }, status=status.HTTP_201_CREATED)
 
-class AdminCourseBuilderView(views.APIView):
-    """
-    Screen A3: Admin course builder
-    Course, module, and topic structure editor.
-    """
-    def get(self, request, course_id=1):
-        return Response({
-            "course_title": "Python Programming",
-            "breadcrumb": "Course > Module > Topic",
-            "structure": [
-                {"id": 1, "name": "Module 1 · Basics", "action": "Edit"},
-                {"id": 11, "name": "1.1 Variables", "status": "Published"},
-                {"id": 12, "name": "1.2 Input and output", "status": "Draft"},
-                {"id": 2, "name": "Module 2 · Control flow", "action": "Edit"}
-            ],
-            "current_topic": {
-                "title": "Input and output",
-                "languages": ["English", "Telugu", "Tamil"],
-                "programs_5_status": "Added",
-                "mini_game_status": "Added",
-                "recording_link": "Add"
-            }
-        })
 
-    def post(self, request, course_id=1):
-        """Publish topic/module changes."""
-        return Response({"message": "Curriculum changes published successfully!"})
+class AdminBatchDetailView(views.APIView):
+    """Edit or delete a batch."""
+    permission_classes = [IsLMSAdmin]
+
+    def patch(self, request, batch_id):
+        batch = get_object_or_404(Batch, id=batch_id)
+        if 'name' in request.data and request.data['name']:
+            batch.name = request.data['name'].strip()
+        if 'timing' in request.data:
+            batch.timing = (request.data['timing'] or '').strip()
+        if 'course_id' in request.data and request.data['course_id']:
+            course = Course.objects.filter(id=request.data['course_id']).first()
+            if course:
+                batch.course = course
+        if 'trainer_id' in request.data:
+            batch.trainer = User.objects.filter(id=request.data['trainer_id'], role='TRAINER').first() if request.data['trainer_id'] else None
+        if 'is_active' in request.data:
+            batch.is_active = bool(request.data['is_active'])
+        batch.save()
+        return Response({"message": "Batch updated successfully."})
+
+    def delete(self, request, batch_id):
+        batch = get_object_or_404(Batch, id=batch_id)
+        batch.delete()
+        return Response({"message": "Batch deleted successfully."})
 
 STUDENT_METADATA = {
     "Karthik M": {"image": "/assets/students/karthik.jpg", "company_logo": "/assets/companies/wipro.svg", "batch": "Full Stack 2025"},
@@ -677,28 +883,33 @@ class PublicWebsiteDataView(views.APIView):
         popular_courses_data = []
         for c in courses:
             meta = COURSE_METADATA.get(c.slug, {
-                "image": f"/assets/courses/{c.slug}.jpg",
-                "badge": "Trending",
-                "rating": "4.8",
-                "students_count": "500+",
+                "image": "/assets/courses/python.jpg",
+                "badge": "Featured Program",
+                "rating": "4.9",
+                "students_count": "New Batch",
                 "skills": ["Software Engineering"],
-                "level": "All Levels",
+                "level": "Job Ready Track",
                 "tagline": "Comprehensive hands-on training with mentor feedback."
             })
+            skills = c.tools_learned if (isinstance(c.tools_learned, list) and len(c.tools_learned) > 0) else meta["skills"]
+            course_tagline = c.description.strip() if c.description and c.description.strip() else meta["tagline"]
             popular_courses_data.append({
                 "id": c.id,
                 "title": c.title,
                 "slug": c.slug,
                 "duration": c.duration_text,
-                "icon_letter": c.icon_letter,
+                "icon_letter": c.icon_letter or (c.title[:1].upper() if c.title else "C"),
                 "color": "red",
                 "image": meta["image"],
                 "badge": meta["badge"],
                 "rating": meta["rating"],
                 "students_count": meta["students_count"],
-                "skills": meta["skills"],
+                "skills": skills,
                 "level": meta["level"],
-                "tagline": meta["tagline"],
+                "tagline": course_tagline,
+                "fee_amount": str(c.fee_amount),
+                "trainer_name": c.assigned_instructor.full_name if c.assigned_instructor else (c.trainer_name or "Instructor TBA"),
+                "modules_count": c.modules.count(),
             })
 
         placements_records = PlacementRecord.objects.all()[:6]
@@ -823,68 +1034,118 @@ class PublicContactEnquiryView(views.APIView):
         view = PublicContactPageView()
         return view.post(request)
 
+def _serialize_admin_course(c):
+    total_topics = Topic.objects.filter(module__course=c).count()
+    published_topics = Topic.objects.filter(module__course=c, content_status='published').count()
+    readiness = int((published_topics / total_topics) * 100) if total_topics > 0 else 0
+
+    modules_data = []
+    for m in c.modules.all().order_by('sequence_number'):
+        topics_data = []
+        for t in m.topics.all().order_by('order_number'):
+            topics_data.append({
+                "id": t.id,
+                "order_number": t.order_number,
+                "name": t.name,
+                "content_status": t.content_status
+            })
+        modules_data.append({
+            "id": m.id,
+            "sequence_number": m.sequence_number,
+            "name": m.name,
+            "topics": topics_data
+        })
+
+    return {
+        "id": c.id,
+        "title": c.title,
+        "slug": c.slug,
+        "description": c.description,
+        "category": c.category,
+        "duration_text": c.duration_text,
+        "fee_amount": str(c.fee_amount),
+        "emi_available": c.emi_available,
+        "is_live_plus_recorded": c.is_live_plus_recorded,
+        "is_popular": c.is_popular,
+        "is_active": c.is_active,
+        "icon_letter": c.icon_letter,
+        "tools_learned": c.tools_learned or [],
+        "brochure_file": c.brochure_file,
+        "trainer_name": c.assigned_instructor.full_name if c.assigned_instructor else c.trainer_name,
+        "assigned_instructor": {
+            "id": c.assigned_instructor.id,
+            "name": c.assigned_instructor.full_name,
+            "email": c.assigned_instructor.email
+        } if c.assigned_instructor else None,
+        "enrollments_count": CourseEnrollment.objects.filter(course=c).count(),
+        "modules_count": c.modules.count(),
+        "topics_count": total_topics,
+        "published_topics_count": published_topics,
+        "readiness_percentage": readiness,
+        "learning_path": modules_data
+    }
+
+
+def _sync_course_learning_path(course, learning_path):
+    """Synchronize modules and topics skeleton for a course."""
+    if learning_path is None:
+        return
+    Module.objects.filter(course=course, sequence_number__gt=len(learning_path)).delete()
+    for mod_idx, mod in enumerate(learning_path, 1):
+        module_name = (mod.get('name') or f"Module {mod_idx}").strip()
+        module_obj, _ = Module.objects.update_or_create(
+            course=course,
+            sequence_number=mod_idx,
+            defaults={"name": module_name}
+        )
+        topic_list = mod.get('topics', [])
+        Topic.objects.filter(module=module_obj, order_number__gt=len(topic_list)).delete()
+        for top_idx, top_item in enumerate(topic_list, 1):
+            top_name = top_item if isinstance(top_item, str) else top_item.get('name', f"Topic {top_idx}")
+            top_name = (top_name or f"Topic {top_idx}").strip()
+            topic_obj = Topic.objects.filter(module=module_obj, order_number=top_idx).first()
+            if topic_obj:
+                if topic_obj.name != top_name:
+                    topic_obj.name = top_name
+                    topic_obj.save()
+            else:
+                Topic.objects.create(
+                    module=module_obj,
+                    order_number=top_idx,
+                    name=top_name,
+                    content_status="skeleton"
+                )
+
+
 class AdminCoursesManageView(views.APIView):
     """
     Super Admin Course & Learning Path Management:
-    - Lists all courses with prices, duration, assigned instructor, and content readiness.
-    - Allows Super Admin to create a course with fees and learning path outline (skeleton).
+    - Lists all courses with full details, pricing, syllabus, assigned trainer, and public visibility.
+    - Allows Super Admin to create a course that immediately reflects on the main website & syllabus.
     """
+    permission_classes = [IsLMSAdmin]
+
     def get(self, request):
         courses = Course.objects.all().order_by('id')
-        data = []
-        for c in courses:
-            total_topics = Topic.objects.filter(module__course=c).count()
-            published_topics = Topic.objects.filter(module__course=c, content_status='published').count()
-            readiness = int((published_topics / total_topics) * 100) if total_topics > 0 else 0
-
-            # Learning path outline
-            modules_data = []
-            for m in c.modules.all().order_by('sequence_number'):
-                topics_data = []
-                for t in m.topics.all().order_by('order_number'):
-                    topics_data.append({
-                        "id": t.id,
-                        "order_number": t.order_number,
-                        "name": t.name,
-                        "content_status": t.content_status
-                    })
-                modules_data.append({
-                    "id": m.id,
-                    "sequence_number": m.sequence_number,
-                    "name": m.name,
-                    "topics": topics_data
-                })
-
-            data.append({
-                "id": c.id,
-                "title": c.title,
-                "slug": c.slug,
-                "category": c.category,
-                "duration_text": c.duration_text,
-                "fee_amount": str(c.fee_amount),
-                "emi_available": c.emi_available,
-                "brochure_file": c.brochure_file,
-                "assigned_instructor": {
-                    "id": c.assigned_instructor.id,
-                    "name": c.assigned_instructor.full_name,
-                    "email": c.assigned_instructor.email
-                } if c.assigned_instructor else None,
-                "modules_count": c.modules.count(),
-                "topics_count": total_topics,
-                "published_topics_count": published_topics,
-                "readiness_percentage": readiness,
-                "learning_path": modules_data
-            })
+        data = [_serialize_admin_course(c) for c in courses]
         return Response({"total_count": len(data), "courses": data})
 
     def post(self, request):
-        """Super Admin creates course with pricing and skeleton learning path"""
-        title = request.data.get('title')
-        slug = request.data.get('slug')
-        category = request.data.get('category', 'Software Development')
-        duration_text = request.data.get('duration_text', '4 months')
+        """Super Admin creates course with full details, pricing, trainer, and syllabus"""
+        import re
+        title = (request.data.get('title') or '').strip()
+        slug = (request.data.get('slug') or '').strip()
+        description = (request.data.get('description') or '').strip() or f"Master {title} with real-time projects and mentor guidance."
+        category = (request.data.get('category') or 'Software Development').strip()
+        duration_text = (request.data.get('duration_text') or '4 months').strip()
         fee_amount = request.data.get('fee_amount', 25000.00)
-        emi_available = request.data.get('emi_available', True)
+        emi_available = bool(request.data.get('emi_available', True))
+        is_live_plus_recorded = bool(request.data.get('is_live_plus_recorded', True))
+        is_popular = bool(request.data.get('is_popular', True))
+        is_active = bool(request.data.get('is_active', True))
+        tools_learned = request.data.get('tools_learned', [])
+        if isinstance(tools_learned, str):
+            tools_learned = [t.strip() for t in tools_learned.split(',') if t.strip()]
         instructor_id = request.data.get('assigned_instructor_id')
         learning_path = request.data.get('learning_path', [])
 
@@ -892,63 +1153,218 @@ class AdminCoursesManageView(views.APIView):
             return Response({"error": "Course title is required."}, status=status.HTTP_400_BAD_REQUEST)
 
         if not slug:
-            import re
             slug = re.sub(r'[^a-zA-Z0-9]+', '-', title.lower()).strip('-')
 
         instructor = None
         if instructor_id:
             instructor = User.objects.filter(id=instructor_id, role='TRAINER').first()
 
+        trainer_name = instructor.full_name if instructor else (request.data.get('trainer_name') or 'Instructor TBA')
+        trainer_exp = (instructor.experience if instructor and instructor.experience else request.data.get('trainer_experience') or '10+ years experience')
+        icon_letter = (request.data.get('icon_letter') or title[:1].upper() or 'C')[:5]
+
         course, created = Course.objects.get_or_create(
             slug=slug,
             defaults={
                 "title": title,
+                "description": description,
                 "category": category,
                 "duration_text": duration_text,
                 "fee_amount": fee_amount,
                 "emi_available": emi_available,
+                "is_live_plus_recorded": is_live_plus_recorded,
+                "is_popular": is_popular,
+                "is_active": is_active,
+                "icon_letter": icon_letter,
+                "tools_learned": tools_learned,
                 "assigned_instructor": instructor,
-                "is_active": True
+                "trainer_name": trainer_name,
+                "trainer_experience": trainer_exp,
             }
         )
         if not created:
             course.title = title
+            course.description = description
             course.category = category
             course.duration_text = duration_text
             course.fee_amount = fee_amount
             course.emi_available = emi_available
-            if instructor:
-                course.assigned_instructor = instructor
+            course.is_live_plus_recorded = is_live_plus_recorded
+            course.is_popular = is_popular
+            course.is_active = is_active
+            course.icon_letter = icon_letter
+            course.tools_learned = tools_learned
+            course.assigned_instructor = instructor
+            course.trainer_name = trainer_name
+            course.trainer_experience = trainer_exp
             course.save()
 
-        # Build learning path skeleton if provided
         if learning_path:
-            for mod_idx, mod in enumerate(learning_path, 1):
-                module_name = mod.get('name', f"Module {mod_idx}")
-                module_obj, _ = Module.objects.get_or_create(
-                    course=course,
-                    sequence_number=mod_idx,
-                    defaults={"name": module_name}
-                )
-                topic_list = mod.get('topics', [])
-                for top_idx, top_name in enumerate(topic_list, 1):
-                    Topic.objects.get_or_create(
-                        module=module_obj,
-                        order_number=top_idx,
-                        defaults={
-                            "name": top_name if isinstance(top_name, str) else top_name.get('name', f"Topic {top_idx}"),
-                            "content_status": "skeleton"
-                        }
-                    )
+            _sync_course_learning_path(course, learning_path)
 
         return Response({
-            "message": "Course and learning path created successfully.",
+            "message": "Course and learning path saved successfully.",
             "course_id": course.id,
             "title": course.title,
             "slug": course.slug,
             "fee_amount": str(course.fee_amount),
-            "assigned_instructor": instructor.full_name if instructor else "Unassigned"
+            "assigned_instructor": instructor.full_name if instructor else "Unassigned",
+            "course": _serialize_admin_course(course),
         }, status=status.HTTP_201_CREATED)
+
+
+class AdminCourseDetailManageView(views.APIView):
+    """Edit or delete an existing course and its syllabus."""
+    permission_classes = [IsLMSAdmin]
+
+    def patch(self, request, course_id):
+        course = get_object_or_404(Course, id=course_id)
+        if 'title' in request.data and request.data['title']:
+            course.title = request.data['title'].strip()
+        if 'slug' in request.data and request.data['slug']:
+            course.slug = request.data['slug'].strip()
+        if 'description' in request.data:
+            course.description = (request.data['description'] or '').strip()
+        if 'category' in request.data:
+            course.category = (request.data['category'] or '').strip()
+        if 'duration_text' in request.data:
+            course.duration_text = (request.data['duration_text'] or '').strip()
+        if 'fee_amount' in request.data:
+            course.fee_amount = request.data['fee_amount']
+        if 'emi_available' in request.data:
+            course.emi_available = bool(request.data['emi_available'])
+        if 'is_live_plus_recorded' in request.data:
+            course.is_live_plus_recorded = bool(request.data['is_live_plus_recorded'])
+        if 'is_popular' in request.data:
+            course.is_popular = bool(request.data['is_popular'])
+        if 'is_active' in request.data:
+            course.is_active = bool(request.data['is_active'])
+        if 'icon_letter' in request.data and request.data['icon_letter']:
+            course.icon_letter = str(request.data['icon_letter'])[:5]
+        if 'tools_learned' in request.data:
+            tools = request.data['tools_learned']
+            if isinstance(tools, str):
+                tools = [t.strip() for t in tools.split(',') if t.strip()]
+            course.tools_learned = tools
+
+        if 'assigned_instructor_id' in request.data:
+            inst_id = request.data['assigned_instructor_id']
+            instructor = User.objects.filter(id=inst_id, role='TRAINER').first() if inst_id else None
+            course.assigned_instructor = instructor
+            if instructor:
+                course.trainer_name = instructor.full_name
+                if instructor.experience:
+                    course.trainer_experience = instructor.experience
+            else:
+                course.trainer_name = 'Instructor TBA'
+
+        course.save()
+
+        if 'learning_path' in request.data and isinstance(request.data['learning_path'], list):
+            _sync_course_learning_path(course, request.data['learning_path'])
+
+        return Response({
+            "message": "Course updated successfully.",
+            "course": _serialize_admin_course(course)
+        })
+
+    def put(self, request, course_id):
+        return self.patch(request, course_id)
+
+    def delete(self, request, course_id):
+        course = get_object_or_404(Course, id=course_id)
+        course.delete()
+        return Response({"message": "Course deleted successfully."})
+
+
+class AdminEnquiriesView(views.APIView):
+    """View all demo requests & enquiries submitted from Contact/Book Free Demo."""
+    permission_classes = [IsLMSAdmin]
+
+    def get(self, request):
+        status_filter = request.query_params.get('status')
+        search = (request.query_params.get('search') or '').strip().lower()
+        qs = ContactEnquiry.objects.all().order_by('-created_at')
+        if status_filter and status_filter != 'all':
+            qs = qs.filter(status=status_filter)
+
+        items = AdminContactEnquiryUpdateSerializer(qs, many=True).data
+        if search:
+            items = [
+                item for item in items
+                if search in item['name'].lower()
+                or search in item['mobile'].lower()
+                or search in item['course_interested'].lower()
+                or search in (item['message'] or '').lower()
+            ]
+        return Response({"total_count": len(items), "enquiries": items})
+
+
+class AdminEnquiryDetailView(views.APIView):
+    """Update enquiry follow-up status/notes or delete enquiry."""
+    permission_classes = [IsLMSAdmin]
+
+    def patch(self, request, enquiry_id):
+        enquiry = get_object_or_404(ContactEnquiry, id=enquiry_id)
+        serializer = AdminContactEnquiryUpdateSerializer(enquiry, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response({"message": "Follow-up updated successfully.", "enquiry": serializer.data})
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    def delete(self, request, enquiry_id):
+        enquiry = get_object_or_404(ContactEnquiry, id=enquiry_id)
+        enquiry.delete()
+        return Response({"message": "Enquiry deleted successfully."})
+
+
+class AdminSiteSettingsView(views.APIView):
+    """Super Admin CMS to modify main website / public dashboard hero, stats, and contact info."""
+    permission_classes = [IsLMSAdmin]
+
+    def get(self, request):
+        profile, _ = InstituteProfile.objects.get_or_create(id=1)
+        return Response(InstituteProfileSerializer(profile).data)
+
+    def put(self, request):
+        profile, _ = InstituteProfile.objects.get_or_create(id=1)
+        serializer = InstituteProfileSerializer(profile, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response({"message": "Main website content updated successfully.", "profile": serializer.data})
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    def patch(self, request):
+        return self.put(request)
+
+
+class AdminPlacementsView(views.APIView):
+    """Super Admin CRUD for placement records shown on homepage and placements page."""
+    permission_classes = [IsLMSAdmin]
+
+    def get(self, request):
+        records = PlacementRecord.objects.all().order_by('-id')
+        return Response({"placements": PlacementRecordSerializer(records, many=True).data})
+
+    def post(self, request):
+        data = request.data.copy()
+        if not data.get('avatar_initials') and data.get('student_name'):
+            parts = data['student_name'].strip().split()
+            data['avatar_initials'] = "".join([p[0].upper() for p in parts[:2]]) or "ST"
+        serializer = PlacementRecordSerializer(data=data)
+        if serializer.is_valid():
+            rec = serializer.save()
+            return Response({"message": "Placement added.", "placement": PlacementRecordSerializer(rec).data}, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class AdminPlacementDetailView(views.APIView):
+    permission_classes = [IsLMSAdmin]
+
+    def delete(self, request, placement_id):
+        rec = get_object_or_404(PlacementRecord, id=placement_id)
+        rec.delete()
+        return Response({"message": "Placement record removed."})
 
 class InstructorAssignedCoursesView(views.APIView):
     """
@@ -956,6 +1372,8 @@ class InstructorAssignedCoursesView(views.APIView):
     Returns courses assigned to the logged-in instructor so they can view the
     learning path skeleton created by the Super Admin and author content.
     """
+    permission_classes = [IsTrainerOrAdmin]
+
     def get(self, request):
         trainer = None
         trainer_id = request.query_params.get('trainer_id')
@@ -1034,6 +1452,8 @@ class InstructorTopicContentView(views.APIView):
     - MCQ quiz questions
     When saved/published, it directly redirects/serves to enrolled students.
     """
+    permission_classes = [IsTrainerOrAdmin]
+
     def get(self, request, topic_id):
         topic = get_object_or_404(Topic, id=topic_id)
         module = topic.module

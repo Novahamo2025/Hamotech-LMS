@@ -9,43 +9,55 @@ from .serializers import (
     UserSerializer, RegisterSerializer, LoginSerializer,
     OTPRequestSerializer, OTPVerifySerializer
 )
+from .authentication import generate_auth_token
+from .admin_config import authenticate_configured_admin
 
 class RegisterView(views.APIView):
+    authentication_classes = []
+
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         if serializer.is_valid():
             user = serializer.save()
-            # Log in the user in the session
-            login(request, user)
             return Response({
                 "message": "Registration successful",
+                "token": generate_auth_token(user),
                 "user": UserSerializer(user).data
             }, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 class LoginView(views.APIView):
+    authentication_classes = []
+
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        email = serializer.validated_data['email']
+        email = serializer.validated_data['email'].strip()
         password = serializer.validated_data['password']
 
-        user = authenticate(request, email=email, password=password)
+        # Check configured admin credentials from backend/.env if set
+        user = authenticate_configured_admin(email, password)
+        if user is None:
+            matched_user = User.objects.filter(email__iexact=email).first()
+            if matched_user and matched_user.check_password(password):
+                user = matched_user
+
         if user is not None:
             if not user.is_active:
                 return Response({"detail": "User account is disabled."}, status=status.HTTP_403_FORBIDDEN)
-            login(request, user)
             return Response({
                 "message": "Login successful",
+                "token": generate_auth_token(user),
                 "user": UserSerializer(user).data
             }, status=status.HTTP_200_OK)
         return Response({"detail": "Invalid email or password."}, status=status.HTTP_401_UNAUTHORIZED)
 
 class LogoutView(views.APIView):
+    authentication_classes = []
+
     def post(self, request):
-        logout(request)
         return Response({"message": "Successfully logged out."})
 
 class ForgotPasswordView(views.APIView):
@@ -106,30 +118,15 @@ class VerifyOTPView(views.APIView):
 
 class CurrentUserView(views.APIView):
     def get(self, request):
-        # If user is authenticated, return user, otherwise return default student for demo or 401
         if request.user.is_authenticated:
             return Response(UserSerializer(request.user).data)
-        
-        # Check if student header or fallback exists
-        email = request.query_params.get('email')
-        if email:
-            user = User.objects.filter(email=email).first()
-            if user:
-                return Response(UserSerializer(user).data)
-
-        # Fallback to demo student Ravi Kumar if unauthenticated
-        demo_student = User.objects.filter(role='STUDENT').first()
-        if demo_student:
-            return Response(UserSerializer(demo_student).data)
-
         return Response({"detail": "Not authenticated"}, status=status.HTTP_401_UNAUTHORIZED)
 
     def put(self, request):
-        user = request.user if request.user.is_authenticated else User.objects.filter(role='STUDENT').first()
-        if not user:
+        if not request.user.is_authenticated:
             return Response({"detail": "Not authenticated"}, status=status.HTTP_401_UNAUTHORIZED)
-        
-        serializer = UserSerializer(user, data=request.data, partial=True)
+
+        serializer = UserSerializer(request.user, data=request.data, partial=True)
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data)

@@ -48,7 +48,9 @@ export const CourseDetailPage: React.FC = () => {
             <h2 className="text-xl font-bold text-[#111827]">Syllabus</h2>
 
             <div className="divide-y divide-[#F3F4F6]">
-              {course?.syllabus_summary && course.syllabus_summary.length > 0 ? (
+              {loading ? (
+                <p className="py-4 text-xs text-[#6B7280]">Loading syllabus...</p>
+              ) : course?.syllabus_summary && course.syllabus_summary.length > 0 ? (
                 course.syllabus_summary.map((mod) => (
                   <div key={mod.module_id} className="py-4 flex items-center justify-between">
                     <span className="font-medium text-sm text-[#1F2937]">
@@ -60,24 +62,9 @@ export const CourseDetailPage: React.FC = () => {
                   </div>
                 ))
               ) : (
-                <>
-                  <div className="py-4 flex items-center justify-between">
-                    <span className="font-medium text-sm text-[#1F2937]">Module 1 · Programming basics</span>
-                    <span className="text-xs text-[#6B7280]">6 topics</span>
-                  </div>
-                  <div className="py-4 flex items-center justify-between">
-                    <span className="font-medium text-sm text-[#1F2937]">Module 2 · Web development</span>
-                    <span className="text-xs text-[#6B7280]">8 topics</span>
-                  </div>
-                  <div className="py-4 flex items-center justify-between">
-                    <span className="font-medium text-sm text-[#1F2937]">Module 3 · Databases</span>
-                    <span className="text-xs text-[#6B7280]">6 topics</span>
-                  </div>
-                  <div className="py-4 flex items-center justify-between">
-                    <span className="font-medium text-sm text-[#1F2937]">Module 4 · Django and projects</span>
-                    <span className="text-xs text-[#6B7280]">9 topics</span>
-                  </div>
-                </>
+                <p className="py-4 text-xs text-[#6B7280]">
+                  Detailed syllabus modules will be published soon. Contact counseling for a live walkthrough.
+                </p>
               )}
             </div>
           </div>
@@ -125,19 +112,17 @@ export const CourseDetailPage: React.FC = () => {
                 Tools you learn
               </h3>
               <div className="flex flex-wrap gap-2">
-                {course?.tools_learned?.map((tool) => (
-                  <span
-                    key={tool}
-                    className="px-2.5 py-1 bg-[#FFF1F1] text-[#E52320] text-xs font-medium rounded-lg border border-[#FEE2E2]"
-                  >
-                    {tool}
-                  </span>
-                )) || (
-                  ["Python", "Django", "HTML", "CSS", "JavaScript", "Git", "MySQL"].map((tool) => (
-                    <span key={tool} className="px-2.5 py-1 bg-[#FFF1F1] text-[#E52320] text-xs font-medium rounded-lg">
+                {course?.tools_learned && course.tools_learned.length > 0 ? (
+                  course.tools_learned.map((tool) => (
+                    <span
+                      key={tool}
+                      className="px-2.5 py-1 bg-[#FFF1F1] text-[#E52320] text-xs font-medium rounded-lg border border-[#FEE2E2]"
+                    >
                       {tool}
                     </span>
                   ))
+                ) : (
+                  <span className="text-xs text-[#6B7280]">Tools &amp; stack updated by instructor.</span>
                 )}
               </div>
             </div>
@@ -145,7 +130,8 @@ export const CourseDetailPage: React.FC = () => {
             <div className="pt-4 border-t border-[#F3F4F6]">
               <h3 className="text-sm font-bold text-[#111827] mb-1">Trainer</h3>
               <p className="text-xs text-[#4B5563]">
-                <span className="font-semibold">{course?.trainer_name || "[Trainer name]"}</span> · {course?.trainer_experience || "[years] experience"}
+                <span className="font-semibold">{course?.trainer_name || 'Instructor TBA'}</span>
+                {course?.trainer_experience ? ` · ${course.trainer_experience}` : ''}
               </p>
             </div>
           </div>

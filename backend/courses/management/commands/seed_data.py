@@ -127,16 +127,21 @@ class Command(BaseCommand):
         trainer_rajesh.set_password("password123")
         trainer_rajesh.save()
 
-        admin_user, _ = User.objects.get_or_create(
-            email="admin@hamotech.com",
+        from accounts.admin_config import get_admin_env_config
+        admin_email, admin_name, admin_password = get_admin_env_config()
+        admin_user, created_admin = User.objects.get_or_create(
+            email=admin_email,
             defaults={
-                "full_name": "Hamotech Admin",
+                "full_name": admin_name,
                 "role": "ADMIN",
                 "is_staff": True,
                 "is_superuser": True
             }
         )
-        admin_user.set_password("admin123")
+        if admin_password:
+            admin_user.set_password(admin_password)
+        elif created_admin:
+            admin_user.set_unusable_password()
         admin_user.save()
 
         # 2. Courses

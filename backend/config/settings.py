@@ -4,10 +4,24 @@ Django settings for Hamotech LMS project.
 
 from pathlib import Path
 from datetime import timedelta
+import os
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = 'django-insecure-hamotech-lms-super-secret-key-v1-production-ready'
+# Load backend/.env if present (gitignored local secrets)
+_ENV_FILE = BASE_DIR / '.env'
+if _ENV_FILE.exists():
+    for _raw in _ENV_FILE.read_text(encoding='utf-8').splitlines():
+        _line = _raw.strip()
+        if not _line or _line.startswith('#') or '=' not in _line:
+            continue
+        _k, _v = _line.split('=', 1)
+        _k = _k.strip()
+        _v = _v.strip().strip('"').strip("'")
+        if _k:
+            os.environ.setdefault(_k, _v)
+
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-hamotech-lms-super-secret-key-v1-production-ready')
 
 DEBUG = True
 
@@ -84,7 +98,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework.authentication.SessionAuthentication',
+        'accounts.authentication.BearerTokenAuthentication',
         'rest_framework.authentication.BasicAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [

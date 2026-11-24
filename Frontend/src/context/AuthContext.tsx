@@ -1,84 +1,90 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User, UserRole } from '../types';
-import { 
-  MOCK_CURRENT_USER, 
-  MOCK_TRAINER_USER, 
-  MOCK_CONTENT_ADMIN_USER, 
-  MOCK_LMS_ADMIN_USER 
-} from '../data/mockData';
-import { authService, LoginPayload, RegisterPayload } from '../services/authService';
+import { MOCK_CURRENT_USER } from '../data/mockData';
+import {
+  authService,
+  clearStoredAuth,
+  getStoredAuthUser,
+  LoginPayload,
+  RegisterPayload,
+} from '../services/authService';
 
 interface AuthContextType {
   user: User | null;
   role: UserRole;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (payload: LoginPayload) => Promise<void>;
-  register: (payload: RegisterPayload) => Promise<void>;
+  login: (payload: LoginPayload) => Promise<User>;
+  register: (payload: RegisterPayload) => Promise<User>;
   logout: () => void;
-  switchRoleDemo: (newRole: UserRole) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export const AuthProvider: React.FC<{ children: React.ReactNode; initialUser?: User | null }> = ({ children, initialUser }) => {
+export const AuthProvider: React.FC<{ children: React.ReactNode; initialUser?: User | null }> = ({
+  children,
+  initialUser,
+}) => {
   const [user, setUser] = useState<User | null>(() => {
     if (initialUser !== undefined) return initialUser;
+    const token = localStorage.getItem('hamotech_auth_token');
+    const storedUser = getStoredAuthUser();
+    if (token && storedUser) return storedUser;
     return MOCK_CURRENT_USER;
   });
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
-  // Restore stored session or default to student
+  // Verify stored session token with backend on mount
   useEffect(() => {
     if (initialUser !== undefined) return;
-    const storedRole = localStorage.getItem('hamotech_active_role') as UserRole;
-    if (storedRole) {
-      if (storedRole === 'trainer') setUser(MOCK_TRAINER_USER);
-      else if (storedRole === 'content_admin') setUser(MOCK_CONTENT_ADMIN_USER);
-      else if (storedRole === 'lms_admin') setUser(MOCK_LMS_ADMIN_USER);
-      else setUser(MOCK_CURRENT_USER);
-    }
+    const token = localStorage.getItem('hamotech_auth_token');
+    if (!token) return;
+
+    let cancelled = false;
+    authService
+      .getMe()
+      .then((verifiedUser) => {
+        if (!cancelled) {
+          setUser(verifiedUser);
+        }
+      })
+      .catch((err: any) => {
+        if (!cancelled && err?.response?.status === 401) {
+          clearStoredAuth();
+          setUser(null);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [initialUser]);
 
-  const login = async (payload: LoginPayload) => {
+  const login = async (payload: LoginPayload): Promise<User> => {
     setIsLoading(true);
     try {
       const { user: loggedInUser } = await authService.login(payload);
       setUser(loggedInUser);
-      localStorage.setItem('hamotech_active_role', loggedInUser.role);
+      return loggedInUser;
     } finally {
       setIsLoading(false);
     }
   };
 
-  const register = async (payload: RegisterPayload) => {
+  const register = async (payload: RegisterPayload): Promise<User> => {
     setIsLoading(true);
     try {
       const { user: registeredUser } = await authService.register(payload);
       setUser(registeredUser);
-      localStorage.setItem('hamotech_active_role', registeredUser.role);
+      return registeredUser;
     } finally {
       setIsLoading(false);
     }
   };
 
   const logout = () => {
-    localStorage.removeItem('hamotech_auth_token');
-    localStorage.removeItem('hamotech_active_role');
+    void authService.logout();
     setUser(null);
-  };
-
-  const switchRoleDemo = (newRole: UserRole) => {
-    localStorage.setItem('hamotech_active_role', newRole);
-    if (newRole === 'trainer') {
-      setUser(MOCK_TRAINER_USER);
-    } else if (newRole === 'content_admin') {
-      setUser(MOCK_CONTENT_ADMIN_USER);
-    } else if (newRole === 'lms_admin') {
-      setUser(MOCK_LMS_ADMIN_USER);
-    } else {
-      setUser(MOCK_CURRENT_USER);
-    }
   };
 
   return (
@@ -91,7 +97,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode; initialUser?: U
         login,
         register,
         logout,
-        switchRoleDemo,
       }}
     >
       {children}

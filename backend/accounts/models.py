@@ -41,6 +41,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     phone = models.CharField(max_length=20, blank=True, default='')
     college = models.CharField(max_length=200, blank=True, default='')
     student_id_code = models.CharField(max_length=50, blank=True, default='')
+    specialization = models.CharField(max_length=200, blank=True, default='')
+    experience = models.CharField(max_length=100, blank=True, default='')
     preferred_language = models.CharField(max_length=10, choices=LANGUAGE_CHOICES, default='en')
     streak_days = models.PositiveIntegerField(default=1)
     batch_rank = models.PositiveIntegerField(default=7)

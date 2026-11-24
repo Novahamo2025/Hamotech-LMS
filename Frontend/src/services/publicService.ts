@@ -31,8 +31,19 @@ export interface HomePageData {
     title: string;
     subtitle: string;
   };
+  trust_stats?: {
+    students_trained: string;
+    hiring_partners: string;
+    placement_rate: string;
+    years_experience: string;
+  };
   trust_stats_items: TrustStatItem[];
   popular_courses: PopularCourseItem[];
+  placements?: {
+    highest_package: string;
+    placement_rate: string;
+    companies_visited: string;
+  };
 }
 
 export interface CourseDetailSyllabusItem {

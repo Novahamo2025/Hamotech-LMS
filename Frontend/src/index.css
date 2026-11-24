@@ -12,6 +12,10 @@
     --border-color: #E5E7EB;
   }
 
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
     background-color: var(--bg-main);
     color: var(--text-primary);
@@ -42,4 +46,22 @@
 input:focus, select:focus, textarea:focus, button:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px rgba(217, 35, 50, 0.2);
+}
+
+/* 3D Perspective & Card Flip Helpers */
+.perspective-1400 {
+  perspective: 1400px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
 }

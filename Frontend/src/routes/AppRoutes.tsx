@@ -49,16 +49,8 @@ import { TrainerDoubtsQueue } from '../pages/trainer/TrainerDoubtsQueue';
 import { TrainerProjectReviews } from '../pages/trainer/TrainerProjectReviews';
 import { TrainerStudentsRoster } from '../pages/trainer/TrainerStudentsRoster';
 
-// Content Admin Pages (Screen A3)
-import { ContentAdminCourses } from '../pages/admin/ContentAdminCourses';
-import { ContentAdminMultilingualLessons } from '../pages/admin/ContentAdminMultilingualLessons';
-import { ContentAdminQuestionBank } from '../pages/admin/ContentAdminQuestionBank';
-
-// LMS Admin Pages (Screens A1 - A2)
+// Hamotech LMS Super Admin Dashboard
 import { AdminDashboard } from '../pages/admin/AdminDashboard';
-import { LMSAdminUsers } from '../pages/admin/LMSAdminUsers';
-import { LMSAdminBatches } from '../pages/admin/LMSAdminBatches';
-import { LMSAdminAuditLogs } from '../pages/admin/LMSAdminAuditLogs';
 
 export const AppRoutes: React.FC = () => {
   return (
@@ -92,10 +84,10 @@ export const AppRoutes: React.FC = () => {
           <Route path="/courses/:courseId/syllabus" element={<CourseSyllabusLanding />} />
           <Route path="/courses/:courseId/modules" element={<ModuleListing />} />
           <Route path="/courses/:courseId/modules/:moduleId" element={<ModuleOverview />} />
-          
+
           {/* Flagship 3-Column Learning Workspace */}
           <Route path="/courses/:courseId/learn/:topicId" element={<TopicTutorialReader />} />
-          
+
           <Route path="/courses/:courseId/practice/:exerciseId" element={<GuidedCodingPractice />} />
           <Route path="/courses/:courseId/games" element={<CodingGamesPage />} />
           <Route path="/courses/:courseId/topic-completed/:topicId" element={<TopicCompletionPage />} />
@@ -124,29 +116,18 @@ export const AppRoutes: React.FC = () => {
         </Route>
       </Route>
 
-      {/* Content Admin Portal (Screen A3) */}
-      <Route element={<ProtectedRoute allowedRoles={['content_admin', 'lms_admin']} />}>
-        <Route element={<AdminLayout />}>
-          <Route path="/content-admin/courses" element={<ContentAdminCourses />} />
-          <Route path="/content-admin/lessons" element={<ContentAdminMultilingualLessons />} />
-          <Route path="/content-admin/questions" element={<ContentAdminQuestionBank />} />
-        </Route>
-      </Route>
-
-      {/* LMS Admin Portal (Screens A1 - A2) */}
+      {/* Hamotech LMS Super Admin Dashboard */}
       <Route element={<ProtectedRoute allowedRoles={['lms_admin', 'content_admin']} />}>
         <Route element={<AdminLayout />}>
-          <Route path="/admin" element={<AdminDashboard />} />
-          <Route path="/admin/dashboard" element={<AdminDashboard />} />
-          <Route path="/admin/students" element={<AdminDashboard />} />
-          <Route path="/admin/trainers" element={<AdminDashboard />} />
-          <Route path="/admin/batches" element={<LMSAdminBatches />} />
-          <Route path="/admin/users" element={<LMSAdminUsers />} />
-          <Route path="/admin/audit" element={<LMSAdminAuditLogs />} />
-          <Route path="/admin/fees" element={<AdminDashboard />} />
-          <Route path="/admin/placements" element={<AdminDashboard />} />
-          <Route path="/admin/reports" element={<AdminDashboard />} />
-          <Route path="/admin/settings" element={<AdminDashboard />} />
+          <Route path="/admin" element={<AdminDashboard initialTab="overview" />} />
+          <Route path="/admin/dashboard" element={<AdminDashboard initialTab="overview" />} />
+          <Route path="/admin/courses" element={<AdminDashboard initialTab="courses" />} />
+          <Route path="/admin/students" element={<AdminDashboard initialTab="students" />} />
+          <Route path="/admin/enrollments" element={<AdminDashboard initialTab="enrollments" />} />
+          <Route path="/admin/enquiries" element={<AdminDashboard initialTab="enquiries" />} />
+          <Route path="/admin/trainers" element={<AdminDashboard initialTab="trainers" />} />
+          <Route path="/admin/batches" element={<AdminDashboard initialTab="batches" />} />
+          <Route path="/admin/site-cms" element={<AdminDashboard initialTab="site-cms" />} />
         </Route>
       </Route>
 

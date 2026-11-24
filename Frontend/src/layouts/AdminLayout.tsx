@@ -1,23 +1,19 @@
 import React from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { BrandLogo } from '../components/navigation/BrandLogo';
-import { RoleSwitcherDemo } from '../components/navigation/RoleSwitcherDemo';
 import { useAuth } from '../context/AuthContext';
-import { 
+import {
   LayoutDashboard,
   Users,
   Calendar,
   BookOpen,
   GraduationCap,
-  CreditCard,
-  Award,
-  BarChart3,
-  Settings,
-  Search,
-  Flame,
   LogOut,
-  FileEdit,
-  CheckSquare
+  ShieldCheck,
+  UserCheck,
+  MessageSquareMore,
+  Globe,
+  ExternalLink,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 
@@ -25,74 +21,63 @@ interface AdminNavItem {
   to: string;
   label: string;
   icon: any;
-  badge?: string;
 }
 
 export const AdminLayout: React.FC = () => {
-  const { user, role, logout } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const isContentAdmin = role === 'content_admin';
-
-  // Navigation matching Screen A1, A2, A3
   const navItems: AdminNavItem[] = [
     { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { to: '/admin/courses', label: 'Courses & Syllabus', icon: BookOpen },
     { to: '/admin/students', label: 'Students', icon: Users },
-    { to: '/admin/batches', label: 'Batches', icon: Calendar },
-    { to: '/content-admin/courses', label: 'Courses', icon: BookOpen },
+    { to: '/admin/enrollments', label: 'Enrollments', icon: UserCheck },
+    { to: '/admin/enquiries', label: 'Demo Requests', icon: MessageSquareMore },
     { to: '/admin/trainers', label: 'Trainers', icon: GraduationCap },
-    { to: '/admin/fees', label: 'Fees', icon: CreditCard },
-    { to: '/admin/placements', label: 'Placements', icon: Award },
-    { to: '/admin/reports', label: 'Reports', icon: BarChart3 },
-    { to: '/admin/settings', label: 'Settings', icon: Settings },
+    { to: '/admin/batches', label: 'Batches', icon: Calendar },
+    { to: '/admin/site-cms', label: 'Main Site & CMS', icon: Globe },
   ];
 
-  const contentAdminExtraLinks: AdminNavItem[] = [
-    { to: '/content-admin/lessons', label: 'Multilingual Lessons', icon: FileEdit, badge: 'EN/TE/TA' },
-    { to: '/content-admin/questions', label: 'Question Bank', icon: CheckSquare },
-  ];
+  const initials = user?.fullName
+    ? user.fullName
+        .split(' ')
+        .map((n) => n[0])
+        .slice(0, 2)
+        .join('')
+        .toUpperCase()
+    : 'AD';
 
   return (
     <div className="min-h-screen bg-[#F7F8FA] flex flex-col font-sans">
-      {/* Top Header matching Screens A1-A3 */}
-      <header className="sticky top-0 z-40 bg-white border-b border-[#E5E7EB] px-6 h-18 flex items-center justify-between">
-        {/* Left: Brand Logo */}
-        <div className="flex items-center gap-6">
+      {/* Top Header */}
+      <header className="sticky top-0 z-40 bg-white border-b border-[#E5E7EB] px-4 sm:px-6 h-16 flex items-center justify-between">
+        <div className="flex items-center gap-3 sm:gap-4">
           <BrandLogo size="md" to="/admin/dashboard" />
-          <span className="hidden lg:inline-block bg-[#FFF1F1] text-[#E52320] text-[11px] font-bold px-2.5 py-1 rounded-md border border-[#FEE2E2]">
-            Admin Control Panel
+          <span className="hidden sm:inline-flex items-center gap-1.5 bg-[#FFF1F1] text-[#E52320] text-[11px] font-bold px-2.5 py-1 rounded-md border border-[#FEE2E2]">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            Hamotech LMS Admin Dashboard
           </span>
         </div>
 
-        {/* Center: Search courses, topics, problems matching A1/A2 */}
-        <div className="hidden md:flex items-center flex-1 max-w-md mx-6">
-          <div className="relative w-full">
-            <Search className="w-4 h-4 text-[#9CA3AF] absolute left-3.5 top-3" />
-            <input
-              type="text"
-              placeholder="Search courses, topics, problems..."
-              className="w-full pl-10 pr-4 py-2 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-xs focus:outline-none focus:border-[#E52320] focus:bg-white transition"
-            />
-          </div>
-        </div>
-
-        {/* Right: Streak & User Avatar matching A1/A2 */}
-        <div className="flex items-center gap-4">
-          <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-[#FFF1F1] border border-[#FEE2E2] rounded-xl text-xs font-bold text-[#E52320]">
-            <Flame className="w-4 h-4 fill-[#E52320]" />
-            <span>7-day streak</span>
-          </div>
-
-          <RoleSwitcherDemo />
+        <div className="flex items-center gap-3">
+          <a
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#374151] bg-gray-50 hover:bg-gray-100 border border-[#E5E7EB] rounded-lg transition"
+          >
+            <span>View Main Site</span>
+            <ExternalLink className="w-3.5 h-3.5 text-[#E52320]" />
+          </a>
 
           <div className="flex items-center gap-3 pl-3 border-l border-[#E5E7EB]">
             <div className="w-9 h-9 rounded-xl bg-[#FFF1F1] border border-[#FEE2E2] text-[#E52320] font-black text-xs flex items-center justify-center">
-              {user?.fullName ? user.fullName.split(' ').map(n => n[0]).slice(0, 2).join('') : 'AD'}
+              {initials}
             </div>
-            <div className="hidden lg:block text-left text-xs">
-              <p className="font-bold text-[#111827]">{user?.fullName || 'Hamotech Admin'}</p>
-              <p className="text-[10px] text-[#6B7280] capitalize">LMS Administrator</p>
+            <div className="hidden sm:block text-left text-xs">
+              <p className="font-bold text-[#111827]">{user?.fullName || 'Super Admin'}</p>
+              <p className="text-[10px] text-[#6B7280]">{user?.email}</p>
             </div>
             <button
               onClick={() => {
@@ -109,13 +94,15 @@ export const AdminLayout: React.FC = () => {
       </header>
 
       <div className="flex-1 flex">
-        {/* Left Sidebar matching Screens A1-A3 */}
+        {/* Left Sidebar */}
         <aside className="w-60 bg-white border-r border-[#E5E7EB] py-6 px-3 flex flex-col justify-between shrink-0 hidden md:flex">
           <nav className="space-y-1">
             {navItems.map((item) => {
               const Icon = item.icon;
-              const isActive = location.pathname === item.to || 
-                (item.to === '/admin/dashboard' && (location.pathname === '/admin' || location.pathname === '/admin/dashboard'));
+              const isActive =
+                location.pathname === item.to ||
+                (item.to === '/admin/dashboard' &&
+                  (location.pathname === '/admin' || location.pathname === '/admin/dashboard'));
 
               return (
                 <NavLink
@@ -128,7 +115,6 @@ export const AdminLayout: React.FC = () => {
                       : 'text-[#6B7280] hover:bg-[#F9FAFB] hover:text-[#111827]'
                   )}
                 >
-                  {/* Active Red Left Indicator Bar */}
                   {isActive && (
                     <div className="absolute left-0 top-1.5 bottom-1.5 w-1 bg-[#E52320] rounded-r-md" />
                   )}
@@ -137,53 +123,18 @@ export const AdminLayout: React.FC = () => {
                 </NavLink>
               );
             })}
-
-            {isContentAdmin && (
-              <div className="pt-4 mt-4 border-t border-[#F3F4F6] space-y-1">
-                <p className="px-4 text-[10px] font-bold uppercase tracking-wider text-[#9CA3AF]">
-                  Curriculum Studio
-                </p>
-                {contentAdminExtraLinks.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = location.pathname === item.to;
-                  return (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      className={cn(
-                        'flex items-center justify-between px-4 py-2 rounded-xl text-xs font-semibold transition-colors',
-                        isActive
-                          ? 'bg-[#FFF1F1] text-[#E52320] font-bold'
-                          : 'text-[#6B7280] hover:bg-[#F9FAFB] hover:text-[#111827]'
-                      )}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <Icon className="w-4 h-4" />
-                        <span>{item.label}</span>
-                      </div>
-                      {item.badge && (
-                        <span className="text-[10px] bg-[#FFF1F1] text-[#E52320] px-1.5 py-0.5 rounded font-bold border border-[#FEE2E2]">
-                          {item.badge}
-                        </span>
-                      )}
-                    </NavLink>
-                  );
-                })}
-              </div>
-            )}
           </nav>
 
-          {/* Quick System Status Card */}
           <div className="p-3.5 bg-[#F9FAFB] rounded-2xl border border-[#E5E7EB] space-y-1">
-            <p className="text-[11px] font-bold text-[#111827]">Institute Status</p>
+            <p className="text-[11px] font-bold text-[#111827]">Super Admin Access</p>
             <p className="text-[10px] text-[#6B7280] leading-relaxed">
-              Live server connected • Automatic backups active
+              Full control over courses, users, enrollments, enquiries &amp; main site content
             </p>
           </div>
         </aside>
 
         {/* Main Content Area */}
-        <main className="flex-1 p-6 md:p-8 overflow-y-auto">
+        <main className="flex-1 p-4 sm:p-6 md:p-8 overflow-y-auto">
           <Outlet />
         </main>
       </div>

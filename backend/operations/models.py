@@ -95,7 +95,9 @@ class ContactEnquiry(models.Model):
     course_interested = models.CharField(max_length=150, default="Full Stack Development")
     message = models.TextField(blank=True, default='')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='new')
+    follow_up_notes = models.TextField(blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ['-created_at']

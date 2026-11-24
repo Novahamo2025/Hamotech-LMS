@@ -1,6 +1,7 @@
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework import status
+from accounts.models import User
 from courses.models import Course, Module, Topic
 from operations.models import ContactEnquiry, InstituteProfile, PlacementRecord
 
@@ -61,6 +62,25 @@ class PublicWebsiteAPITests(TestCase):
                 name=f"Basics Topic {i}",
                 order_number=i
             )
+
+        # Seed Users for Admin & Trainer permission tests
+        self.admin_user = User.objects.create_superuser(
+            email="admin@hamotechlms.in",
+            full_name="Hamotech Admin",
+            password="SecureAdminTestPassword@2026"
+        )
+        self.trainer_user = User.objects.create_user(
+            email="trainer@hamotechlms.in",
+            full_name="Test Trainer",
+            password="TrainerPassword@2026",
+            role="TRAINER"
+        )
+        self.student_user = User.objects.create_user(
+            email="student@hamotechlms.in",
+            full_name="Test Student",
+            password="StudentPassword@2026",
+            role="STUDENT"
+        )
 
     def test_public_home_endpoint(self):
         """Test GET /api/v1/operations/public/home/"""
@@ -125,20 +145,31 @@ class PublicWebsiteAPITests(TestCase):
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("mobile", res.json())
 
+    def test_admin_endpoints_reject_unauthenticated_and_students(self):
+        """Ensure unauthenticated and student users cannot access admin endpoints"""
+        res_anon = self.client.get('/api/v1/operations/admin/dashboard/')
+        self.assertIn(res_anon.status_code, (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN))
+
+        self.client.force_authenticate(user=self.student_user)
+        res_student = self.client.get('/api/v1/operations/admin/dashboard/')
+        self.assertEqual(res_student.status_code, status.HTTP_403_FORBIDDEN)
+
     def test_admin_dashboard_endpoint(self):
-        """Test GET /api/v1/operations/admin/dashboard/ (Screen A1)"""
+        """Test GET /api/v1/operations/admin/dashboard/ (Main Admin Overview)"""
+        self.client.force_authenticate(user=self.admin_user)
         res = self.client.get('/api/v1/operations/admin/dashboard/')
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         data = res.json()
-        self.assertEqual(data["title"], "Institute overview")
-        self.assertIn("students", data["metrics"])
+        self.assertEqual(data["title"], "Hamotech LMS Admin Dashboard")
+        self.assertEqual(data["metrics"]["students"], 1)
         self.assertIn("active_batches", data["metrics"])
         self.assertIn("fees_due", data["metrics"])
         self.assertIn("placed", data["metrics"])
         self.assertGreater(len(data["monthly_admissions"]), 0)
 
     def test_admin_students_list_and_create(self):
-        """Test GET & POST /api/v1/operations/admin/students/ (Screen A2)"""
+        """Test GET & POST /api/v1/operations/admin/students/"""
+        self.client.force_authenticate(user=self.admin_user)
         # GET
         res = self.client.get('/api/v1/operations/admin/students/')
         self.assertEqual(res.status_code, status.HTTP_200_OK)
@@ -157,6 +188,7 @@ class PublicWebsiteAPITests(TestCase):
 
     def test_admin_trainers_list_and_create(self):
         """Test GET & POST /api/v1/operations/admin/trainers/"""
+        self.client.force_authenticate(user=self.admin_user)
         # GET
         res = self.client.get('/api/v1/operations/admin/trainers/')
         self.assertEqual(res.status_code, status.HTTP_200_OK)
@@ -173,6 +205,7 @@ class PublicWebsiteAPITests(TestCase):
 
     def test_admin_batches_list_and_create(self):
         """Test GET & POST /api/v1/operations/admin/batches/"""
+        self.client.force_authenticate(user=self.admin_user)
         res = self.client.get('/api/v1/operations/admin/batches/')
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         payload = {
@@ -186,6 +219,7 @@ class PublicWebsiteAPITests(TestCase):
 
     def test_super_admin_create_course_with_learning_path(self):
         """Test Super Admin adding course, price, and skeleton learning path"""
+        self.client.force_authenticate(user=self.admin_user)
         payload = {
             "title": "MERN Stack Engineering",
             "slug": "mern-stack-engineering",
@@ -216,6 +250,7 @@ class PublicWebsiteAPITests(TestCase):
 
     def test_instructor_assigned_courses_and_topic_authoring(self):
         """Test Instructor viewing assigned courses and authoring topic content"""
+        self.client.force_authenticate(user=self.trainer_user)
         # 1. Fetch assigned courses
         res = self.client.get('/api/v1/operations/instructor/assigned-courses/')
         self.assertEqual(res.status_code, status.HTTP_200_OK)
@@ -257,3 +292,71 @@ class PublicWebsiteAPITests(TestCase):
         topic.refresh_from_db()
         self.assertEqual(topic.content_status, "published")
         self.assertTrue(topic.localized_lessons.filter(language_code='te').exists())
+
+    def test_admin_course_edit_reflects_on_public_dashboard_and_detail(self):
+        """Admin creating/editing a course updates public home & course detail pages"""
+        self.client.force_authenticate(user=self.admin_user)
+        # Edit existing course with trainer, description, tools, and syllabus
+        patch_res = self.client.patch(
+            f'/api/v1/operations/admin/courses-manage/{self.course.id}/',
+            {
+                "description": "Updated Cloud Full Stack Description",
+                "tools_learned": ["React", "Django", "Docker"],
+                "assigned_instructor_id": self.trainer_user.id,
+                "is_popular": True,
+                "learning_path": [
+                    {"name": "Module 1 · Updated Basics", "topics": ["Setup", "Routing"]},
+                    {"name": "Module 2 · Deployment", "topics": ["Docker"]}
+                ]
+            },
+            format='json'
+        )
+        self.assertEqual(patch_res.status_code, status.HTTP_200_OK)
+
+        # Public home reflects updated description & tools
+        home_res = self.client.get('/api/v1/operations/public/home/')
+        self.assertEqual(home_res.status_code, status.HTTP_200_OK)
+        course_card = next(c for c in home_res.json()["popular_courses"] if c["id"] == self.course.id)
+        self.assertEqual(course_card["tagline"], "Updated Cloud Full Stack Description")
+        self.assertEqual(course_card["skills"], ["React", "Django", "Docker"])
+        self.assertEqual(course_card["trainer_name"], self.trainer_user.full_name)
+
+        # Course detail reflects updated syllabus & assigned trainer
+        detail_res = self.client.get(f'/api/v1/courses/{self.course.slug}/')
+        self.assertEqual(detail_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(detail_res.json()["trainer_name"], self.trainer_user.full_name)
+        self.assertEqual(len(detail_res.json()["syllabus_summary"]), 2)
+
+    def test_admin_enquiry_followup_and_site_cms(self):
+        """Admin can view & follow up on demo requests and update main website hero/stats"""
+        enquiry = ContactEnquiry.objects.create(
+            name="Meena R",
+            mobile="9876501234",
+            course_interested="Python Programming",
+            message="Interested in weekend demo"
+        )
+
+        self.client.force_authenticate(user=self.admin_user)
+        list_res = self.client.get('/api/v1/operations/admin/enquiries/')
+        self.assertEqual(list_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(list_res.json()["total_count"], 1)
+
+        upd_res = self.client.patch(
+            f'/api/v1/operations/admin/enquiries/{enquiry.id}/',
+            {"status": "contacted", "follow_up_notes": "Called at 4 PM, scheduled demo for Saturday."},
+            format='json'
+        )
+        self.assertEqual(upd_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(upd_res.json()["enquiry"]["status"], "contacted")
+
+        # Update main website hero via AdminSiteSettingsView
+        cms_res = self.client.put(
+            '/api/v1/operations/admin/site-settings/',
+            {"hero_title": "Build Real Projects. Get Placed.", "students_trained": "1500+"},
+            format='json'
+        )
+        self.assertEqual(cms_res.status_code, status.HTTP_200_OK)
+
+        home_res = self.client.get('/api/v1/operations/public/home/')
+        self.assertEqual(home_res.json()["hero"]["title"], "Build Real Projects. Get Placed.")
+        self.assertEqual(home_res.json()["trust_stats"]["students_trained"], "1500+")

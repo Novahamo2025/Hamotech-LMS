@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { Card } from '../../components/common/Card';
 import { Button } from '../../components/common/Button';
 import { 
@@ -126,13 +127,20 @@ export const TrainerDashboard: React.FC = () => {
           <div className="py-8 text-center text-xs text-gray-500">Loading assigned courses...</div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {assignedCourses.map((course) => {
+            {assignedCourses.map((course, idx) => {
               const readiness = course.readiness_percentage ?? 0;
               const totalTopics = course.topics_count ?? 0;
               const publishedTopics = course.published_topics_count ?? 0;
 
               return (
-                <div key={course.id} className="p-4 rounded-xl border border-gray-200 bg-white hover:border-red-200 transition-all space-y-3">
+                <motion.div
+                  key={course.id}
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  whileHover={{ y: -3 }}
+                  transition={{ duration: 0.35, delay: idx * 0.08 }}
+                  className="p-4 rounded-xl border border-gray-200 bg-white hover:border-red-200 hover:shadow-md transition-all space-y-3"
+                >
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 bg-gray-100 px-2 py-0.5 rounded">
@@ -156,11 +164,13 @@ export const TrainerDashboard: React.FC = () => {
                       <span>{publishedTopics} of {totalTopics} Topics Published</span>
                     </div>
                     <div className="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
-                      <div 
-                        className={`h-full transition-all duration-300 ${
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${Math.max(readiness, 5)}%` }}
+                        transition={{ duration: 0.75, delay: 0.15 + idx * 0.08, ease: [0.22, 1, 0.36, 1] }}
+                        className={`h-full ${
                           readiness >= 80 ? 'bg-emerald-500' : readiness >= 30 ? 'bg-amber-500' : 'bg-[#D92332]'
-                        }`} 
-                        style={{ width: `${Math.max(readiness, 5)}%` }} 
+                        }`}
                       />
                     </div>
                   </div>
@@ -175,7 +185,7 @@ export const TrainerDashboard: React.FC = () => {
                       </Button>
                     </Link>
                   </div>
-                </div>
+                </motion.div>
               );
             })}
           </div>

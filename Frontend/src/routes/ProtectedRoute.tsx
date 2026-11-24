@@ -21,8 +21,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles }) 
   if (allowedRoles && !allowedRoles.includes(role)) {
     // If user role is not authorized for this section, redirect to appropriate home
     if (role === 'trainer') return <Navigate to="/trainer/dashboard" replace />;
-    if (role === 'content_admin') return <Navigate to="/content-admin/courses" replace />;
-    if (role === 'lms_admin') return <Navigate to="/admin/dashboard" replace />;
+    if (role === 'content_admin' || role === 'lms_admin') return <Navigate to="/admin/dashboard" replace />;
     return <Navigate to="/courses/crs_py_101/syllabus" replace />;
   }
 

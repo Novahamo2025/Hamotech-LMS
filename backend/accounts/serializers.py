@@ -16,11 +16,12 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['full_name', 'email', 'password', 'phone', 'college', 'student_id_code', 'preferred_language', 'role']
+        fields = ['full_name', 'email', 'password', 'phone', 'college', 'student_id_code', 'preferred_language']
 
     def create(self, validated_data):
         password = validated_data.pop('password')
-        user = User.objects.create_user(password=password, **validated_data)
+        # Public registration always creates a STUDENT account
+        user = User.objects.create_user(password=password, role='STUDENT', **validated_data)
         return user
 
 class LoginSerializer(serializers.Serializer):

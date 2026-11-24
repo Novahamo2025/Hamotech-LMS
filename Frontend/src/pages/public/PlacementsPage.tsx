@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
   TrendingUp,
   Building2,
@@ -39,7 +40,7 @@ const COMPANY_LOGOS: Record<string, { logo: string; name: string }> = {
 
 export const PlacementsPage: React.FC = () => {
   const [data, setData] = useState<PlacementsPageData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [, setLoading] = useState(true);
   const location = useLocation();
 
   useEffect(() => {
@@ -60,7 +61,12 @@ export const PlacementsPage: React.FC = () => {
   return (
     <div className="max-w-6xl mx-auto px-6 py-10 space-y-12">
       {/* Page Header */}
-      <div className="space-y-2">
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45 }}
+        className="space-y-2"
+      >
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF1F1] border border-[#FEE2E2] text-[#E52320] text-xs font-bold uppercase tracking-wider">
           <Sparkles className="w-3.5 h-3.5" />
           Verified Career Transformations
@@ -71,12 +77,18 @@ export const PlacementsPage: React.FC = () => {
         <p className="text-base text-[#4B5563] max-w-2xl">
           Real students, real offers. Discover our recently placed software engineers and our premier hiring partner network.
         </p>
-      </div>
+      </motion.div>
 
       {/* 3 Metric Cards matching Screen W3 with upgraded visuals */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Placement Rate Circular Card */}
-        <div className="bg-white rounded-3xl p-8 border border-[#E5E7EB] shadow-sm hover:shadow-md transition flex items-center justify-between">
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          whileHover={{ y: -3 }}
+          transition={{ duration: 0.45, delay: 0 }}
+          className="bg-white rounded-3xl p-8 border border-[#E5E7EB] shadow-sm hover:shadow-md transition flex items-center justify-between"
+        >
           <div>
             <span className="text-xs font-bold text-[#6B7280] uppercase tracking-wider block mb-2">
               Placement rate
@@ -100,7 +112,7 @@ export const PlacementsPage: React.FC = () => {
                 strokeWidth="7"
                 fill="transparent"
               />
-              <circle
+              <motion.circle
                 cx="40"
                 cy="40"
                 r="32"
@@ -108,16 +120,24 @@ export const PlacementsPage: React.FC = () => {
                 strokeWidth="7"
                 fill="transparent"
                 strokeDasharray="201.06"
-                strokeDashoffset="20.1"
+                initial={{ strokeDashoffset: 201.06 }}
+                animate={{ strokeDashoffset: 20.1 }}
+                transition={{ duration: 1.1, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
                 strokeLinecap="round"
               />
             </svg>
             <span className="absolute text-sm font-black text-[#E52320]">90%</span>
           </div>
-        </div>
+        </motion.div>
 
         {/* Highest Package Card */}
-        <div className="bg-white rounded-3xl p-8 border border-[#E5E7EB] shadow-sm hover:shadow-md transition flex items-center justify-between">
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          whileHover={{ y: -3 }}
+          transition={{ duration: 0.45, delay: 0.08 }}
+          className="bg-white rounded-3xl p-8 border border-[#E5E7EB] shadow-sm hover:shadow-md transition flex items-center justify-between"
+        >
           <div>
             <span className="text-xs font-bold text-[#6B7280] uppercase tracking-wider block mb-2">
               Highest package
@@ -132,10 +152,16 @@ export const PlacementsPage: React.FC = () => {
           <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center border border-amber-100 shrink-0">
             <TrendingUp className="w-7 h-7" />
           </div>
-        </div>
+        </motion.div>
 
         {/* Companies Visited Card */}
-        <div className="bg-white rounded-3xl p-8 border border-[#E5E7EB] shadow-sm hover:shadow-md transition flex items-center justify-between">
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          whileHover={{ y: -3 }}
+          transition={{ duration: 0.45, delay: 0.16 }}
+          className="bg-white rounded-3xl p-8 border border-[#E5E7EB] shadow-sm hover:shadow-md transition flex items-center justify-between"
+        >
           <div>
             <span className="text-xs font-bold text-[#6B7280] uppercase tracking-wider block mb-2">
               Companies visited
@@ -150,11 +176,11 @@ export const PlacementsPage: React.FC = () => {
           <div className="w-14 h-14 rounded-2xl bg-[#FFF1F1] text-[#E52320] flex items-center justify-center border border-[#FEE2E2] shrink-0">
             <Building2 className="w-7 h-7" />
           </div>
-        </div>
+        </motion.div>
       </div>
 
       {/* Recently Placed Alumni Cards with REAL STUDENT IMAGES */}
-      <div className="space-y-6">
+      <div id="success-stories" className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-[#E52320] block mb-1">
@@ -170,14 +196,19 @@ export const PlacementsPage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {data?.recently_placed.map((alumnus) => {
+          {data?.recently_placed.map((alumnus, idx) => {
             const studentImg = alumnus.image || STUDENT_IMAGES[alumnus.name] || '/assets/students/karthik.jpg';
             const companyMeta = COMPANY_LOGOS[alumnus.company];
             const companyLogo = alumnus.company_logo || companyMeta?.logo || '';
 
             return (
-              <div
+              <motion.div
                 key={alumnus.id}
+                initial={{ opacity: 0, y: 22 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                whileHover={{ y: -5 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ duration: 0.45, delay: (idx % 3) * 0.08 }}
                 className="bg-white rounded-2xl p-6 border border-[#E5E7EB] shadow-sm hover:shadow-xl hover:border-red-200 transition-all duration-300 flex flex-col justify-between group"
               >
                 <div>
@@ -255,7 +286,7 @@ export const PlacementsPage: React.FC = () => {
                     Success Story <ArrowUpRight className="w-3 h-3" />
                   </span>
                 </div>
-              </div>
+              </motion.div>
             );
           })}
         </div>
@@ -286,8 +317,13 @@ export const PlacementsPage: React.FC = () => {
               const displayName = meta?.name || partner;
 
               return (
-                <div
+                <motion.div
                   key={idx}
+                  initial={{ opacity: 0, scale: 0.94 }}
+                  whileInView={{ opacity: 1, scale: 1 }}
+                  whileHover={{ y: -3, scale: 1.02 }}
+                  viewport={{ once: true, amount: 0.15 }}
+                  transition={{ duration: 0.35, delay: (idx % 4) * 0.05 }}
                   className="p-6 rounded-2xl bg-white border border-gray-200 hover:border-red-200 hover:shadow-lg transition-all duration-200 flex flex-col items-center justify-center gap-3 text-center group cursor-pointer"
                 >
                   {/* Company Logo Display with True Brand Colors */}
@@ -307,7 +343,7 @@ export const PlacementsPage: React.FC = () => {
                   <span className="text-xs font-bold text-gray-700 group-hover:text-[#E52320] transition-colors">
                     {partner}
                   </span>
-                </div>
+                </motion.div>
               );
             })}
           </div>

@@ -1,7 +1,6 @@
 import React from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '../components/navigation/BrandLogo';
-import { RoleSwitcherDemo } from '../components/navigation/RoleSwitcherDemo';
 import { useAuth } from '../context/AuthContext';
 import { 
   Users, 
@@ -37,7 +36,6 @@ export const TrainerLayout: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-4">
-          <RoleSwitcherDemo />
           <div className="flex items-center gap-2 pl-3 border-l border-gray-200">
             <img
               src={user?.avatarUrl || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=250&q=80'}

@@ -41,8 +41,8 @@ class PlacementRecordSerializer(serializers.ModelSerializer):
 class ContactEnquirySerializer(serializers.ModelSerializer):
     class Meta:
         model = ContactEnquiry
-        fields = ['id', 'name', 'mobile', 'course_interested', 'message', 'status', 'created_at']
-        read_only_fields = ['id', 'status', 'created_at']
+        fields = ['id', 'name', 'mobile', 'course_interested', 'message', 'status', 'follow_up_notes', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'status', 'follow_up_notes', 'created_at', 'updated_at']
 
     def validate_name(self, value):
         if not value or len(value.strip()) < 2:
@@ -54,6 +54,13 @@ class ContactEnquirySerializer(serializers.ModelSerializer):
         if len(cleaned) < 10:
             raise serializers.ValidationError("Please enter a valid 10-digit mobile number.")
         return value.strip()
+
+
+class AdminContactEnquiryUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ContactEnquiry
+        fields = ['id', 'name', 'mobile', 'course_interested', 'message', 'status', 'follow_up_notes', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at']
 
 class InstituteProfileSerializer(serializers.ModelSerializer):
     class Meta:

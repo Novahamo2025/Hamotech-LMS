@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BrowserRouter } from 'react-router-dom';
@@ -15,22 +15,17 @@ const renderWithProviders = (ui: React.ReactElement) => {
 };
 
 describe('Authentication UI & Validation Tests', () => {
-  it('renders login screen with role demo selector tabs', () => {
+  it('renders unified login screen without exposing Admin or Trainer demo selectors', () => {
     renderWithProviders(<LoginPage />);
     expect(screen.getByText(/Sign In to Your Learning Portal/i)).toBeInTheDocument();
-    expect(screen.getByText('Student')).toBeInTheDocument();
-    expect(screen.getByText('Trainer')).toBeInTheDocument();
-    expect(screen.getByText('Content Admin')).toBeInTheDocument();
-    expect(screen.getByText('LMS Admin')).toBeInTheDocument();
-  });
+    expect(screen.getByLabelText(/Email Address/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Sign In$/i })).toBeInTheDocument();
 
-  it('switches demo account credentials when clicking role tabs', async () => {
-    renderWithProviders(<LoginPage />);
-    const trainerTab = screen.getByRole('button', { name: /Trainer/i });
-    fireEvent.click(trainerTab);
-
-    const emailInput = screen.getByLabelText(/Email Address/i) as HTMLInputElement;
-    expect(emailInput.value).toBe('suresh.varma@hamotech.com');
+    // Admin and Trainer login selectors must remain hidden
+    expect(screen.queryByText(/Quick Demo Account Selector/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/LMS Admin/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Content Admin/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Trainer/i })).not.toBeInTheDocument();
   });
 
   it('toggles password visibility with interactive eye button', async () => {
@@ -49,7 +44,7 @@ describe('Authentication UI & Validation Tests', () => {
 
   it('validates registration form mandatory fields and password mismatch', async () => {
     renderWithProviders(<RegisterPage />);
-    
+
     const submitBtn = screen.getByRole('button', { name: /Complete Registration/i });
     fireEvent.click(submitBtn);
 

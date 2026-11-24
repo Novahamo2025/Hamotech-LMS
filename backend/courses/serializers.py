@@ -167,6 +167,8 @@ class CourseDetailSerializer(serializers.ModelSerializer):
     is_enrolled = serializers.SerializerMethodField()
     overall_progress = serializers.SerializerMethodField()
     syllabus_summary = serializers.SerializerMethodField()
+    trainer_name = serializers.SerializerMethodField()
+    trainer_experience = serializers.SerializerMethodField()
 
     class Meta:
         model = Course
@@ -177,6 +179,16 @@ class CourseDetailSerializer(serializers.ModelSerializer):
             'pass_score_default', 'is_popular', 'icon_letter',
             'batches', 'modules', 'syllabus_summary', 'is_enrolled', 'overall_progress'
         ]
+
+    def get_trainer_name(self, obj):
+        if obj.assigned_instructor:
+            return obj.assigned_instructor.full_name
+        return obj.trainer_name or 'Instructor TBA'
+
+    def get_trainer_experience(self, obj):
+        if obj.assigned_instructor and getattr(obj.assigned_instructor, 'experience', ''):
+            return obj.assigned_instructor.experience
+        return obj.trainer_experience or ''
 
     def get_syllabus_summary(self, obj):
         result = []

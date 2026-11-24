@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { BrandLogo } from './BrandLogo';
 import { LanguageSwitcher } from './LanguageSwitcher';
-import { RoleSwitcherDemo } from './RoleSwitcherDemo';
 import { useAuth } from '../../context/AuthContext';
 import { Link, useNavigate } from 'react-router-dom';
 import { 
@@ -65,9 +64,6 @@ export const StudentNavbar: React.FC<StudentNavbarProps> = ({ onToggleSidebar, i
         <div className="flex items-center gap-2 sm:gap-3">
           {/* Multi-Language Switcher */}
           <LanguageSwitcher />
-
-          {/* Quick Role Switcher Demo */}
-          <RoleSwitcherDemo />
 
           {/* Notifications Dropdown */}
           <div className="relative">

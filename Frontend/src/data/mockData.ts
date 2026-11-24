@@ -28,43 +28,6 @@ export const MOCK_CURRENT_USER: User = {
   createdAt: '2026-09-01T08:00:00Z',
 };
 
-export const MOCK_TRAINER_USER: User = {
-  id: 'usr_trn_201',
-  fullName: 'Dr. Suresh Varma',
-  email: 'suresh.varma@hamotech.com',
-  mobile: '+91 98480 12345',
-  college: 'HAMOTECH IT Solutions Senior Faculty',
-  studentId: 'HT-FAC-012',
-  role: 'trainer',
-  avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=250&q=80',
-  profileCompleted: true,
-  createdAt: '2026-01-10T08:00:00Z',
-};
-
-export const MOCK_CONTENT_ADMIN_USER: User = {
-  id: 'usr_adm_301',
-  fullName: 'Priya Narayanan',
-  email: 'priya.n@hamotech.com',
-  mobile: '+91 94440 98765',
-  college: 'HAMOTECH Curriculum Directorate',
-  role: 'content_admin',
-  avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=250&q=80',
-  profileCompleted: true,
-  createdAt: '2026-01-15T08:00:00Z',
-};
-
-export const MOCK_LMS_ADMIN_USER: User = {
-  id: 'usr_lms_401',
-  fullName: 'Rajesh Sharma',
-  email: 'admin@hamotech.com',
-  mobile: '+91 98110 54321',
-  college: 'HAMOTECH Operations',
-  role: 'lms_admin',
-  avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=250&q=80',
-  profileCompleted: true,
-  createdAt: '2026-01-01T08:00:00Z',
-};
-
 export const MOCK_COURSES: Course[] = [
   {
     id: 'crs_py_101',

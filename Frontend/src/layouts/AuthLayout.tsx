@@ -1,8 +1,7 @@
 import React from 'react';
 import { Outlet, Link } from 'react-router-dom';
 import { BrandLogo } from '../components/navigation/BrandLogo';
-import { RoleSwitcherDemo } from '../components/navigation/RoleSwitcherDemo';
-import { CheckCircle2, Code2, Users, Award, Sparkles } from 'lucide-react';
+import { Code2, Users, Award, Sparkles } from 'lucide-react';
 
 export const AuthLayout: React.FC = () => {
   return (
@@ -11,12 +10,11 @@ export const AuthLayout: React.FC = () => {
       <header className="px-6 py-4 bg-white border-b border-[#E5E7EB] flex items-center justify-between">
         <BrandLogo size="md" />
         <div className="flex items-center gap-3">
-          <RoleSwitcherDemo />
           <Link
-            to="/courses/crs_py_101/syllabus"
+            to="/"
             className="text-xs font-semibold text-[#D92332] hover:underline hidden sm:inline"
           >
-            Direct to LMS Syllabus &rarr;
+            Back to Website &rarr;
           </Link>
         </div>
       </header>
