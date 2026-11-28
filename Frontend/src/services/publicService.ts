@@ -53,6 +53,13 @@ export interface CourseDetailSyllabusItem {
   title: string;
   topic_count: number;
   topic_count_text: string;
+  topics?: {
+    id: number;
+    order_number: number;
+    name: string;
+    summary?: string;
+    content_status?: string;
+  }[];
 }
 
 export interface CourseDetailData {

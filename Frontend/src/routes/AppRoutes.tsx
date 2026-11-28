@@ -23,8 +23,8 @@ import { VerifyOtpPage } from '../pages/auth/VerifyOtpPage';
 import { ProfileCompletionPage } from '../pages/auth/ProfileCompletionPage';
 
 // Student Pages (Screens S03 - S27)
+import { StudentDashboard } from '../pages/dashboard/StudentDashboard';
 import { CourseSelector } from '../pages/courses/CourseSelector';
-import { CourseSyllabusLanding } from '../pages/courses/CourseSyllabusLanding';
 import { ModuleListing } from '../pages/modules/ModuleListing';
 import { ModuleOverview } from '../pages/modules/ModuleOverview';
 import { TopicTutorialReader } from '../pages/lessons/TopicTutorialReader';
@@ -76,17 +76,22 @@ export const AppRoutes: React.FC = () => {
         <Route path="/profile-completion" element={<ProfileCompletionPage />} />
       </Route>
 
-      {/* Student Protected Portal (Screens S03 - S27) */}
+      {/* Student Learning Portal (GeeksforGeeks / W3Schools Dashboard) */}
+      <Route element={<StudentLayout />}>
+        <Route path="/dashboard" element={<StudentDashboard />} />
+        <Route path="/student/dashboard" element={<StudentDashboard />} />
+        <Route path="/portal/courses" element={<StudentDashboard />} />
+        <Route path="/courses" element={<StudentDashboard />} />
+        <Route path="/courses/:courseId/learn" element={<StudentDashboard />} />
+        <Route path="/courses/:courseId/learn/:topicId" element={<StudentDashboard />} />
+      </Route>
+
+      {/* Student Protected Assessment & Profile Pages (Screens S04 - S27) */}
       <Route element={<ProtectedRoute allowedRoles={['student', 'trainer', 'content_admin', 'lms_admin']} />}>
         <Route element={<StudentLayout />}>
-          <Route path="/portal/courses" element={<CourseSelector />} />
-          <Route path="/courses" element={<CourseSelector />} />
-          <Route path="/courses/:courseId/syllabus" element={<CourseSyllabusLanding />} />
+          <Route path="/courses/:courseId/syllabus" element={<Navigate to="/dashboard" replace />} />
           <Route path="/courses/:courseId/modules" element={<ModuleListing />} />
           <Route path="/courses/:courseId/modules/:moduleId" element={<ModuleOverview />} />
-
-          {/* Flagship 3-Column Learning Workspace */}
-          <Route path="/courses/:courseId/learn/:topicId" element={<TopicTutorialReader />} />
 
           <Route path="/courses/:courseId/practice/:exerciseId" element={<GuidedCodingPractice />} />
           <Route path="/courses/:courseId/games" element={<CodingGamesPage />} />

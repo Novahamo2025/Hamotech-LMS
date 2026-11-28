@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import { publicService, HomePageData } from '../../services/publicService';
 import { CourseFlipCard } from '../../components/common/CourseFlipCard';
+import { useLanguage } from '../../context/LanguageContext';
+import { LanguageCode } from '../../types';
 
 // Default images mapping in case of missing paths
 const COURSE_IMAGE_FALLBACKS: Record<string, string> = {
@@ -28,6 +30,176 @@ const COURSE_IMAGE_FALLBACKS: Record<string, string> = {
   'full-stack-development': '/assets/courses/fullstack.jpg',
   'java-programming': '/assets/courses/java.jpg',
   'software-testing': '/assets/courses/testing.jpg',
+};
+
+const HOME_I18N: Record<LanguageCode, {
+  heroBadge: string;
+  heroTitleMain: string;
+  heroTitleGradient: string;
+  heroSubtitle: string;
+  checkLive: string;
+  checkPlacement: string;
+  checkFaculty: string;
+  checkStudents: string;
+  exploreCourses: string;
+  bookDemo: string;
+  story: string;
+  placedTopTech: string;
+  studentsTrained: string;
+  yearsLegacy: string;
+  hiringPartners: string;
+  highestPackage: string;
+  allCourses: string;
+  fullStack: string;
+  pythonJava: string;
+  testingQA: string;
+  coursesTitle: string;
+  pillarsTitle: string;
+  pillarsSubtitle: string;
+  pillars: { num: number; title: string; desc: string }[];
+  hiringTitle: string;
+  viewPlacements: string;
+}> = {
+  en: {
+    heroBadge: "Est. 2015 • India's Trusted Software Training & Placement Institute",
+    heroTitleMain: 'Learn Job-Ready Tech.',
+    heroTitleGradient: 'Get Hired in Top MNCs.',
+    heroSubtitle: 'Industry-crafted training for Fresh Graduates, Working Professionals, and Non-Tech Students switching to IT. Master full-stack development, automation testing, and cloud tech with real-time mentors and 100% placement support.',
+    checkLive: 'Classroom & Online Interactive Live Batches',
+    checkPlacement: '100% Placement Assistance & 50+ Hiring Partners',
+    checkFaculty: 'Real-Time Industry Faculty (10+ Yrs Exp)',
+    checkStudents: 'Over 1,000+ Students Successfully Placed',
+    exploreCourses: 'Explore Courses',
+    bookDemo: 'Book Free Demo',
+    story: 'Our 2015 Story',
+    placedTopTech: 'Placed in Top Tech',
+    studentsTrained: 'Students Trained',
+    yearsLegacy: 'Years of Legacy',
+    hiringPartners: 'Hiring Partners',
+    highestPackage: 'Highest Package',
+    allCourses: 'All Courses',
+    fullStack: 'Full Stack',
+    pythonJava: 'Python & Java',
+    testingQA: 'Testing QA',
+    coursesTitle: 'Trending Software Programs',
+    pillarsTitle: 'Why Choose Hamotech for Your Tech Career',
+    pillarsSubtitle: 'Proven training methodology trusted by college graduates and working IT professionals since 2015.',
+    pillars: [
+      { num: 1, title: 'Real-Time Industry Faculty', desc: 'Every trainer is an active software lead with 10+ years of building enterprise production applications.' },
+      { num: 2, title: '100% Placement Cell', desc: 'Dedicated placement coordinators coordinate resume building, interview calls, and recruitment drives.' },
+      { num: 3, title: 'Interactive Coding Lab & LMS', desc: 'Write code directly in our built-in web IDE with instant test case verification and syntax challenges.' },
+      { num: 4, title: 'Live Enterprise Projects', desc: 'Build and deploy 4+ capstone projects from scratch that stand out on your GitHub profile and resume.' },
+      { num: 5, title: 'Daily Video Backups', desc: 'Revisit any class anytime. HD session recordings, notes, and code repositories available 24/7.' },
+      { num: 6, title: 'Dedicated Doubt Clearance', desc: 'Never get stuck on an error. Join our morning & evening mentor desks for 1-on-1 code debugging.' },
+    ],
+    hiringTitle: '50+ Top IT Companies Hire Our Alumni',
+    viewPlacements: 'Explore Verified Placements & Alum Profiles →',
+  },
+  te: {
+    heroBadge: 'ప్రారంభం 2015 • విశ్వసనీయ సాఫ్ట్‌వేర్ ట్రైనింగ్ & ప్లేస్‌మెంట్ ఇన్‌స్టిట్యూట్',
+    heroTitleMain: 'ఉద్యోగానికి సిద్ధమయ్యే టెక్ నేర్చుకోండి.',
+    heroTitleGradient: 'టాప్ MNCలలో స్థిరపడండి.',
+    heroSubtitle: 'తాజా గ్రాడ్యుయేట్లు, వర్కింగ్ ప్రొఫెషనల్స్ మరియు నాన్-ఐటీ విద్యార్థుల కోసం ప్రత్యేక శిక్షణ. రియల్-టైమ్ మెంటార్లతో ఫుల్ స్టాక్, టెస్టింగ్ మరియు క్లౌడ్ నేర్చుకోండి.',
+    checkLive: 'క్లాస్‌రూమ్ & ఆన్‌లైన్ ఇంటరాక్టివ్ లైవ్ బ్యాచ్‌లు',
+    checkPlacement: '100% ప్లేస్‌మెంట్ సహాయం & 50+ రిక్రూటింగ్ కంపెనీలు',
+    checkFaculty: '10+ ఏళ్ల అనుభవజ్ఞులైన రియల్-టైమ్ ఫ్యాకల్టీ',
+    checkStudents: '1,000+ విజయవంతంగా ప్లేస్ అయిన విద్యార్థులు',
+    exploreCourses: 'కోర్సులను అన్వేషించండి',
+    bookDemo: 'ఉచిత డెమో బుక్ చేయండి',
+    story: 'మా 2015 ప్రయాణం',
+    placedTopTech: 'టాప్ MNCలలో ప్లేస్ అయ్యారు',
+    studentsTrained: 'శిక్షణ పొందిన విద్యార్థులు',
+    yearsLegacy: 'సంవత్సరాల అనుభవం',
+    hiringPartners: 'హైరింగ్ భాగస్వాములు',
+    highestPackage: 'అత్యధిక ప్యాకేజీ',
+    allCourses: 'అన్ని కోర్సులు',
+    fullStack: 'ఫుల్ స్టాక్',
+    pythonJava: 'పైథాన్ & జావా',
+    testingQA: 'టెస్టింగ్ QA',
+    coursesTitle: 'ట్రెండింగ్ సాఫ్ట్‌వేర్ ప్రోగ్రామ్‌లు',
+    pillarsTitle: 'మీ ఐటీ కెరీర్ కోసం హమోటెక్‌ను ఎందుకు ఎంచుకోవాలి?',
+    pillarsSubtitle: '2015 నుండి నిరంతర నాణ్యతతో కూడిన నిరూపితమైన శిక్షణా విధానం.',
+    pillars: [
+      { num: 1, title: 'రియల్-టైమ్ ఇండస్ట్రీ ఫ్యాకల్టీ', desc: 'ప్రతి ట్రైనర్ 10+ ఏళ్ల అనుభవం ఉన్న యాక్టివ్ సాఫ్ట్‌వేర్ టెక్ లీడ్.' },
+      { num: 2, title: '100% ప్లేస్‌మెంట్ సెల్', desc: 'రెజ్యూమ్ తయారీ, మాక్ ఇంటర్వ్యూలు మరియు రిక్రూట్‌మెంట్ డ్రైవ్‌ల సమన్వయం.' },
+      { num: 3, title: 'ఇంటరాక్టివ్ కోడింగ్ ల్యాబ్ & LMS', desc: 'లైవ్ టెస్ట్ కేస్‌లతో బిల్ట్-ఇన్ వెబ్ ఐడీఈలో నేరుగా కోడ్ రాయండి.' },
+      { num: 4, title: 'ప్రత్యక్ష ఎంటర్‌ప్రైజ్ ప్రాజెక్ట్‌లు', desc: 'మీ రెజ్యూమ్‌ను ప్రత్యేకంగా నిలిపే 4+ క్యాప్‌స్టోన్ ప్రాజెక్ట్‌ల నిర్మాణం.' },
+      { num: 5, title: 'రోజువారీ వీడియో బ్యాకప్‌లు', desc: 'ఏ క్లాస్‌ను అయినా ఎప్పుడైనా రివైజ్ చేసుకోండి. 24/7 రికార్డింగ్‌లు అందుబాటులో ఉంటాయి.' },
+      { num: 6, title: 'డౌట్ క్లియరింగ్ సపోర్ట్', desc: '1-ఆన్-1 కోడ్ డీబగ్గింగ్ కోసం మార్నింగ్ & ఈవెనింగ్ మెంటార్ డెస్క్.' },
+    ],
+    hiringTitle: 'మా విద్యార్థులను రిక్రూట్ చేసుకునే 50+ ప్రముఖ కంపెనీలు',
+    viewPlacements: 'ధృవీకరించబడిన ప్లేస్‌మెంట్ వివరాలు చూడండి →',
+  },
+  ta: {
+    heroBadge: 'துவக்கம் 2015 • முன்னணி மென்பொருள் பயிற்சி & வேலைவாய்ப்பு நிறுவனம்',
+    heroTitleMain: 'வேலைவாய்ப்புக்கு தயாராகும் தொழில்நுட்பம்.',
+    heroTitleGradient: 'முன்னணி MNC நிறுவனங்களில் வேலை பெறுங்கள்.',
+    heroSubtitle: 'பட்டதாரிகள், பணிபுரிவோர் மற்றும் IT துறைக்கு மாற விரும்புவோருக்கான தொழில்முறை பயிற்சி. 100% வேலைவாய்ப்பு வழிகாட்டுதலுடன் முழு அடுக்கு மற்றும் ஆட்டோமேஷன் கற்கலாம்.',
+    checkLive: 'வகுப்பறை & நேரடி இணையவழி வகுப்புகள்',
+    checkPlacement: '100% வேலைவாய்ப்பு ஆதரவு & 50+ நிறுவனங்கள்',
+    checkFaculty: '10+ ஆண்டுகள் அனுபவம் வாய்ந்த பயிற்றுநர்கள்',
+    checkStudents: '1,000+ பணியமர்த்தப்பட்ட மாணவர்கள்',
+    exploreCourses: 'படிப்புகளைப் பாருங்கள்',
+    bookDemo: 'இலவச டெமோ பதிவு',
+    story: 'எங்கள் 2015 கதை',
+    placedTopTech: 'முன்னணி நிறுவனங்களில் பணியமர்த்தல்',
+    studentsTrained: 'பயிற்சி பெற்ற மாணவர்கள்',
+    yearsLegacy: 'ஆண்டுகள் அனுபவம்',
+    hiringPartners: 'பணியமர்த்தும் நிறுவனங்கள்',
+    highestPackage: 'அதிகபட்ச ஊதியம்',
+    allCourses: 'அனைத்து படிப்புகள்',
+    fullStack: 'முழு அடுக்கு',
+    pythonJava: 'பைதான் & ஜாவா',
+    testingQA: 'சோதனை (QA)',
+    coursesTitle: 'பிரபலமான மென்பொருள் பயிற்சிகள்',
+    pillarsTitle: 'உங்கள் IT வாழ்க்கைக்கு ஹமோடெக் நிறுவனத்தை ஏன் தேர்வு செய்ய வேண்டும்?',
+    pillarsSubtitle: '2015 முதல் நிரூபிக்கப்பட்ட வெற்றிகரமான கற்பித்தல் முறைகள்.',
+    pillars: [
+      { num: 1, title: 'நேரடி தொழில்முறை பயிற்றுநர்கள்', desc: '10+ ஆண்டுகள் அனுபவம் கொண்ட மென்பொருள் தலைவர்களால் பயிற்சி அளிக்கப்படுகிறது.' },
+      { num: 2, title: '100% வேலைவாய்ப்பு மையம்', desc: 'சுயவிவரம் தயாரித்தல், நேர்காணல் அழைப்புகள் மற்றும் நிறுவன வேலைவாய்ப்பு இயக்கங்கள்.' },
+      { num: 3, title: 'நேரடி குறியீட்டு ஆய்வகம் & LMS', desc: 'உடனடி சோதனை முடிவுகளுடன் இணையதளத்தில் நேரடியாக குறியீட்டை எழுதி இயக்கலாம்.' },
+      { num: 4, title: 'நேரடி நிறுவன திட்டங்கள்', desc: 'உங்கள் திறமையை வெளிப்படுத்தும் 4+ திட்டங்களை உருவாக்கி இணையத்தில் நிறுவவும்.' },
+      { num: 5, title: 'தினசரி காணொளி பதிவுகள்', desc: 'எப்போது வேண்டுமானாலும் பாடங்களை மீண்டும் பார்க்கலாம். 24/7 காணொளிகள் கிடைக்கின்றன.' },
+      { num: 6, title: 'சந்தேக நிவர்த்தி மையம்', desc: 'பிழைகளைத் தீர்க்க தினசரி காலை மற்றும் மாலை நேரடி வழிகாட்டல்.' },
+    ],
+    hiringTitle: '50+ முன்னணி IT நிறுவனங்கள் எங்கள் மாணவர்களை பணியமர்த்துகின்றன',
+    viewPlacements: 'பணியமர்த்தப்பட்ட மாணவர்கள் விவரங்களைக் காண்க →',
+  },
+  ms: {
+    heroBadge: 'Ditubuhkan 2015 • Institut Latihan Perisian & Penempatan Kerja Dipercayai',
+    heroTitleMain: 'Kuasai Teknologi Sedia Kerja.',
+    heroTitleGradient: 'Dapatkan Kerjaya di MNC Terkemuka.',
+    heroSubtitle: 'Latihan industri untuk Graduan Baru, Profesional Bekerja, dan Pelajar Bukan IT yang ingin beralih ke bidang IT. Kuasai pembangunan full-stack, automasi QA, dan teknologi awan dengan bimbingan mentor berpengalaman serta sokongan penempatan 100%.',
+    checkLive: 'Kumpulan Bilik Darjah & Pembelajaran Langsung Dalam Talian',
+    checkPlacement: '100% Bantuan Penempatan & 50+ Rakan Pengambilan',
+    checkFaculty: 'Tenaga Pengajar Industri Sebenar (10+ Tahun Pengalaman)',
+    checkStudents: 'Lebih 1,000+ Pelajar Berjaya Ditempatkan',
+    exploreCourses: 'Terokai Kursus',
+    bookDemo: 'Tempah Demo Percuma',
+    story: 'Kisah 2015 Kami',
+    placedTopTech: 'Ditempatkan di MNC Global',
+    studentsTrained: 'Pelajar Dilatih',
+    yearsLegacy: 'Tahun Pengalaman',
+    hiringPartners: 'Rakan Pengambilan',
+    highestPackage: 'Pakej Tertinggi',
+    allCourses: 'Semua Kursus',
+    fullStack: 'Full Stack',
+    pythonJava: 'Python & Java',
+    testingQA: 'Ujian QA',
+    coursesTitle: 'Program Perisian Popular & Terkini',
+    pillarsTitle: 'Mengapa Memilih Hamotech untuk Kerjaya Teknologi Anda',
+    pillarsSubtitle: 'Metodologi latihan terbukti yang dipercayai oleh graduan kolej dan profesional IT sejak 2015.',
+    pillars: [
+      { num: 1, title: 'Tenaga Pengajar Industri Sebenar', desc: 'Setiap pengajar adalah peneraju perisian aktif dengan 10+ tahun pengalaman membina aplikasi pengeluaran enterprise.' },
+      { num: 2, title: 'Unit Penempatan 100%', desc: 'Penyelaras penempatan berdedikasi membimbing pembinaan resume, temuduga olok-olok, dan sesi pengambilan kerja.' },
+      { num: 3, title: 'Makmal Pengekodan Interaktif & LMS', desc: 'Tulis kod secara langsung dalam IDE web kami dengan pengesahan kes ujian serta-merta.' },
+      { num: 4, title: 'Projek Perusahaan Langsung', desc: 'Bina dan terbitkan 4+ projek capstone dari awal yang menyerlahkan profil GitHub dan resume anda.' },
+      { num: 5, title: 'Sandaran Video Harian', desc: 'Ulang kaji kelas pada bila-bila masa. Rakaman sesi HD, nota dan repositori kod tersedia 24/7.' },
+      { num: 6, title: 'Pembersihan Keraguan Khusus', desc: 'Jangan terperangkap dengan ralat kod. Sertai meja mentor pagi & petang untuk nyahpepijat kod secara 1-lawan-1.' },
+    ],
+    hiringTitle: '50+ Syarikat IT Terkemuka Mengambil Graduan Kami',
+    viewPlacements: 'Terokai Penempatan Terverifikasi & Profil Alumni →',
+  },
 };
 
 /**
@@ -75,6 +247,8 @@ const AnimatedStatValue: React.FC<{
 };
 
 export const HomePage: React.FC = () => {
+  const { currentLanguage } = useLanguage();
+  const t = HOME_I18N[currentLanguage] || HOME_I18N.en;
   const [data, setData] = useState<HomePageData | null>(null);
   const [, setLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState<string>('all');
@@ -95,38 +269,7 @@ export const HomePage: React.FC = () => {
     return true;
   });
 
-  const pillars = [
-    {
-      num: 1,
-      title: 'Real-Time Industry Faculty',
-      desc: 'Every trainer is an active software lead with 10+ years of building enterprise production applications.',
-    },
-    {
-      num: 2,
-      title: '100% Placement Cell',
-      desc: 'Dedicated placement coordinators coordinate resume building, interview calls, and recruitment drives.',
-    },
-    {
-      num: 3,
-      title: 'Interactive Coding Lab & LMS',
-      desc: 'Write code directly in our built-in web IDE with instant test case verification and syntax challenges.',
-    },
-    {
-      num: 4,
-      title: 'Live Enterprise Projects',
-      desc: 'Build and deploy 4+ capstone projects from scratch that stand out on your GitHub profile and resume.',
-    },
-    {
-      num: 5,
-      title: 'Daily Video Backups',
-      desc: 'Revisit any class anytime. HD session recordings, notes, and code repositories available 24/7.',
-    },
-    {
-      num: 6,
-      title: 'Dedicated Doubt Clearance',
-      desc: 'Never get stuck on an error. Join our morning & evening mentor desks for 1-on-1 code debugging.',
-    },
-  ];
+  const pillars = t.pillars;
 
   return (
     <div className="space-y-16 py-8 pb-20">
@@ -147,46 +290,45 @@ export const HomePage: React.FC = () => {
             >
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFF1F1] border border-[#FEE2E2] text-[#E52320] text-xs font-bold tracking-wide uppercase">
                 <span className="w-2 h-2 rounded-full bg-[#E52320] animate-pulse" />
-                <span>{data?.hero?.badge || "Est. 2015 • India's Trusted Software Training & Placement Institute"}</span>
+                <span>{currentLanguage === 'en' && data?.hero?.badge ? data.hero.badge : t.heroBadge}</span>
               </div>
 
               <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#111827] tracking-tight leading-[1.12]">
-                {data?.hero?.title ? (
+                {currentLanguage === 'en' && data?.hero?.title ? (
                   <span className="bg-gradient-to-r from-[#111827] via-[#111827] to-[#E52320] bg-clip-text text-transparent">
                     {data.hero.title}
                   </span>
                 ) : (
                   <>
-                    Learn Job-Ready Tech.<br />
+                    {t.heroTitleMain}<br />
                     <span className="bg-gradient-to-r from-[#E52320] to-[#FF4B47] bg-clip-text text-transparent">
-                      Get Hired in Top MNCs.
+                      {t.heroTitleGradient}
                     </span>
                   </>
                 )}
               </h1>
 
               <p className="text-sm sm:text-base text-[#4B5563] leading-relaxed max-w-xl">
-                {data?.hero?.subtitle ||
-                  'Industry-crafted training for Fresh Graduates, Working Professionals, and Non-Tech Students switching to IT. Master full-stack development, automation testing, and cloud tech with real-time mentors and 100% placement support.'}
+                {currentLanguage === 'en' && data?.hero?.subtitle ? data.hero.subtitle : t.heroSubtitle}
               </p>
 
               {/* Highlights Checklist */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-gray-700 font-semibold pt-1">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Classroom &amp; Online Interactive Live Batches</span>
+                  <span>{t.checkLive}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>100% Placement Assistance &amp; 50+ Hiring Partners</span>
+                  <span>{t.checkPlacement}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Real-Time Industry Faculty (10+ Yrs Exp)</span>
+                  <span>{t.checkFaculty}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Over 1,000+ Students Successfully Placed</span>
+                  <span>{t.checkStudents}</span>
                 </div>
               </div>
 
@@ -196,7 +338,7 @@ export const HomePage: React.FC = () => {
                   href="#courses"
                   className="px-6 py-3.5 bg-[#E52320] hover:bg-[#C51D1A] text-white text-sm font-bold rounded-xl shadow-md shadow-red-500/20 hover:shadow-lg transition flex items-center gap-2 group"
                 >
-                  <span>Explore Courses</span>
+                  <span>{t.exploreCourses}</span>
                   <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                 </a>
                 <Link
@@ -204,13 +346,13 @@ export const HomePage: React.FC = () => {
                   className="px-6 py-3.5 bg-red-50 hover:bg-red-100 text-[#E52320] border border-red-200 text-sm font-bold rounded-xl transition shadow-xs flex items-center gap-2"
                 >
                   <Play className="w-4 h-4 text-[#E52320] fill-[#E52320]/20" />
-                  <span>Book Free Demo</span>
+                  <span>{t.bookDemo}</span>
                 </Link>
                 <Link
                   to="/about"
                   className="px-5 py-3.5 bg-white border border-[#D1D5DB] text-[#374151] hover:border-[#9CA3AF] hover:bg-gray-50 text-sm font-semibold rounded-xl transition shadow-xs flex items-center gap-2"
                 >
-                  <span>Our 2015 Story</span>
+                  <span>{t.story}</span>
                 </Link>
               </div>
 
@@ -237,7 +379,7 @@ export const HomePage: React.FC = () => {
                       1000+
                     </div>
                   </div>
-                  <span className="font-semibold text-gray-700">Placed in Top Tech</span>
+                  <span className="font-semibold text-gray-700">{t.placedTopTech}</span>
                 </div>
 
                 <div className="flex items-center gap-1.5">
@@ -359,7 +501,7 @@ export const HomePage: React.FC = () => {
                 <Users className="w-6 h-6" />
               </div>
               <div>
-                <span className="text-xs text-gray-500 font-medium block leading-none mb-1.5">Students Trained</span>
+                <span className="text-xs text-gray-500 font-medium block leading-none mb-1.5">{t.studentsTrained}</span>
                 <span className="text-2xl md:text-3xl font-black text-gray-900">
                   {data?.trust_stats?.students_trained ? (
                     data.trust_stats.students_trained
@@ -375,7 +517,7 @@ export const HomePage: React.FC = () => {
                 <Clock className="w-6 h-6" />
               </div>
               <div>
-                <span className="text-xs text-gray-500 font-medium block leading-none mb-1.5">Years of Legacy</span>
+                <span className="text-xs text-gray-500 font-medium block leading-none mb-1.5">{t.yearsLegacy}</span>
                 <span className="text-2xl md:text-3xl font-black text-gray-900">
                   {data?.trust_stats?.years_experience ? (
                     `${data.trust_stats.years_experience} Yrs`
@@ -391,7 +533,7 @@ export const HomePage: React.FC = () => {
                 <Building2 className="w-6 h-6" />
               </div>
               <div>
-                <span className="text-xs text-gray-500 font-medium block leading-none mb-1.5">Hiring Partners</span>
+                <span className="text-xs text-gray-500 font-medium block leading-none mb-1.5">{t.hiringPartners}</span>
                 <span className="text-2xl md:text-3xl font-black text-gray-900">
                   {data?.trust_stats?.hiring_partners ? (
                     `${data.trust_stats.hiring_partners} MNCs`
@@ -407,7 +549,7 @@ export const HomePage: React.FC = () => {
                 <Award className="w-6 h-6" />
               </div>
               <div>
-                <span className="text-xs text-gray-500 font-medium block leading-none mb-1.5">Highest Package</span>
+                <span className="text-xs text-gray-500 font-medium block leading-none mb-1.5">{t.highestPackage}</span>
                 <span className="text-2xl md:text-3xl font-black text-gray-900">
                   {data?.placements?.highest_package ? (
                     data.placements.highest_package
@@ -560,17 +702,17 @@ export const HomePage: React.FC = () => {
               Job-Oriented Curriculum
             </span>
             <h2 className="text-2xl sm:text-3xl font-black text-gray-900">
-              Trending Software Programs
+              {t.coursesTitle}
             </h2>
           </div>
 
           {/* Category Tabs with animated active pill */}
           <div className="flex flex-wrap gap-2 text-xs font-bold">
             {[
-              { id: 'all', label: 'All Courses' },
-              { id: 'fullstack', label: 'Full Stack' },
-              { id: 'programming', label: 'Python & Java' },
-              { id: 'testing', label: 'Testing QA' },
+              { id: 'all', label: t.allCourses },
+              { id: 'fullstack', label: t.fullStack },
+              { id: 'programming', label: t.pythonJava },
+              { id: 'testing', label: t.testingQA },
             ].map((tab) => {
               const isActive = activeCategory === tab.id;
               return (
@@ -623,8 +765,11 @@ export const HomePage: React.FC = () => {
             The Hamotech Methodology
           </span>
           <h2 className="text-2xl sm:text-3xl font-black text-gray-900">
-            6 Reasons Students Choose Us
+            {t.pillarsTitle}
           </h2>
+          <p className="text-sm text-gray-600">
+            {t.pillarsSubtitle}
+          </p>
         </motion.div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -661,7 +806,7 @@ export const HomePage: React.FC = () => {
             Our Placements Network
           </span>
           <h2 className="text-xl sm:text-2xl font-black text-gray-900 mt-1">
-            50+ Top IT Companies Hire Our Alumni
+            {t.hiringTitle}
           </h2>
         </motion.div>
 
@@ -687,7 +832,7 @@ export const HomePage: React.FC = () => {
               to="/placements"
               className="text-xs font-bold text-[#E52320] hover:underline inline-flex items-center gap-1"
             >
-              <span>Explore Verified Placements &amp; Alum Profiles</span>
+              <span>{t.viewPlacements}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>

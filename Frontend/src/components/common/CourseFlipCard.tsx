@@ -11,6 +11,7 @@ import {
   Laptop,
   Award,
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { PopularCourseItem } from '../../services/publicService';
 
 interface CourseFlipCardProps {
@@ -29,12 +30,22 @@ export const CourseFlipCard: React.FC<CourseFlipCardProps> = ({
   index,
   fallbackImage,
 }) => {
+  const { isAuthenticated, role } = useAuth();
   const stageRef = useRef<HTMLDivElement | null>(null);
   const isInView = useInView(stageRef, { once: false, amount: 0.12 });
   const prefersReducedMotion = useReducedMotion();
 
   const [isManualFlipped, setIsManualFlipped] = useState(false);
   const [entranceCompleted, setEntranceCompleted] = useState(false);
+
+  // Role-aware destination for syllabus links
+  const syllabusPath = !isAuthenticated
+    ? '/login'
+    : role === 'lms_admin' || role === 'content_admin'
+    ? '/admin/courses'
+    : role === 'trainer'
+    ? '/trainer/dashboard'
+    : '/dashboard';
 
   // Reset flip state cleanly when scrolled completely out of viewport so scrolling back replays the reveal
   useEffect(() => {
@@ -215,7 +226,7 @@ export const CourseFlipCard: React.FC<CourseFlipCardProps> = ({
               </button>
 
               <Link
-                to={`/courses/${course.slug}`}
+                to={syllabusPath}
                 className="text-xs font-bold text-[#E52320] group-hover:text-[#C51D1A] flex items-center gap-1 hover:underline"
               >
                 <span>Syllabus &rarr;</span>
@@ -304,7 +315,7 @@ export const CourseFlipCard: React.FC<CourseFlipCardProps> = ({
               Free Demo
             </Link>
             <Link
-              to={`/courses/${course.slug}`}
+              to={syllabusPath}
               className="flex-1 justify-center px-3 py-2 rounded-lg bg-[#E52320] hover:bg-[#C51D1A] text-white text-xs font-bold shadow-md transition flex items-center gap-1"
             >
               <span>Full Syllabus</span>

@@ -167,25 +167,42 @@ class StudentFeesView(views.APIView):
 class TrainerDashboardView(views.APIView):
     """
     Screen T1: Trainer dashboard
-    Classes, pending reviews, and batch performance.
+    Classes, pending reviews, batch performance, and live student cohort count.
     """
     permission_classes = [IsTrainerOrAdmin]
 
     def get(self, request):
+        trainer = None
+        if request.user.is_authenticated and request.user.role == 'TRAINER':
+            trainer = request.user
+        else:
+            trainer = User.objects.filter(role='TRAINER').first()
+
+        trainer_name = trainer.full_name if trainer else "Mr. Arun"
+        assigned_courses = Course.objects.filter(assigned_instructor=trainer)
+        if not assigned_courses.exists() and trainer:
+            assigned_courses = Course.objects.filter(batches__trainer=trainer).distinct()
+        if not assigned_courses.exists():
+            assigned_courses = Course.objects.all()[:2]
+
+        enrolled_students_count = CourseEnrollment.objects.filter(course__in=assigned_courses, status='active').values('student').distinct().count()
+        batches_count = Batch.objects.filter(trainer=trainer).count() or assigned_courses.count()
+
         return Response({
-            "greeting": "Welcome, Mr. Arun",
-            "subtitle": "3 classes today · 12 submissions waiting",
+            "greeting": f"Welcome, {trainer_name}",
+            "subtitle": f"{assigned_courses.count()} allocated courses · {enrolled_students_count} active students",
             "metrics": {
-                "batches": 4,
+                "batches": batches_count,
+                "students": enrolled_students_count,
+                "courses": assigned_courses.count(),
                 "open_doubts": 9,
                 "to_evaluate": 12,
-                "avg_attendance": "86%"
+                "avg_attendance": "94%"
             },
             "batch_performance": [
-                {"name": "Batch A", "score": 75},
-                {"name": "Batch B", "score": 85},
-                {"name": "Batch C", "score": 68},
-                {"name": "Batch D", "score": 92}
+                {"name": "Batch A (Morning)", "score": 88},
+                {"name": "Batch B (Evening)", "score": 82},
+                {"name": "Batch C (Weekend)", "score": 91}
             ],
             "open_doubts": [
                 {"id": 1, "topic": "Recursion depth error", "time": "2h ago"},
@@ -247,8 +264,14 @@ class AdminDashboardView(views.APIView):
         recent_students_qs = User.objects.filter(role='STUDENT').order_by('-id')[:6]
         recent_students = []
         for s in recent_students_qs:
-            enrollment = CourseEnrollment.objects.filter(student=s).select_related('course', 'batch').first()
+            enrollment = CourseEnrollment.objects.filter(student=s).select_related(
+                'course', 'batch', 'course__assigned_instructor', 'batch__trainer'
+            ).first()
             course_name = enrollment.course.title if enrollment and enrollment.course else "Registered (Not Enrolled)"
+            inst = None
+            if enrollment and enrollment.course:
+                inst = enrollment.course.assigned_instructor or (enrollment.batch.trainer if enrollment.batch else None)
+            inst_name = inst.full_name if inst else (enrollment.course.trainer_name if enrollment and enrollment.course else "Mr. Arun Kumar")
             name_parts = s.full_name.split()
             initials = "".join([p[0].upper() for p in name_parts[:2]]) if name_parts else "ST"
             recent_students.append({
@@ -259,6 +282,8 @@ class AdminDashboardView(views.APIView):
                 "phone": s.phone or "",
                 "course": course_name,
                 "batch": enrollment.batch.name if enrollment and enrollment.batch else "Unassigned",
+                "batch_timing": enrollment.batch.timing if enrollment and enrollment.batch else "",
+                "assigned_instructor_name": inst_name if enrollment else "Not Assigned",
                 "created_at": s.created_at.strftime("%Y-%m-%d") if s.created_at else "",
             })
 
@@ -315,10 +340,51 @@ class AdminDashboardView(views.APIView):
         })
 
 def _serialize_admin_student(s):
-    enrollments = CourseEnrollment.objects.filter(student=s).select_related('course', 'batch').order_by('-enrolled_at')
+    enrollments = CourseEnrollment.objects.filter(student=s).select_related(
+        'course', 'batch', 'course__assigned_instructor', 'batch__trainer'
+    ).order_by('-enrolled_at')
     first_enr = enrollments.first()
     course_title = first_enr.course.title if first_enr and first_enr.course else "Not Enrolled"
     batch_name = first_enr.batch.name if first_enr and first_enr.batch else "Unassigned"
+    batch_timing = first_enr.batch.timing if first_enr and first_enr.batch else ""
+
+    enrolled_courses = []
+    for enr in enrollments:
+        c = enr.course
+        instructor = c.assigned_instructor or (enr.batch.trainer if enr.batch else None)
+        inst_name = instructor.full_name if instructor else (c.trainer_name or "Mr. Arun Kumar")
+        inst_email = instructor.email if instructor else "trainer@hamotech.com"
+        inst_phone = getattr(instructor, 'phone', '') if instructor else ""
+        inst_spec = getattr(instructor, 'specialization', 'Software Development') if instructor else "Software Development"
+
+        enrolled_courses.append({
+            "id": c.id,
+            "enrollment_id": enr.id,
+            "course_title": c.title,
+            "course_slug": c.slug,
+            "batch_id": enr.batch.id if enr.batch else None,
+            "batch_name": enr.batch.name if enr.batch else "Unassigned",
+            "batch_timing": enr.batch.timing if enr.batch else "",
+            "status": enr.status,
+            "enrolled_at": enr.enrolled_at.strftime("%Y-%m-%d %H:%M") if enr.enrolled_at else "",
+            "assigned_instructor": {
+                "id": instructor.id if instructor else None,
+                "name": inst_name,
+                "email": inst_email,
+                "phone": inst_phone,
+                "specialization": inst_spec,
+            }
+        })
+
+    primary_inst = None
+    if first_enr and first_enr.course:
+        primary_inst = first_enr.course.assigned_instructor or (first_enr.batch.trainer if first_enr.batch else None)
+
+    primary_inst_name = primary_inst.full_name if primary_inst else (
+        first_enr.course.trainer_name if first_enr and first_enr.course else ("Mr. Arun Kumar" if first_enr else "Not Assigned")
+    )
+    primary_inst_email = primary_inst.email if primary_inst else ("trainer@hamotech.com" if first_enr else "")
+
     status_val = "Active" if s.is_active else "Inactive"
     if s.is_active and first_enr and first_enr.status == 'dropped':
         status_val = "Inactive"
@@ -341,6 +407,14 @@ def _serialize_admin_student(s):
         "course_id": first_enr.course.id if first_enr and first_enr.course else None,
         "batch": batch_name,
         "batch_id": first_enr.batch.id if first_enr and first_enr.batch else None,
+        "batch_timing": batch_timing,
+        "assigned_instructor_name": primary_inst_name,
+        "assigned_instructor_email": primary_inst_email,
+        "assigned_instructor": {
+            "name": primary_inst_name,
+            "email": primary_inst_email,
+        } if first_enr else None,
+        "enrolled_courses": enrolled_courses,
         "status": status_val,
         "is_active": s.is_active,
         "enrollments_count": enrollments.count(),
@@ -508,7 +582,9 @@ class AdminEnrollmentsView(views.APIView):
     def get(self, request):
         course_id = request.query_params.get('course_id')
         status_filter = request.query_params.get('status')
-        qs = CourseEnrollment.objects.select_related('student', 'course', 'batch').order_by('-enrolled_at')
+        qs = CourseEnrollment.objects.select_related(
+            'student', 'course', 'batch', 'course__assigned_instructor', 'batch__trainer'
+        ).order_by('-enrolled_at')
         if course_id:
             qs = qs.filter(course_id=course_id)
         if status_filter and status_filter != 'all':
@@ -516,17 +592,24 @@ class AdminEnrollmentsView(views.APIView):
 
         items = []
         for enr in qs:
+            inst = enr.course.assigned_instructor or (enr.batch.trainer if enr.batch else None)
+            inst_name = inst.full_name if inst else (enr.course.trainer_name or "Mr. Arun Kumar")
+            inst_email = inst.email if inst else "trainer@hamotech.com"
             items.append({
                 "id": enr.id,
                 "student_id": enr.student.id,
                 "student_name": enr.student.full_name,
                 "student_email": enr.student.email,
                 "student_phone": enr.student.phone or "",
+                "student_college": enr.student.college or "",
+                "student_id_code": enr.student.student_id_code or f"HAMO-STD-2026-{enr.student.id:03d}",
                 "course_id": enr.course.id,
                 "course_title": enr.course.title,
                 "batch_id": enr.batch.id if enr.batch else None,
                 "batch_name": enr.batch.name if enr.batch else "Unassigned",
                 "batch_timing": enr.batch.timing if enr.batch else "",
+                "assigned_instructor_name": inst_name,
+                "assigned_instructor_email": inst_email,
                 "status": enr.status,
                 "enrolled_at": enr.enrolled_at.strftime("%Y-%m-%d %H:%M") if enr.enrolled_at else "",
             })
@@ -556,6 +639,10 @@ class AdminEnrollmentsView(views.APIView):
             mp.is_unlocked = True
             mp.save()
 
+        inst = course.assigned_instructor or (batch.trainer if batch else None)
+        inst_name = inst.full_name if inst else (course.trainer_name or "Mr. Arun Kumar")
+        inst_email = inst.email if inst else "trainer@hamotech.com"
+
         return Response({
             "message": "Enrollment saved successfully.",
             "enrollment": {
@@ -564,11 +651,15 @@ class AdminEnrollmentsView(views.APIView):
                 "student_name": student.full_name,
                 "student_email": student.email,
                 "student_phone": student.phone or "",
+                "student_college": student.college or "",
+                "student_id_code": student.student_id_code or f"HAMO-STD-2026-{student.id:03d}",
                 "course_id": course.id,
                 "course_title": course.title,
                 "batch_id": batch.id if batch else None,
                 "batch_name": batch.name if batch else "Unassigned",
                 "batch_timing": batch.timing if batch else "",
+                "assigned_instructor_name": inst_name,
+                "assigned_instructor_email": inst_email,
                 "status": enr.status,
                 "enrolled_at": enr.enrolled_at.strftime("%Y-%m-%d %H:%M") if enr.enrolled_at else "",
             }
@@ -1034,6 +1125,21 @@ class PublicContactEnquiryView(views.APIView):
         view = PublicContactPageView()
         return view.post(request)
 
+class PublicStudentEventsView(views.APIView):
+    """
+    Publicly accessible endpoint returning dynamic webinars and workshops for the Student Portal.
+    Allows students and previewers to see live events scheduled and edited by LMS administrators.
+    """
+    authentication_classes = []
+    permission_classes = []
+
+    def get(self, request):
+        profile, _ = InstituteProfile.objects.get_or_create(id=1)
+        return Response({
+            "webinars": profile.webinars_list or [],
+            "workshops": profile.workshops_list or [],
+        })
+
 def _serialize_admin_course(c):
     total_topics = Topic.objects.filter(module__course=c).count()
     published_topics = Topic.objects.filter(module__course=c, content_status='published').count()
@@ -1047,6 +1153,7 @@ def _serialize_admin_course(c):
                 "id": t.id,
                 "order_number": t.order_number,
                 "name": t.name,
+                "summary": t.summary,
                 "content_status": t.content_status
             })
         modules_data.append({
@@ -1277,6 +1384,242 @@ class AdminCourseDetailManageView(views.APIView):
         return Response({"message": "Course deleted successfully."})
 
 
+class AdminCourseParseDocumentView(views.APIView):
+    """
+    Screen / Action: Parse course syllabus and material from uploaded PDF, Word (.docx/.doc),
+    or text notes. Automatically extracts Modules, Topics, Explanations, Code Examples, and Exercises.
+    """
+    permission_classes = [IsTrainerOrAdmin]
+
+    def post(self, request):
+        from courses.curriculum_parser import extract_raw_text, parse_curriculum_text
+        uploaded_file = request.FILES.get('document') or request.FILES.get('file')
+        raw_text = (request.data.get('text') or '').strip()
+        filename = "uploaded_document"
+
+        if uploaded_file:
+            filename = uploaded_file.name
+            try:
+                file_bytes = uploaded_file.read()
+                raw_text = extract_raw_text(file_bytes, filename)
+            except Exception as e:
+                return Response(
+                    {"error": f"Failed to extract text from document: {str(e)}"},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+        if not raw_text:
+            return Response(
+                {"error": "Please upload a valid PDF, Word (.docx), or text document containing curriculum content."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            curriculum = parse_curriculum_text(raw_text, filename=filename)
+            return Response({
+                "message": f"Successfully parsed curriculum from {filename}",
+                "curriculum": curriculum
+            })
+        except Exception as e:
+            return Response(
+                {"error": f"Curriculum extraction error: {str(e)}"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+
+class AdminCourseImportCurriculumView(views.APIView):
+    """
+    Dumps structured curriculum data into the database:
+    - Course & Learning Path
+    - Modules & Sequences
+    - Topics with explanations
+    - LocalizedLessons (en) with syntax samples
+    - RealUseCases
+    - PracticeExercises with starter code & prompts
+    """
+    permission_classes = [IsTrainerOrAdmin]
+
+    def post(self, request):
+        from courses.curriculum_parser import dump_curriculum_to_database
+        curriculum_data = request.data.get('curriculum') or request.data
+        course_id = request.data.get('course_id')
+        instructor_id = request.data.get('assigned_instructor_id')
+        publish_immediately = bool(request.data.get('publish_immediately', True))
+
+        if not curriculum_data or not isinstance(curriculum_data, dict):
+            return Response(
+                {"error": "Valid curriculum data dictionary required."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            result = dump_curriculum_to_database(
+                data=curriculum_data,
+                course_id=course_id,
+                assigned_instructor_id=instructor_id,
+                user=request.user,
+                publish_immediately=publish_immediately
+            )
+            return Response(result, status=status.HTTP_201_CREATED)
+        except Exception as e:
+            return Response(
+                {"error": f"Failed to dump curriculum: {str(e)}"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+
+class AdminCourseMatchTopicsContentView(views.APIView):
+    """
+    Topic-Specific Content Matching from Document:
+    Extracts content from an uploaded PDF/DOCX for existing course topics (e.g. 1.1 Variables, 1.2 Input/Output).
+    Returns a preview showing each topic matched to its corresponding notes, explanations, and code examples.
+    """
+    permission_classes = [IsTrainerOrAdmin]
+
+    def post(self, request, course_id):
+        from courses.curriculum_parser import extract_raw_text, match_document_to_course_topics
+
+        uploaded_file = request.FILES.get('document') or request.FILES.get('file')
+        raw_text = (request.data.get('text') or '').strip()
+        filename = "uploaded_notes"
+
+        if uploaded_file:
+            filename = uploaded_file.name
+            try:
+                file_bytes = uploaded_file.read()
+                raw_text = extract_raw_text(file_bytes, filename)
+            except Exception as e:
+                return Response(
+                    {"error": f"Failed to extract text from document: {str(e)}"},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+        if not raw_text:
+            return Response(
+                {"error": "Please provide a valid PDF/Word document or paste training notes."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            matched_data = match_document_to_course_topics(raw_text, course_id=course_id, filename=filename)
+            return Response(matched_data)
+        except Exception as e:
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+
+class AdminCourseApplyTopicsContentView(views.APIView):
+    """
+    Applies confirmed document content to the course topics:
+    Populates LocalizedLesson, syntax sample code, real use case, and practice exercises,
+    and sets topic status to 'published'.
+    """
+    permission_classes = [IsTrainerOrAdmin]
+
+    def post(self, request, course_id):
+        from courses.curriculum_parser import apply_topics_content_updates
+
+        updates = request.data.get('updates')
+        if not updates or not isinstance(updates, list):
+            return Response(
+                {"error": "List of topic updates required."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            result = apply_topics_content_updates(
+                course_id=course_id,
+                updates=updates,
+                user=request.user
+            )
+            return Response(result, status=status.HTTP_200_OK)
+        except Exception as e:
+            return Response(
+                {"error": f"Failed to update topics content: {str(e)}"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+
+class AdminModuleMatchContentView(views.APIView):
+    """
+    Module-Specific Content Matching & Topic Ingestion from Document:
+    Extracts content specifically for a single module from an uploaded PDF, DOCX, or text file.
+    If the module has existing topics (e.g. 1.1 Variables, 1.2 Input/Output), matches sections to those topics.
+    If the module has 0 topics, extracts all sections as new topics for this module.
+    """
+    permission_classes = [IsTrainerOrAdmin]
+
+    def post(self, request, module_id):
+        from courses.curriculum_parser import extract_raw_text, match_or_extract_module_content
+
+        uploaded_file = request.FILES.get('document') or request.FILES.get('file')
+        raw_text = (request.data.get('text') or '').strip()
+        filename = "uploaded_module_notes"
+
+        if uploaded_file:
+            filename = uploaded_file.name
+            try:
+                file_bytes = uploaded_file.read()
+                raw_text = extract_raw_text(file_bytes, filename)
+            except Exception as e:
+                return Response(
+                    {"error": f"Failed to extract text from module document: {str(e)}"},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+        if not raw_text:
+            return Response(
+                {"error": "Please provide a valid PDF/Word document or paste content notes for this module."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            matched_data = match_or_extract_module_content(raw_text, module_id=module_id, filename=filename)
+            return Response(matched_data)
+        except Exception as e:
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+
+class AdminModuleApplyContentView(views.APIView):
+    """
+    Applies extracted module content directly into the module's topics:
+    Saves summary, LocalizedLesson (en), RealUseCase, and PracticeExercise,
+    creates any new detected topics, and marks topics as 'published'.
+    """
+    permission_classes = [IsTrainerOrAdmin]
+
+    def post(self, request, module_id):
+        from courses.curriculum_parser import apply_module_content_dump
+
+        updates = request.data.get('updates')
+        if not updates or not isinstance(updates, list):
+            return Response(
+                {"error": "List of module topic updates is required."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            result = apply_module_content_dump(
+                module_id=module_id,
+                updates=updates,
+                user=request.user
+            )
+            return Response(result, status=status.HTTP_200_OK)
+        except Exception as e:
+            return Response(
+                {"error": f"Failed to dump module content: {str(e)}"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+
+
+
+
 class AdminEnquiriesView(views.APIView):
     """View all demo requests & enquiries submitted from Contact/Book Free Demo."""
     permission_classes = [IsLMSAdmin]
@@ -1370,7 +1713,8 @@ class InstructorAssignedCoursesView(views.APIView):
     """
     Instructor Portal:
     Returns courses assigned to the logged-in instructor so they can view the
-    learning path skeleton created by the Super Admin and author content.
+    learning path skeleton created by the Super Admin, author content, and view
+    all enrolled students actively learning the course.
     """
     permission_classes = [IsTrainerOrAdmin]
 
@@ -1391,6 +1735,8 @@ class InstructorAssignedCoursesView(views.APIView):
         if not courses_qs.exists():
             courses_qs = Course.objects.all()[:2]
 
+        from learning.models import TopicProgress
+
         data = []
         for c in courses_qs:
             modules_list = []
@@ -1405,6 +1751,8 @@ class InstructorAssignedCoursesView(views.APIView):
                         "order_number": t.order_number,
                         "name": t.name,
                         "summary": t.summary,
+                        "notes_text": getattr(t, 'notes_text', ''),
+                        "pdf_url": getattr(t, 'pdf_url', ''),
                         "content_status": t.content_status,
                         "has_lesson": has_lesson,
                         "has_exercises": has_exercises,
@@ -1420,6 +1768,30 @@ class InstructorAssignedCoursesView(views.APIView):
             total_top = Topic.objects.filter(module__course=c).count()
             pub_top = Topic.objects.filter(module__course=c, content_status='published').count()
 
+            # Enrolled students actively learning this course
+            enrollments = CourseEnrollment.objects.filter(course=c).select_related('student', 'batch').order_by('-enrolled_at')
+            enrolled_students = []
+            for enr in enrollments:
+                st = enr.student
+                done_topics = TopicProgress.objects.filter(student=st, topic__module__course=c, is_completed=True).count()
+                progress_pct = int((done_topics / total_top) * 100) if total_top > 0 else 0
+                enrolled_students.append({
+                    "id": st.id,
+                    "name": st.full_name,
+                    "email": st.email,
+                    "phone": st.phone or "",
+                    "college": st.college or "Institute Student",
+                    "student_id_code": st.student_id_code or f"HAMO-STD-2026-{st.id:03d}",
+                    "batch_id": enr.batch.id if enr.batch else None,
+                    "batch_name": enr.batch.name if enr.batch else "Morning",
+                    "batch_timing": enr.batch.timing if enr.batch else "09:00 AM - 11:00 AM",
+                    "status": enr.status,
+                    "enrolled_at": enr.enrolled_at.strftime("%Y-%m-%d") if enr.enrolled_at else "",
+                    "completed_topics": done_topics,
+                    "total_topics": total_top,
+                    "progress_percentage": progress_pct,
+                })
+
             data.append({
                 "id": c.id,
                 "title": c.title,
@@ -1428,17 +1800,37 @@ class InstructorAssignedCoursesView(views.APIView):
                 "duration_text": c.duration_text,
                 "fee_amount": str(c.fee_amount),
                 "tools_learned": c.tools_learned,
+                "trainer_name": trainer.full_name if trainer else (c.trainer_name or "Mr. Arun Kumar"),
+                "trainer_email": trainer.email if trainer else "trainer@hamotech.com",
                 "modules_count": len(modules_list),
                 "topics_count": total_top,
                 "published_topics_count": pub_top,
                 "readiness_percentage": int((pub_top / total_top) * 100) if total_top > 0 else 0,
+                "enrolled_students_count": len(enrolled_students),
+                "enrolled_students": enrolled_students,
                 "modules": modules_list
             })
 
+        # All enrolled students aggregated across trainer's courses
+        all_unique_students = {}
+        for c_data in data:
+            for s_item in c_data.get("enrolled_students", []):
+                if s_item["id"] not in all_unique_students:
+                    all_unique_students[s_item["id"]] = {
+                        **s_item,
+                        "course_title": c_data["title"],
+                        "course_id": c_data["id"],
+                    }
+
         return Response({
+            "instructor_id": trainer.id if trainer else None,
             "instructor_name": trainer.full_name if trainer else "Instructor",
             "instructor_email": trainer.email if trainer else "",
-            "assigned_courses": data
+            "instructor_phone": getattr(trainer, 'phone', '') if trainer else '',
+            "instructor_specialization": getattr(trainer, 'specialization', 'Software Development') if trainer else 'Software Development',
+            "assigned_courses": data,
+            "all_enrolled_students": list(all_unique_students.values()),
+            "total_students_count": len(all_unique_students)
         })
 
 class InstructorTopicContentView(views.APIView):
@@ -1594,6 +1986,21 @@ class InstructorTopicContentView(views.APIView):
                 }
             )
 
+        # 4b. Melayu Lesson
+        lesson_ms = data.get('lesson_ms')
+        if lesson_ms:
+            LocalizedLesson.objects.update_or_create(
+                topic=topic,
+                language_code='ms',
+                defaults={
+                    "title": lesson_ms.get('title', topic.name),
+                    "what_and_why": lesson_ms.get('what_and_why', ''),
+                    "syntax_sample": lesson_ms.get('syntax_sample', ''),
+                    "line_by_line_explanation": lesson_ms.get('line_by_line_explanation', ''),
+                    "common_mistakes": lesson_ms.get('common_mistakes', '')
+                }
+            )
+
         # 5. Real Use Case
         ruc = data.get('real_use_case')
         if ruc:
@@ -1641,8 +2048,268 @@ class InstructorTopicContentView(views.APIView):
                 }
             )
 
+        # 8. Sync Topic lesson title & rich modular blocks for immediate student reflection
+        title_val = ''
+        if lesson_en and lesson_en.get('title'):
+            title_val = str(lesson_en.get('title')).strip()
+        if title_val:
+            topic.lesson_title = title_val
+            if not topic.name or topic.name == 'Topic 1' or topic.name.lower().startswith('topic '):
+                topic.name = title_val
+
+        from courses.views import build_blocks_from_localized_lesson
+        blocks = build_blocks_from_localized_lesson(topic, 'en')
+        if blocks:
+            topic.content_blocks = blocks
+        topic.save()
+
+        # 9. Auto-generate multilingual explanations for Telugu, Tamil, and Melayu if not provided manually
+        try:
+            from courses.translation_service import auto_generate_multilingual_lessons_for_topic
+            auto_generate_multilingual_lessons_for_topic(topic, english_data=lesson_en)
+        except Exception as e:
+            import logging
+            logging.getLogger(__name__).warning(f"Instructor multilingual sync warning: {e}")
+
         return Response({
             "message": f"Topic content {'published to students' if content_status == 'published' else 'saved as draft'}.",
             "topic_id": topic.id,
             "content_status": topic.content_status
+        }, status=status.HTTP_200_OK)
+
+
+class InstructorAddModuleView(views.APIView):
+    """Allows an instructor to add a new module to their allocated course."""
+    permission_classes = [IsTrainerOrAdmin]
+
+    def post(self, request, course_id):
+        course = get_object_or_404(Course, id=course_id)
+        name = (request.data.get('name') or '').strip()
+        description = (request.data.get('description') or '').strip()
+        if not name:
+            return Response({"error": "Module name is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        seq = request.data.get('sequence_number')
+        if not seq:
+            max_seq = course.modules.aggregate(models.Max('sequence_number'))['sequence_number__max'] or 0
+            seq = max_seq + 1
+        else:
+            seq = int(seq)
+
+        module, _ = Module.objects.update_or_create(
+            course=course,
+            sequence_number=seq,
+            defaults={"name": name, "description": description}
+        )
+        return Response({
+            "message": "Module created successfully.",
+            "module": {
+                "id": module.id,
+                "sequence_number": module.sequence_number,
+                "name": module.name,
+                "description": module.description,
+                "topics": []
+            }
+        }, status=status.HTTP_201_CREATED)
+
+
+class InstructorAddTopicView(views.APIView):
+    """Allows an instructor to add a new topic to a module."""
+    permission_classes = [IsTrainerOrAdmin]
+
+    def post(self, request, module_id):
+        module = get_object_or_404(Module, id=module_id)
+        name = (request.data.get('name') or '').strip()
+        summary = (request.data.get('summary') or '').strip()
+        notes_text = (request.data.get('notes_text') or '').strip()
+        pdf_url = (request.data.get('pdf_url') or '').strip()
+        content_status = request.data.get('content_status', 'published')
+
+        if not name:
+            return Response({"error": "Topic name is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        order = request.data.get('order_number')
+        if not order:
+            max_order = module.topics.aggregate(models.Max('order_number'))['order_number__max'] or 0
+            order = max_order + 1
+        else:
+            order = int(order)
+
+        topic, _ = Topic.objects.update_or_create(
+            module=module,
+            order_number=order,
+            defaults={
+                "name": name,
+                "summary": summary,
+                "notes_text": notes_text,
+                "pdf_url": pdf_url,
+                "content_status": content_status
+            }
+        )
+
+        if notes_text:
+            LocalizedLesson.objects.update_or_create(
+                topic=topic,
+                language_code='en',
+                defaults={
+                    "title": name,
+                    "what_and_why": notes_text,
+                    "syntax_sample": request.data.get('syntax_sample', f"# Code notes for {name}\nprint('Hamotech Learning Notes')"),
+                    "line_by_line_explanation": "Lecture notes and key concepts provided by instructor."
+                }
+            )
+
+        # Auto-generate multilingual explanations (Telugu, Tamil, Melayu)
+        try:
+            from courses.translation_service import auto_generate_multilingual_lessons_for_topic
+            auto_generate_multilingual_lessons_for_topic(topic)
+        except Exception as e:
+            import logging
+            logging.getLogger(__name__).warning(f"Add topic auto-translate warning: {e}")
+
+        return Response({
+            "message": "Topic created successfully.",
+            "topic": {
+                "id": topic.id,
+                "order_number": topic.order_number,
+                "name": topic.name,
+                "summary": topic.summary,
+                "notes_text": topic.notes_text,
+                "pdf_url": topic.pdf_url,
+                "content_status": topic.content_status,
+                "has_lesson": bool(notes_text),
+                "has_exercises": False,
+                "has_game": False
+            }
+        }, status=status.HTTP_201_CREATED)
+
+
+class InstructorUploadMaterialView(views.APIView):
+    """Allows an instructor to upload notes and PDF material for a topic."""
+    permission_classes = [IsTrainerOrAdmin]
+
+    def post(self, request, topic_id):
+        topic = get_object_or_404(Topic, id=topic_id)
+        name = (request.data.get('name') or topic.name).strip()
+        summary = (request.data.get('summary') or topic.summary).strip()
+        notes_text = request.data.get('notes_text')
+        pdf_url = request.data.get('pdf_url')
+        content_status = request.data.get('content_status', topic.content_status)
+
+        # Handle uploaded PDF file if provided as multipart
+        uploaded_file = request.FILES.get('pdf_file') or request.FILES.get('document')
+        if uploaded_file:
+            import os
+            from django.conf import settings
+            upload_dir = os.path.join(settings.BASE_DIR, 'media', 'trainer_materials')
+            os.makedirs(upload_dir, exist_ok=True)
+            file_path = os.path.join(upload_dir, uploaded_file.name)
+            with open(file_path, 'wb+') as dest:
+                for chunk in uploaded_file.chunks():
+                    dest.write(chunk)
+            pdf_url = f"/media/trainer_materials/{uploaded_file.name}"
+
+        topic.name = name
+        topic.summary = summary
+        if notes_text is not None:
+            topic.notes_text = notes_text
+        if pdf_url:
+            topic.pdf_url = pdf_url
+        if content_status:
+            topic.content_status = content_status
+        topic.save()
+
+        # Update LocalizedLesson English
+        what_why = notes_text or topic.summary or f"Overview and notes for {topic.name}"
+        syntax = request.data.get('syntax_sample', f"# Syntax for {topic.name}")
+        LocalizedLesson.objects.update_or_create(
+            topic=topic,
+            language_code='en',
+            defaults={
+                "title": topic.name,
+                "what_and_why": what_why,
+                "syntax_sample": syntax,
+                "line_by_line_explanation": "Lecture notes and key concepts uploaded by trainer."
+            }
+        )
+
+        # Auto-generate multilingual explanations (Telugu, Tamil, Melayu)
+        try:
+            from courses.translation_service import auto_generate_multilingual_lessons_for_topic
+            auto_generate_multilingual_lessons_for_topic(topic)
+        except Exception as e:
+            import logging
+            logging.getLogger(__name__).warning(f"Upload material auto-translate warning: {e}")
+
+        return Response({
+            "message": "Topic notes and study materials updated successfully.",
+            "topic": {
+                "id": topic.id,
+                "name": topic.name,
+                "summary": topic.summary,
+                "notes_text": topic.notes_text,
+                "pdf_url": topic.pdf_url,
+                "content_status": topic.content_status,
+                "has_lesson": True
+            }
+        })
+
+
+class InstructorDeleteModuleView(views.APIView):
+    """Allows an instructor to remove a module from an allocated course."""
+    permission_classes = [IsTrainerOrAdmin]
+
+    def delete(self, request, module_id):
+        module = get_object_or_404(Module, id=module_id)
+        module.delete()
+        return Response({"message": "Module deleted successfully."})
+
+
+class InstructorDeleteTopicView(views.APIView):
+    """Allows an instructor to remove a topic."""
+    permission_classes = [IsTrainerOrAdmin]
+
+    def delete(self, request, topic_id):
+        topic = get_object_or_404(Topic, id=topic_id)
+        topic.delete()
+        return Response({"message": "Topic deleted successfully."})
+
+
+class InstructorTopicAutoTranslateView(views.APIView):
+    """
+    POST /api/v1/operations/instructor/topic/<int:topic_id>/auto-translate/
+    Allows instructors to preview and auto-generate multilingual explanations
+    (Telugu, Tamil, Melayu) with one click in the Instructor Content Studio.
+    """
+    permission_classes = [IsTrainerOrAdmin]
+
+    def post(self, request, topic_id):
+        topic = get_object_or_404(Topic, id=topic_id)
+        data = request.data or {}
+
+        title = (data.get('title') or topic.lesson_title or topic.name).strip()
+        what_and_why = (data.get('what_and_why') or topic.notes_text or topic.summary or f"Overview for {title}").strip()
+        line_by_line = (data.get('line_by_line_explanation') or '').strip()
+        common_mistakes = (data.get('common_mistakes') or '').strip()
+        syntax_sample = (data.get('syntax_sample') or '').strip()
+
+        from courses.translation_service import auto_generate_multilingual_lessons_for_topic, get_multilingual_translations_payload
+        should_persist = data.get('persist', True)
+        if should_persist:
+            english_data = {
+                "title": title,
+                "what_and_why": what_and_why,
+                "line_by_line_explanation": line_by_line,
+                "common_mistakes": common_mistakes,
+                "syntax_sample": syntax_sample
+            }
+            translations = auto_generate_multilingual_lessons_for_topic(topic, english_data=english_data)
+        else:
+            translations = get_multilingual_translations_payload(title, what_and_why, line_by_line, common_mistakes, syntax_sample)
+
+        return Response({
+            "message": "Multilingual explanations successfully auto-generated for Telugu, Tamil, and Melayu.",
+            "topic_id": topic.id,
+            "title": title,
+            "translations": translations
         }, status=status.HTTP_200_OK)

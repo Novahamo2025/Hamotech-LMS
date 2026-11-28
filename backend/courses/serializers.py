@@ -23,7 +23,15 @@ class TopicListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Topic
-        fields = ['id', 'order_number', 'name', 'summary', 'is_mandatory', 'expected_outcomes', 'status']
+        fields = ['id', 'order_number', 'name', 'lesson_title', 'content_status', 'summary', 'is_mandatory', 'expected_outcomes', 'status']
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if instance.lesson_title:
+            data['lesson_title'] = instance.lesson_title
+            if data.get('name') == 'Topic 1' or not data.get('name'):
+                data['name'] = instance.lesson_title
+        return data
 
     def get_status(self, obj):
         # We can dynamically pass request.user topic progress
@@ -58,7 +66,15 @@ class TopicDetailSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Topic
-        fields = ['id', 'order_number', 'name', 'summary', 'is_mandatory', 'expected_outcomes', 'status', 'real_use_case', 'localized_lessons']
+        fields = ['id', 'order_number', 'name', 'lesson_title', 'content_status', 'summary', 'is_mandatory', 'expected_outcomes', 'status', 'real_use_case', 'localized_lessons']
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if instance.lesson_title:
+            data['lesson_title'] = instance.lesson_title
+            if data.get('name') == 'Topic 1' or not data.get('name'):
+                data['name'] = instance.lesson_title
+        return data
 
     def get_status(self, obj):
         return TopicListSerializer(context=self.context).get_status(obj)
@@ -142,14 +158,46 @@ class CourseListSerializer(serializers.ModelSerializer):
     batches = BatchSerializer(many=True, read_only=True)
     modules_count = serializers.IntegerField(source='modules.count', read_only=True)
     is_enrolled = serializers.SerializerMethodField()
+    trainer_name = serializers.SerializerMethodField()
+    trainer_experience = serializers.SerializerMethodField()
+    assigned_instructor = serializers.SerializerMethodField()
 
     class Meta:
         model = Course
         fields = [
             'id', 'title', 'slug', 'description', 'duration_text', 'category',
             'tools_learned', 'fee_amount', 'pass_score_default', 'is_popular',
-            'icon_letter', 'batches', 'modules_count', 'is_enrolled'
+            'icon_letter', 'trainer_name', 'trainer_experience', 'assigned_instructor',
+            'batches', 'modules_count', 'is_enrolled'
         ]
+
+    def get_trainer_name(self, obj):
+        if obj.assigned_instructor:
+            return obj.assigned_instructor.full_name
+        return obj.trainer_name or 'Mr. Arun Kumar'
+
+    def get_trainer_experience(self, obj):
+        if obj.assigned_instructor and getattr(obj.assigned_instructor, 'experience', ''):
+            return obj.assigned_instructor.experience
+        return obj.trainer_experience or '8+ Years'
+
+    def get_assigned_instructor(self, obj):
+        inst = obj.assigned_instructor
+        if inst:
+            return {
+                "id": inst.id,
+                "name": inst.full_name,
+                "email": inst.email,
+                "phone": inst.phone or "",
+                "specialization": getattr(inst, 'specialization', 'Software Development'),
+            }
+        return {
+            "id": None,
+            "name": obj.trainer_name or "Mr. Arun Kumar",
+            "email": "trainer@hamotech.com",
+            "phone": "+91 98765 43210",
+            "specialization": "Software Development",
+        }
 
     def get_is_enrolled(self, obj):
         request = self.context.get('request')
@@ -193,13 +241,24 @@ class CourseDetailSerializer(serializers.ModelSerializer):
     def get_syllabus_summary(self, obj):
         result = []
         for mod in obj.modules.all().order_by('sequence_number'):
+            topics_data = [
+                {
+                    "id": t.id,
+                    "order_number": t.order_number,
+                    "name": t.name,
+                    "summary": t.summary,
+                    "content_status": t.content_status
+                }
+                for t in mod.topics.all().order_by('order_number')
+            ]
             result.append({
                 "module_id": mod.id,
                 "sequence_number": mod.sequence_number,
                 "name": mod.name,
                 "title": f"Module {mod.sequence_number} · {mod.name}",
                 "topic_count": mod.topics.count(),
-                "topic_count_text": f"{mod.topics.count()} topics"
+                "topic_count_text": f"{mod.topics.count()} topics",
+                "topics": topics_data
             })
         return result
 

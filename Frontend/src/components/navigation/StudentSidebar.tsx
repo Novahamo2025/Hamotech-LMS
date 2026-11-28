@@ -1,6 +1,7 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { 
+  LayoutDashboard,
   BookOpen, 
   Layers, 
   Code2, 
@@ -29,10 +30,10 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
 }) => {
   const navItems = [
     {
-      to: `/courses/${courseId}/syllabus`,
-      label: 'Course Syllabus',
-      icon: BookOpen,
-      badge: 'Landing',
+      to: '/dashboard',
+      label: 'Student Dashboard',
+      icon: LayoutDashboard,
+      badge: 'Portal',
     },
     {
       to: `/courses/${courseId}/modules`,
@@ -40,10 +41,10 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
       icon: Layers,
     },
     {
-      to: `/courses/${courseId}/learn/top_11`,
-      label: 'Tutorial Reader (3-Col)',
+      to: `/courses/${courseId}/learn`,
+      label: 'Learning Track (Course Player)',
       icon: Code2,
-      badge: 'Active',
+      badge: 'Live',
       highlight: true,
     },
     {

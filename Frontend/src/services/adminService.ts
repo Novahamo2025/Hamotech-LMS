@@ -25,6 +25,8 @@ export interface RecentStudentItem {
   phone?: string;
   course: string;
   batch: string;
+  batch_timing?: string;
+  assigned_instructor_name?: string;
   created_at?: string;
 }
 
@@ -65,6 +67,25 @@ export interface AdminDashboardData {
   recent_enquiries?: EnquiryItem[];
 }
 
+export interface EnrolledCourseItem {
+  id: number;
+  enrollment_id?: number;
+  course_title: string;
+  course_slug?: string;
+  batch_id?: number | null;
+  batch_name: string;
+  batch_timing?: string;
+  status: string;
+  enrolled_at: string;
+  assigned_instructor?: {
+    id?: number | null;
+    name: string;
+    email: string;
+    phone?: string;
+    specialization?: string;
+  };
+}
+
 export interface AdminStudentRecord {
   id: number;
   initials: string;
@@ -77,6 +98,14 @@ export interface AdminStudentRecord {
   course_id?: number | null;
   batch: string;
   batch_id?: number | null;
+  batch_timing?: string;
+  assigned_instructor_name?: string;
+  assigned_instructor_email?: string;
+  assigned_instructor?: {
+    name: string;
+    email: string;
+  } | null;
+  enrolled_courses?: EnrolledCourseItem[];
   status: 'Active' | 'Fee due' | 'Inactive' | string;
   is_active?: boolean;
   enrollments_count?: number;
@@ -89,13 +118,36 @@ export interface AdminEnrollmentRecord {
   student_name: string;
   student_email: string;
   student_phone: string;
+  student_college?: string;
+  student_id_code?: string;
   course_id: number;
   course_title: string;
   batch_id?: number | null;
   batch_name: string;
   batch_timing?: string;
+  assigned_instructor_name?: string;
+  assigned_instructor_email?: string;
   status: 'active' | 'completed' | 'dropped' | string;
   enrolled_at: string;
+}
+
+export interface EnrolledStudentInCourse {
+  id: number;
+  name: string;
+  email: string;
+  phone?: string;
+  college?: string;
+  student_id_code?: string;
+  batch_id?: number | null;
+  batch_name: string;
+  batch_timing?: string;
+  status: string;
+  enrolled_at: string;
+  completed_topics?: number;
+  total_topics?: number;
+  progress_percentage?: number;
+  course_title?: string;
+  course_id?: number;
 }
 
 export interface BatchItem {
@@ -149,6 +201,8 @@ export interface CourseManageItem {
     email: string;
   } | null;
   enrollments_count?: number;
+  enrolled_students_count?: number;
+  enrolled_students?: EnrolledStudentInCourse[];
   modules_count: number;
   topics_count: number;
   published_topics_count: number;
@@ -236,6 +290,8 @@ export interface SiteSettingsProfile {
   phone: string;
   email: string;
   map_location_url: string;
+  webinars_list?: any[];
+  workshops_list?: any[];
 }
 
 export interface PlacementAdminItem {
@@ -261,6 +317,7 @@ export interface InstructorTopicContentPayload {
   lesson_en?: InstructorLessonContent;
   lesson_te?: { title?: string; what_and_why: string };
   lesson_ta?: { title?: string; what_and_why: string };
+  lesson_ms?: { title?: string; what_and_why: string };
   real_use_case?: {
     feature_name: string;
     project_context?: string;
@@ -438,6 +495,16 @@ export const adminService = {
     return res.data;
   },
 
+  async getStudentEvents(): Promise<{ webinars: any[]; workshops: any[] }> {
+    try {
+      const res = await apiClient.get('/operations/public/student-events/');
+      return res.data;
+    } catch (err) {
+      console.warn('Failed to fetch public student events:', err);
+      return { webinars: [], workshops: [] };
+    }
+  },
+
   async getPlacements(): Promise<{ placements: PlacementAdminItem[] }> {
     const res = await apiClient.get('/operations/admin/placements/');
     return res.data;
@@ -455,9 +522,14 @@ export const adminService = {
 
   // Instructor Studio Operations
   async getInstructorAssignedCourses(trainerId?: number): Promise<{
+    instructor_id?: number;
     instructor_name: string;
     instructor_email: string;
+    instructor_phone?: string;
+    instructor_specialization?: string;
     assigned_courses: CourseManageItem[];
+    all_enrolled_students?: EnrolledStudentInCourse[];
+    total_students_count?: number;
   }> {
     return apiFetchWithFallback(
       () => apiClient.get('/operations/instructor/assigned-courses/', { params: { trainer_id: trainerId } }),
@@ -465,6 +537,8 @@ export const adminService = {
         instructor_name: 'Instructor',
         instructor_email: '',
         assigned_courses: [],
+        all_enrolled_students: [],
+        total_students_count: 0,
       }
     );
   },
@@ -481,4 +555,270 @@ export const adminService = {
     const res = await apiClient.post(`/operations/instructor/topic/${topicId}/content/`, payload);
     return res.data;
   },
+
+  async addInstructorModule(courseId: number, data: { name: string; sequence_number?: number; description?: string }): Promise<any> {
+    const res = await apiClient.post(`/operations/instructor/courses/${courseId}/modules/`, data);
+    return res.data;
+  },
+
+  async addInstructorTopic(moduleId: number, data: { name: string; order_number?: number; summary?: string; notes_text?: string; pdf_url?: string; content_status?: string; syntax_sample?: string }): Promise<any> {
+    const res = await apiClient.post(`/operations/instructor/modules/${moduleId}/topics/`, data);
+    return res.data;
+  },
+
+  async uploadTopicMaterial(topicId: number, data: { name?: string; summary?: string; notes_text?: string; pdf_url?: string; content_status?: string; syntax_sample?: string; file?: File }): Promise<any> {
+    if (data.file) {
+      const formData = new FormData();
+      formData.append('pdf_file', data.file);
+      if (data.name) formData.append('name', data.name);
+      if (data.summary) formData.append('summary', data.summary);
+      if (data.notes_text) formData.append('notes_text', data.notes_text);
+      if (data.pdf_url) formData.append('pdf_url', data.pdf_url);
+      if (data.content_status) formData.append('content_status', data.content_status);
+      if (data.syntax_sample) formData.append('syntax_sample', data.syntax_sample);
+      const res = await apiClient.post(`/operations/instructor/topics/${topicId}/upload-material/`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      return res.data;
+    }
+    const res = await apiClient.post(`/operations/instructor/topics/${topicId}/upload-material/`, data);
+    return res.data;
+  },
+
+  async autoTranslateTopic(
+    topicId: number,
+    data?: {
+      title?: string;
+      what_and_why?: string;
+      line_by_line_explanation?: string;
+      common_mistakes?: string;
+      syntax_sample?: string;
+      persist?: boolean;
+    }
+  ): Promise<{
+    message: string;
+    topic_id: number;
+    title: string;
+    translations: {
+      te: { title: string; what_and_why: string; line_by_line_explanation: string; common_mistakes: string };
+      ta: { title: string; what_and_why: string; line_by_line_explanation: string; common_mistakes: string };
+      ms: { title: string; what_and_why: string; line_by_line_explanation: string; common_mistakes: string };
+    };
+  }> {
+    const res = await apiClient.post(`/operations/instructor/topics/${topicId}/auto-translate/`, data || {});
+    return res.data;
+  },
+
+  async deleteInstructorModule(moduleId: number): Promise<any> {
+    const res = await apiClient.delete(`/operations/instructor/modules/${moduleId}/`);
+    return res.data;
+  },
+
+  async deleteInstructorTopic(topicId: number): Promise<any> {
+    const res = await apiClient.delete(`/operations/instructor/topics/${topicId}/`);
+    return res.data;
+  },
+
+  // Document Curriculum Ingestion
+  async parseCurriculumDocument(fileOrText: File | string): Promise<{ message: string; curriculum: ParsedCurriculum }> {
+    if (typeof fileOrText === 'string') {
+      const res = await apiClient.post('/operations/admin/courses-manage/parse-document/', { text: fileOrText });
+      return res.data;
+    }
+    const formData = new FormData();
+    formData.append('document', fileOrText);
+    const res = await apiClient.post('/operations/admin/courses-manage/parse-document/', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
+
+  async importCurriculum(payload: ImportCurriculumPayload): Promise<ImportCurriculumResponse> {
+    const res = await apiClient.post('/operations/admin/courses-manage/import-curriculum/', payload);
+    return res.data;
+  },
+
+  // Topic Content Matching & Enrichment
+  async matchTopicsContent(courseId: number, fileOrText: File | string): Promise<MatchTopicsContentResponse> {
+    if (typeof fileOrText === 'string') {
+      const res = await apiClient.post(`/operations/admin/courses-manage/${courseId}/match-topics-content/`, { text: fileOrText });
+      return res.data;
+    }
+    const formData = new FormData();
+    formData.append('document', fileOrText);
+    const res = await apiClient.post(`/operations/admin/courses-manage/${courseId}/match-topics-content/`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
+
+  async applyTopicsContent(
+    courseId: number,
+    updates: { topic_id: number; extracted_content: MatchedTopicExtractedContent }[]
+  ): Promise<{ message: string; updated_topics_count: number; course_id: number; title: string }> {
+    const res = await apiClient.post(`/operations/admin/courses-manage/${courseId}/apply-topics-content/`, { updates });
+    return res.data;
+  },
+
+  // Module-Wise Content Dumping & Ingestion
+  async matchModuleContent(moduleId: number, fileOrText: File | string): Promise<MatchModuleContentResponse> {
+    if (typeof fileOrText === 'string') {
+      const res = await apiClient.post(`/operations/admin/modules-manage/${moduleId}/match-content/`, { text: fileOrText });
+      return res.data;
+    }
+    const formData = new FormData();
+    formData.append('document', fileOrText);
+    const res = await apiClient.post(`/operations/admin/modules-manage/${moduleId}/match-content/`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
+
+  async applyModuleContent(
+    moduleId: number,
+    updates: { topic_id?: number | null; topic_name?: string; order_number?: number; extracted_content: MatchedTopicExtractedContent }[]
+  ): Promise<ApplyModuleContentResponse> {
+    const res = await apiClient.post(`/operations/admin/modules-manage/${moduleId}/apply-content/`, { updates });
+    return res.data;
+  },
 };
+
+export interface ModuleMatchedTopicItem {
+  topic_id: number | null;
+  module_id: number;
+  order_number: number;
+  order_display: string;
+  topic_name: string;
+  current_status: string;
+  is_new_topic: boolean;
+  matched: boolean;
+  match_confidence: number;
+  matched_section_title: string;
+  extracted_content: MatchedTopicExtractedContent | null;
+}
+
+export interface MatchModuleContentResponse {
+  course_id: number;
+  course_title: string;
+  module_id: number;
+  module_number: number;
+  module_name: string;
+  filename: string;
+  total_existing_topics: number;
+  matched_topics_count: number;
+  topics: ModuleMatchedTopicItem[];
+  next_module: { id: number; sequence_number: number; name: string } | null;
+  course_modules: { id: number; sequence_number: number; name: string; topics_count: number }[];
+}
+
+export interface ApplyModuleContentResponse {
+  message: string;
+  module_id: number;
+  module_name: string;
+  module_number: number;
+  updated_topics_count: number;
+  created_topics_count: number;
+  total_module_topics: number;
+  next_module: { id: number; sequence_number: number; name: string } | null;
+}
+
+export interface MatchedTopicExtractedContent {
+  summary: string;
+  what_and_why: string;
+  syntax_sample: string;
+  line_by_line_explanation: string;
+  common_mistakes: string;
+  code_examples: { title: string; code: string; explanation?: string }[];
+  exercises: { title: string; prompt: string; starter_code?: string; sample_output?: string }[];
+}
+
+export interface MatchedTopicItem {
+  topic_id: number;
+  module_id: number;
+  module_number: number;
+  module_name: string;
+  order_number: number;
+  order_display: string;
+  topic_name: string;
+  current_status: string;
+  matched: boolean;
+  match_confidence: number;
+  matched_section_title: string;
+  extracted_content: MatchedTopicExtractedContent | null;
+}
+
+export interface MatchTopicsContentResponse {
+  course_id: number;
+  course_title: string;
+  total_course_topics: number;
+  matched_topics_count: number;
+  filename: string;
+  matched_topics: MatchedTopicItem[];
+  available_topics: { id: number; order_display: string; name: string; module_name: string }[];
+}
+
+
+export interface ParsedCodeExample {
+  title: string;
+  code: string;
+  explanation: string;
+}
+
+export interface ParsedExercise {
+  title: string;
+  prompt: string;
+  starter_code: string;
+  sample_output?: string;
+}
+
+export interface ParsedTopic {
+  order_number: number;
+  name: string;
+  summary: string;
+  content?: string;
+  code_examples?: ParsedCodeExample[];
+  exercises?: ParsedExercise[];
+}
+
+export interface ParsedModule {
+  sequence_number: number;
+  name: string;
+  description: string;
+  pass_mark?: number;
+  topics: ParsedTopic[];
+}
+
+export interface ParsedCurriculum {
+  course_title: string;
+  category: string;
+  description: string;
+  duration_text?: string;
+  fee_amount?: number;
+  tools_learned: string[];
+  modules: ParsedModule[];
+  stats: {
+    total_modules: number;
+    total_topics: number;
+    total_examples: number;
+    filename?: string;
+  };
+}
+
+export interface ImportCurriculumPayload {
+  curriculum: ParsedCurriculum;
+  course_id?: number | null;
+  assigned_instructor_id?: number | null;
+  publish_immediately?: boolean;
+}
+
+export interface ImportCurriculumResponse {
+  message: string;
+  course_id: number;
+  title: string;
+  slug: string;
+  modules_count: number;
+  topics_count: number;
+  lessons_count: number;
+  exercises_count: number;
+}
+

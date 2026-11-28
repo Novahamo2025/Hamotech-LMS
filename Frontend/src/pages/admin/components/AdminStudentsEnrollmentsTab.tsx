@@ -6,7 +6,7 @@ import {
   BatchItem,
   CourseManageItem,
 } from '../../../services/adminService';
-import { Edit3, Plus, Search, Trash2, UserCheck, Users, X } from 'lucide-react';
+import { Edit3, GraduationCap, Plus, Search, Trash2, UserCheck, Users, X } from 'lucide-react';
 
 interface AdminStudentsEnrollmentsTabProps {
   mode: 'students' | 'enrollments';
@@ -280,7 +280,7 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
                   <tr>
                     <th className="py-3 px-4">Student</th>
                     <th className="py-3 px-4">Phone &amp; College</th>
-                    <th className="py-3 px-4">Course &amp; Batch</th>
+                    <th className="py-3 px-4">Enrolled Course &amp; Instructor</th>
                     <th className="py-3 px-4">Registered</th>
                     <th className="py-3 px-4">Status</th>
                     <th className="py-3 px-4 text-right">Actions</th>
@@ -297,6 +297,9 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
                           <div>
                             <p className="font-bold text-[#111827]">{st.name}</p>
                             <p className="text-[11px] text-[#6B7280]">{st.email}</p>
+                            {st.student_id_code && (
+                              <p className="text-[10px] text-gray-400 font-mono">{st.student_id_code}</p>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -305,8 +308,25 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
                         <p className="text-[11px] text-[#6B7280]">{st.college || '—'}</p>
                       </td>
                       <td className="py-3.5 px-4">
-                        <p className="font-semibold text-[#111827]">{st.course}</p>
-                        <p className="text-[11px] text-[#6B7280]">Batch: {st.batch}</p>
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-bold text-[#111827]">{st.course}</span>
+                            {st.enrolled_courses && st.enrolled_courses.length > 1 && (
+                              <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-red-100 text-[#E52320] border border-red-200">
+                                +{st.enrolled_courses.length - 1} more
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-[#6B7280]">
+                            Batch: {st.batch} {st.batch_timing ? `(${st.batch_timing})` : ''}
+                          </p>
+                          <div className="flex items-center gap-1.5 text-[11px] bg-red-50 text-gray-800 px-2 py-0.5 rounded-md border border-red-100 w-fit">
+                            <GraduationCap className="w-3.5 h-3.5 text-[#E52320]" />
+                            <span className="font-semibold">
+                              {st.assigned_instructor_name || 'Mr. Arun Kumar'}
+                            </span>
+                          </div>
+                        </div>
                       </td>
                       <td className="py-3.5 px-4 text-[#6B7280]">{st.created_at || '—'}</td>
                       <td className="py-3.5 px-4">
@@ -399,11 +419,12 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
             <div className="py-12 text-center text-xs text-[#6B7280]">No enrollments found.</div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs min-w-[720px]">
+              <table className="w-full text-left text-xs min-w-[780px]">
                 <thead className="bg-[#F9FAFB] border-b border-[#E5E7EB] text-[#6B7280] uppercase text-[10px] tracking-wider font-bold">
                   <tr>
                     <th className="py-3 px-4">Student</th>
                     <th className="py-3 px-4">Course</th>
+                    <th className="py-3 px-4">Assigned Instructor</th>
                     <th className="py-3 px-4">Batch</th>
                     <th className="py-3 px-4">Enrolled Date</th>
                     <th className="py-3 px-4">Status</th>
@@ -416,8 +437,18 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
                       <td className="py-3.5 px-4">
                         <p className="font-bold text-[#111827]">{enr.student_name}</p>
                         <p className="text-[11px] text-[#6B7280]">{enr.student_email}</p>
+                        {enr.student_id_code && (
+                          <p className="text-[10px] text-gray-400 font-mono">{enr.student_id_code}</p>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 font-semibold text-[#111827]">{enr.course_title}</td>
+                      <td className="py-3.5 px-4">
+                        <div className="flex items-center gap-1.5 text-xs">
+                          <GraduationCap className="w-3.5 h-3.5 text-[#E52320]" />
+                          <span className="font-bold text-gray-900">{enr.assigned_instructor_name || 'Mr. Arun Kumar'}</span>
+                        </div>
+                        <p className="text-[10px] text-gray-400 font-mono">{enr.assigned_instructor_email || 'trainer@hamotech.com'}</p>
+                      </td>
                       <td className="py-3.5 px-4 text-[#4B5563]">
                         {enr.batch_name} {enr.batch_timing ? `(${enr.batch_timing})` : ''}
                       </td>
@@ -543,6 +574,40 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
                   </select>
                 </div>
               </div>
+
+              {editingStudentId && (() => {
+                const curSt = students.find((s) => s.id === editingStudentId);
+                if (!curSt?.enrolled_courses || curSt.enrolled_courses.length === 0) return null;
+                return (
+                  <div className="bg-gray-50 border border-gray-200 rounded-2xl p-4 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <p className="font-extrabold text-xs text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
+                        <GraduationCap className="w-4 h-4 text-[#E52320]" />
+                        <span>Enrolled Courses &amp; Assigned Instructors ({curSt.enrolled_courses.length})</span>
+                      </p>
+                      <span className="text-[11px] text-gray-500 font-medium">Live Active Roster</span>
+                    </div>
+                    <div className="space-y-2">
+                      {curSt.enrolled_courses.map((ec) => (
+                        <div
+                          key={ec.id}
+                          className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-3 rounded-xl border border-gray-200 shadow-2xs"
+                        >
+                          <div>
+                            <span className="font-bold text-xs text-gray-900">{ec.course_title}</span>
+                            <span className="text-[11px] text-gray-500 ml-2">Batch: {ec.batch_name} {ec.batch_timing ? `(${ec.batch_timing})` : ''}</span>
+                          </div>
+                          <div className="flex items-center gap-1.5 bg-red-50 text-gray-800 px-2.5 py-1 rounded-lg border border-red-100 text-xs shrink-0">
+                            <GraduationCap className="w-3.5 h-3.5 text-[#E52320]" />
+                            <span className="font-bold">{ec.assigned_instructor?.name || 'Mr. Arun Kumar'}</span>
+                            <span className="text-[10px] text-gray-400 font-mono ml-1">({ec.assigned_instructor?.email || 'trainer@hamotech.com'})</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div>
                 <label className="block font-semibold text-[#374151] mb-1">

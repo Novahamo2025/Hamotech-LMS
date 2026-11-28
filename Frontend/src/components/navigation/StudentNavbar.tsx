@@ -11,7 +11,8 @@ import {
   HelpCircle, 
   Sparkles,
   Menu,
-  X
+  X,
+  Shield
 } from 'lucide-react';
 import { MOCK_NOTIFICATIONS } from '../../data/mockData';
 
@@ -27,6 +28,9 @@ export const StudentNavbar: React.FC<StudentNavbarProps> = ({ onToggleSidebar, i
   const [showProfileMenu, setShowProfileMenu] = useState(false);
 
   const unreadCount = MOCK_NOTIFICATIONS.filter((n) => !n.read).length;
+
+  const isAdmin = user?.role === 'lms_admin' || user?.role === 'content_admin';
+  const isTrainer = user?.role === 'trainer';
 
   return (
     <header className="sticky top-0 z-40 w-full bg-white border-b border-[#E5E7EB] shadow-2xs">
@@ -48,7 +52,7 @@ export const StudentNavbar: React.FC<StudentNavbarProps> = ({ onToggleSidebar, i
           <div className="hidden xl:flex items-center gap-2 pl-4 border-l border-gray-200">
             <span className="text-xs text-[#737B88] font-medium">Active Course:</span>
             <Link
-              to="/courses/crs_py_101/syllabus"
+              to="/dashboard"
               className="text-xs font-bold text-[#20242B] hover:text-[#D92332] flex items-center gap-1.5 transition-colors"
             >
               <BookOpen className="w-3.5 h-3.5 text-[#D92332]" />
@@ -115,21 +119,56 @@ export const StudentNavbar: React.FC<StudentNavbarProps> = ({ onToggleSidebar, i
                 alt={user?.fullName || 'User'}
                 className="w-7 h-7 rounded-full object-cover ring-1 ring-gray-200"
               />
-              <span className="text-xs font-semibold text-[#20242B] hidden md:inline">
-                {user?.fullName?.split(' ')[0] || 'Student'}
+              <span className="text-xs font-semibold text-[#20242B] hidden md:inline flex items-center gap-1.5">
+                <span>{user?.fullName?.split(' ')[0] || (isAdmin ? 'Admin' : isTrainer ? 'Faculty' : 'Student')}</span>
+                {isAdmin && <span className="bg-red-600 text-white text-[9px] font-black px-1.5 py-0.2 rounded uppercase">Admin</span>}
+                {isTrainer && <span className="bg-blue-600 text-white text-[9px] font-black px-1.5 py-0.2 rounded uppercase">Faculty</span>}
               </span>
             </button>
 
             {showProfileMenu && (
               <div className="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-elevated border border-[#E5E7EB] py-2 z-50">
                 <div className="px-4 py-2 border-b border-gray-100">
-                  <p className="text-xs font-bold text-[#20242B]">{user?.fullName}</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-[#20242B] truncate">{user?.fullName}</p>
+                    <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-gray-100 text-gray-700 shrink-0">
+                      {isAdmin ? 'ADMIN' : isTrainer ? 'FACULTY' : 'STUDENT'}
+                    </span>
+                  </div>
                   <p className="text-[11px] text-[#737B88] truncate">{user?.email}</p>
-                  <span className="inline-block mt-1 text-[10px] bg-red-50 text-[#D92332] font-semibold px-2 py-0.5 rounded-sm">
-                    ID: {user?.studentId}
+                  <span className="inline-block mt-1 text-[10px] bg-red-50 text-[#D92332] font-semibold px-2 py-0.5 rounded-sm font-mono">
+                    ID: {user?.studentId || (isAdmin ? 'HAMO-ADM-2026-001' : isTrainer ? 'HAMO-TRN-2026-002' : 'HAMO-STD-2026-015')}
                   </span>
                 </div>
                 <div className="py-1">
+                  {isAdmin && (
+                    <Link
+                      to="/admin/dashboard"
+                      onClick={() => setShowProfileMenu(false)}
+                      className="flex items-center gap-2 px-4 py-2 text-xs font-bold text-[#E52320] bg-red-50/70 hover:bg-red-100 border-b border-red-100"
+                    >
+                      <Shield className="w-4 h-4 text-[#E52320]" />
+                      Admin Management Console
+                    </Link>
+                  )}
+                  {isTrainer && (
+                    <Link
+                      to="/trainer/dashboard"
+                      onClick={() => setShowProfileMenu(false)}
+                      className="flex items-center gap-2 px-4 py-2 text-xs font-bold text-blue-700 bg-blue-50/70 hover:bg-blue-100 border-b border-blue-100"
+                    >
+                      <BookOpen className="w-4 h-4 text-blue-700" />
+                      Faculty Trainer Portal
+                    </Link>
+                  )}
+                  <Link
+                    to="/dashboard"
+                    onClick={() => setShowProfileMenu(false)}
+                    className="flex items-center gap-2 px-4 py-2 text-xs font-bold text-[#E52320] bg-red-50/50 hover:bg-red-50"
+                  >
+                    <BookOpen className="w-4 h-4 text-[#E52320]" />
+                    My Learning Dashboard
+                  </Link>
                   <Link
                     to="/profile"
                     onClick={() => setShowProfileMenu(false)}

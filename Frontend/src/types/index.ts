@@ -4,7 +4,7 @@
 
 export type UserRole = 'student' | 'trainer' | 'content_admin' | 'lms_admin';
 
-export type LanguageCode = 'en' | 'te' | 'ta';
+export type LanguageCode = 'en' | 'te' | 'ta' | 'ms';
 
 export interface User {
   id: string;
@@ -20,6 +20,8 @@ export interface User {
   currentModuleId?: string;
   profileCompleted: boolean;
   createdAt: string;
+  streakDays?: number;
+  batchRank?: number;
 }
 
 export type ModuleState = 'AVAILABLE' | 'IN_PROGRESS' | 'PASSED' | 'LOCKED';
@@ -32,6 +34,17 @@ export interface Course {
   thumbnail: string;
   level: 'Beginner' | 'Intermediate' | 'Advanced';
   duration: string;
+  duration_text?: string;
+  category?: string;
+  trainer_name?: string;
+  trainer_experience?: string;
+  assigned_instructor?: {
+    id?: number | null;
+    name: string;
+    email: string;
+    phone?: string;
+    specialization?: string;
+  };
   totalModules: number;
   totalTopics: number;
   enrolledCount: number;

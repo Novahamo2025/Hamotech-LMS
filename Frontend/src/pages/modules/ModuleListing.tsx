@@ -109,7 +109,7 @@ export const ModuleListing: React.FC = () => {
                       }`}
                     >
                       <FolderGit2 className="w-3 h-3" />
-                      Project: {m.projectStatus.replace('_', ' ')}
+                      Project: {(m.projectStatus || 'NOT_SUBMITTED').replace('_', ' ')}
                     </span>
                   </div>
 

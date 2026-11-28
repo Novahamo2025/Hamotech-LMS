@@ -17,6 +17,7 @@ interface AuthContextType {
   login: (payload: LoginPayload) => Promise<User>;
   register: (payload: RegisterPayload) => Promise<User>;
   logout: () => void;
+  updateUser: (updates: Partial<User>) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -30,7 +31,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode; initialUser?: U
     const token = localStorage.getItem('hamotech_auth_token');
     const storedUser = getStoredAuthUser();
     if (token && storedUser) return storedUser;
-    return MOCK_CURRENT_USER;
+    const activeRole = localStorage.getItem('hamotech_active_role');
+    if (activeRole) {
+      return { ...MOCK_CURRENT_USER, role: activeRole as UserRole };
+    }
+    return null;
   });
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
@@ -87,6 +92,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode; initialUser?: U
     setUser(null);
   };
 
+  const updateUser = (updates: Partial<User>) => {
+    setUser((prev) => {
+      if (!prev) return null;
+      const updated = { ...prev, ...updates };
+      localStorage.setItem('hamotech_auth_user', JSON.stringify(updated));
+      return updated;
+    });
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -97,6 +111,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode; initialUser?: U
         login,
         register,
         logout,
+        updateUser,
       }}
     >
       {children}
@@ -107,7 +122,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode; initialUser?: U
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
+    return {
+      user: null,
+      role: 'student' as UserRole,
+      isAuthenticated: false,
+      isLoading: false,
+      login: async () => {
+        throw new Error('No AuthProvider');
+      },
+      register: async () => {
+        throw new Error('No AuthProvider');
+      },
+      logout: () => {},
+      updateUser: () => {},
+    };
   }
   return context;
 };

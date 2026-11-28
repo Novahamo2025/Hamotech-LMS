@@ -6,6 +6,12 @@ import {
   SiteSettingsProfile,
 } from '../../../services/adminService';
 import {
+  DASHBOARD_WEBINARS,
+  DASHBOARD_WORKSHOPS,
+  WebinarItem,
+  WorkshopItem,
+} from '../../../data/studentDashboardData';
+import {
   Award,
   Globe,
   MessageSquareMore,
@@ -15,6 +21,14 @@ import {
   Search,
   Trash2,
   UserPlus,
+  Video,
+  Wrench,
+  Edit2,
+  Clock,
+  Calendar,
+  X,
+  CheckCircle2,
+  ExternalLink,
 } from 'lucide-react';
 
 interface AdminEnquiriesCMSTabProps {
@@ -48,6 +62,15 @@ export const AdminEnquiriesCMSTab: React.FC<AdminEnquiriesCMSTabProps> = ({
   });
   const [savingCms, setSavingCms] = useState(false);
 
+  // Student Dashboard Webinars & Workshops CMS State
+  const [webinars, setWebinars] = useState<WebinarItem[]>([]);
+  const [workshops, setWorkshops] = useState<WorkshopItem[]>([]);
+  const [editingWebinar, setEditingWebinar] = useState<WebinarItem | null>(null);
+  const [isWebinarModalOpen, setIsWebinarModalOpen] = useState(false);
+  const [editingWorkshop, setEditingWorkshop] = useState<WorkshopItem | null>(null);
+  const [isWorkshopModalOpen, setIsWorkshopModalOpen] = useState(false);
+  const [savingEvents, setSavingEvents] = useState(false);
+
   useEffect(() => {
     const initial: Record<number, string> = {};
     enquiries.forEach((e) => {
@@ -63,6 +86,16 @@ export const AdminEnquiriesCMSTab: React.FC<AdminEnquiriesCMSTabProps> = ({
         setSiteProfile(profile);
         setPartnersText((profile.hiring_partners_list || []).join(', '));
         setPlacements(plRes.placements || []);
+
+        const initialWebinars = (profile.webinars_list && profile.webinars_list.length > 0)
+          ? profile.webinars_list
+          : DASHBOARD_WEBINARS;
+        const initialWorkshops = (profile.workshops_list && profile.workshops_list.length > 0)
+          ? profile.workshops_list
+          : DASHBOARD_WORKSHOPS;
+
+        setWebinars(initialWebinars);
+        setWorkshops(initialWorkshops);
       })
       .catch(() => onToast('Failed to load main site settings.', 'error'));
   }, [mode, onToast]);
@@ -99,13 +132,119 @@ export const AdminEnquiriesCMSTab: React.FC<AdminEnquiriesCMSTabProps> = ({
           .split(',')
           .map((s) => s.trim())
           .filter(Boolean),
+        webinars_list: webinars,
+        workshops_list: workshops,
       });
-      onToast('Main website content updated! Changes are now live on the public homepage.');
+      onToast('Main website and student dashboard content saved & published live!');
     } catch {
       onToast('Failed to save website settings.', 'error');
     } finally {
       setSavingCms(false);
     }
+  };
+
+  const handleDeployEventsToStudentPortal = async () => {
+    if (!siteProfile) return;
+    setSavingEvents(true);
+    try {
+      await adminService.updateSiteSettings({
+        ...siteProfile,
+        webinars_list: webinars,
+        workshops_list: workshops,
+      });
+      onToast('Student Dashboard Webinars & Workshops updated and published live!');
+    } catch {
+      onToast('Failed to deploy events to Student Portal.', 'error');
+    } finally {
+      setSavingEvents(false);
+    }
+  };
+
+  const handleOpenAddWebinar = () => {
+    setEditingWebinar({
+      id: `web_${Date.now()}`,
+      topic: { en: '', te: '', ta: '', ms: '' },
+      subtitle: { en: '', te: '', ta: '', ms: '' },
+      speaker: '',
+      speakerRole: 'Principal Technical Lead',
+      date: { en: 'Saturday, Dec 15', te: 'శనివారం', ta: 'சனிக்கிழமை', ms: 'Sabtu' },
+      timing: '06:00 PM - 07:30 PM IST',
+      mode: 'Interactive Live Class (Zoom/Meet)',
+      badge: { en: 'Free for Enrolled Students', te: 'ఉచితం', ta: 'இலவசம்', ms: 'Percuma' },
+      tags: ['Full Stack', 'Cloud'],
+      joinUrl: 'https://meet.google.com',
+    });
+    setIsWebinarModalOpen(true);
+  };
+
+  const handleEditWebinar = (item: WebinarItem) => {
+    setEditingWebinar({ ...item });
+    setIsWebinarModalOpen(true);
+  };
+
+  const handleSaveWebinarModal = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingWebinar || !editingWebinar.topic.en) {
+      onToast('Webinar English topic is required.', 'error');
+      return;
+    }
+    const exists = webinars.some((w) => w.id === editingWebinar.id);
+    if (exists) {
+      setWebinars(webinars.map((w) => (w.id === editingWebinar.id ? editingWebinar : w)));
+    } else {
+      setWebinars([editingWebinar, ...webinars]);
+    }
+    setIsWebinarModalOpen(false);
+    setEditingWebinar(null);
+    onToast('Webinar saved locally. Click "Save & Deploy to Student Portal" to publish live.');
+  };
+
+  const handleDeleteWebinar = (id: string) => {
+    if (!window.confirm('Delete this webinar from Student Dashboard?')) return;
+    setWebinars(webinars.filter((w) => w.id !== id));
+    onToast('Webinar removed. Click "Deploy Changes" to commit to database.');
+  };
+
+  const handleOpenAddWorkshop = () => {
+    setEditingWorkshop({
+      id: `ws_${Date.now()}`,
+      topic: { en: '', te: '', ta: '', ms: '' },
+      deliverable: { en: '', te: '', ta: '', ms: '' },
+      duration: { en: '3 Hours Hands-On Sprint', te: '3 గంటల స్ప్రింట్', ta: '3 மணி நேர பயிற்சி', ms: 'Pecutan 3 Jam' },
+      tools: ['React', 'Node.js', 'PostgreSQL'],
+      schedule: { en: 'Saturday · 10:00 AM', te: 'శనివారం', ta: 'சனிக்கிழமை', ms: 'Sabtu' },
+      badge: { en: 'Project Portfolio Verified', te: 'సర్టిఫైడ్', ta: 'சான்றளிக்கப்பட்டது', ms: 'Disahkan' },
+      seatsLeft: 15,
+    });
+    setIsWorkshopModalOpen(true);
+  };
+
+  const handleEditWorkshop = (item: WorkshopItem) => {
+    setEditingWorkshop({ ...item });
+    setIsWorkshopModalOpen(true);
+  };
+
+  const handleSaveWorkshopModal = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingWorkshop || !editingWorkshop.topic.en) {
+      onToast('Workshop English topic is required.', 'error');
+      return;
+    }
+    const exists = workshops.some((w) => w.id === editingWorkshop.id);
+    if (exists) {
+      setWorkshops(workshops.map((w) => (w.id === editingWorkshop.id ? editingWorkshop : w)));
+    } else {
+      setWorkshops([editingWorkshop, ...workshops]);
+    }
+    setIsWorkshopModalOpen(false);
+    setEditingWorkshop(null);
+    onToast('Workshop saved locally. Click "Save & Deploy to Student Portal" to publish live.');
+  };
+
+  const handleDeleteWorkshop = (id: string) => {
+    if (!window.confirm('Delete this workshop from Student Dashboard?')) return;
+    setWorkshops(workshops.filter((w) => w.id !== id));
+    onToast('Workshop removed. Click "Deploy Changes" to commit to database.');
   };
 
   const handleAddPlacement = async (e: React.FormEvent) => {
@@ -496,6 +635,660 @@ export const AdminEnquiriesCMSTab: React.FC<AdminEnquiriesCMSTabProps> = ({
           ))}
         </div>
       </div>
+
+      {/* ================================================================= */}
+      {/* 3. STUDENT DASHBOARD WEBINARS CMS                                  */}
+      {/* ================================================================= */}
+      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#E5E7EB] shadow-sm space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h3 className="text-lg font-extrabold text-[#111827] flex items-center gap-2">
+              <Video className="w-5 h-5 text-[#E52320]" />
+              <span>Upcoming Live Webinars &amp; Masterclasses ({webinars.length})</span>
+            </h3>
+            <p className="text-xs text-[#6B7280] mt-1">
+              Add, edit, or remove live interactive masterclasses displayed in the Student Dashboard events banner.
+            </p>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <button
+              onClick={handleOpenAddWebinar}
+              className="px-4 py-2 bg-red-50 hover:bg-red-100 text-[#E52320] border border-red-200 text-xs font-bold rounded-xl flex items-center gap-1.5 transition"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Webinar</span>
+            </button>
+            <button
+              onClick={handleDeployEventsToStudentPortal}
+              disabled={savingEvents}
+              className="px-4 py-2 bg-[#E52320] hover:bg-[#C51D1A] text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 transition"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{savingEvents ? 'Deploying...' : 'Deploy to Student Portal'}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+          {webinars.map((w) => {
+            const topicText = w.topic?.en || (typeof w.topic === 'string' ? w.topic : 'Untitled Webinar');
+            const subtitleText = w.subtitle?.en || (typeof w.subtitle === 'string' ? w.subtitle : '');
+            const badgeText = w.badge?.en || (typeof w.badge === 'string' ? w.badge : 'Live');
+            const dateText = w.date?.en || (typeof w.date === 'string' ? w.date : '');
+
+            return (
+              <div
+                key={w.id}
+                className="p-4 rounded-2xl border border-gray-200 bg-[#FAFAFA] flex flex-col justify-between hover:border-red-200 transition"
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="px-2 py-0.5 rounded-full bg-red-100 text-[#E52320] text-[10px] font-extrabold uppercase">
+                      {badgeText}
+                    </span>
+                    <span className="text-[11px] text-gray-500 font-medium flex items-center gap-1">
+                      <Clock className="w-3 h-3" />
+                      {w.timing}
+                    </span>
+                  </div>
+
+                  <div>
+                    <h4 className="font-extrabold text-[#111827] text-sm line-clamp-2 leading-snug">
+                      {topicText}
+                    </h4>
+                    <p className="text-gray-500 text-xs mt-1 line-clamp-2">{subtitleText}</p>
+                  </div>
+
+                  <div className="text-[11px] text-gray-600 bg-white p-2.5 rounded-xl border border-gray-100">
+                    <p className="font-bold text-gray-900">{w.speaker}</p>
+                    <p className="text-gray-500 text-[10px]">{w.speakerRole}</p>
+                    <p className="text-gray-400 text-[10px] mt-1 flex items-center gap-1">
+                      <Calendar className="w-3 h-3 text-[#E52320]" />
+                      {dateText} &bull; {w.mode}
+                    </p>
+                  </div>
+
+                  {w.tags && w.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {w.tags.map((t: string) => (
+                        <span key={t} className="px-1.5 py-0.5 bg-gray-200 text-gray-700 text-[9px] font-bold rounded">
+                          #{t}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between pt-3 mt-3 border-t border-gray-200">
+                  <span className="text-[10px] text-gray-400 font-mono">ID: {w.id}</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleEditWebinar(w)}
+                      className="px-2.5 py-1 text-xs font-semibold text-gray-700 hover:text-[#E52320] bg-white border border-gray-200 rounded-lg flex items-center gap-1"
+                    >
+                      <Edit2 className="w-3 h-3" /> Edit
+                    </button>
+                    <button
+                      onClick={() => handleDeleteWebinar(w.id)}
+                      className="p-1 text-red-600 hover:bg-red-50 rounded-lg"
+                      title="Delete webinar"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ================================================================= */}
+      {/* 4. STUDENT DASHBOARD WORKSHOPS CMS                                 */}
+      {/* ================================================================= */}
+      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#E5E7EB] shadow-sm space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h3 className="text-lg font-extrabold text-[#111827] flex items-center gap-2">
+              <Wrench className="w-5 h-5 text-[#E52320]" />
+              <span>Hands-on Workshops &amp; Project Bootcamps ({workshops.length})</span>
+            </h3>
+            <p className="text-xs text-[#6B7280] mt-1">
+              Configure guided coding sprints and capstone bootcamps displayed on the Student Dashboard.
+            </p>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <button
+              onClick={handleOpenAddWorkshop}
+              className="px-4 py-2 bg-red-50 hover:bg-red-100 text-[#E52320] border border-red-200 text-xs font-bold rounded-xl flex items-center gap-1.5 transition"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Workshop</span>
+            </button>
+            <button
+              onClick={handleDeployEventsToStudentPortal}
+              disabled={savingEvents}
+              className="px-4 py-2 bg-[#E52320] hover:bg-[#C51D1A] text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 transition"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{savingEvents ? 'Deploying...' : 'Deploy to Student Portal'}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+          {workshops.map((ws) => {
+            const topicText = ws.topic?.en || (typeof ws.topic === 'string' ? ws.topic : 'Untitled Workshop');
+            const deliverableText = ws.deliverable?.en || (typeof ws.deliverable === 'string' ? ws.deliverable : '');
+            const badgeText = ws.badge?.en || (typeof ws.badge === 'string' ? ws.badge : 'Workshop');
+            const durationText = ws.duration?.en || (typeof ws.duration === 'string' ? ws.duration : '');
+            const scheduleText = ws.schedule?.en || (typeof ws.schedule === 'string' ? ws.schedule : '');
+
+            return (
+              <div
+                key={ws.id}
+                className="p-4 rounded-2xl border border-gray-200 bg-[#FAFAFA] flex flex-col justify-between hover:border-red-200 transition"
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-extrabold uppercase">
+                      {badgeText}
+                    </span>
+                    <span className="text-[11px] text-amber-700 font-bold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                      {ws.seatsLeft} seats left
+                    </span>
+                  </div>
+
+                  <div>
+                    <h4 className="font-extrabold text-[#111827] text-sm line-clamp-2 leading-snug">
+                      {topicText}
+                    </h4>
+                    <p className="text-gray-500 text-xs mt-1 line-clamp-2">{deliverableText}</p>
+                  </div>
+
+                  <div className="text-[11px] text-gray-600 bg-white p-2.5 rounded-xl border border-gray-100 space-y-1">
+                    <p className="text-gray-700 font-medium flex items-center gap-1">
+                      <Clock className="w-3 h-3 text-[#E52320]" />
+                      <span>{durationText}</span>
+                    </p>
+                    <p className="text-gray-500 text-[10px] flex items-center gap-1">
+                      <Calendar className="w-3 h-3 text-[#E52320]" />
+                      <span>{scheduleText}</span>
+                    </p>
+                  </div>
+
+                  {ws.tools && ws.tools.length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {ws.tools.map((t: string) => (
+                        <span key={t} className="px-1.5 py-0.5 bg-gray-200 text-gray-700 text-[9px] font-bold rounded">
+                          {t}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between pt-3 mt-3 border-t border-gray-200">
+                  <span className="text-[10px] text-gray-400 font-mono">ID: {ws.id}</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleEditWorkshop(ws)}
+                      className="px-2.5 py-1 text-xs font-semibold text-gray-700 hover:text-[#E52320] bg-white border border-gray-200 rounded-lg flex items-center gap-1"
+                    >
+                      <Edit2 className="w-3 h-3" /> Edit
+                    </button>
+                    <button
+                      onClick={() => handleDeleteWorkshop(ws.id)}
+                      className="p-1 text-red-600 hover:bg-red-50 rounded-lg"
+                      title="Delete workshop"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ================================================================= */}
+      {/* MODAL 1: ADD / EDIT WEBINAR MODAL                                 */}
+      {/* ================================================================= */}
+      {isWebinarModalOpen && editingWebinar && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 space-y-5 border border-gray-200 shadow-2xl relative my-8">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <h3 className="text-base font-extrabold text-gray-900 flex items-center gap-2">
+                <Video className="w-4 h-4 text-[#E52320]" />
+                <span>{webinars.some((w) => w.id === editingWebinar.id) ? 'Edit Live Webinar' : 'Add New Live Webinar'}</span>
+              </h3>
+              <button
+                onClick={() => {
+                  setIsWebinarModalOpen(false);
+                  setEditingWebinar(null);
+                }}
+                className="p-1 text-gray-400 hover:text-black rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveWebinarModal} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">Topic Title (English) *</label>
+                <input
+                  type="text"
+                  required
+                  value={editingWebinar.topic.en}
+                  onChange={(e) =>
+                    setEditingWebinar({
+                      ...editingWebinar,
+                      topic: { ...editingWebinar.topic, en: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+                  placeholder="e.g. AI & Generative AI: Building Autonomous Agents"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-600 mb-1">Telugu Topic</label>
+                  <input
+                    type="text"
+                    value={editingWebinar.topic.te || ''}
+                    onChange={(e) =>
+                      setEditingWebinar({
+                        ...editingWebinar,
+                        topic: { ...editingWebinar.topic, te: e.target.value },
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+                    placeholder="తెలుగు శీర్షిక..."
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-600 mb-1">Tamil Topic</label>
+                  <input
+                    type="text"
+                    value={editingWebinar.topic.ta || ''}
+                    onChange={(e) =>
+                      setEditingWebinar({
+                        ...editingWebinar,
+                        topic: { ...editingWebinar.topic, ta: e.target.value },
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+                    placeholder="தமிழ் தலைப்பு..."
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-600 mb-1">Malay Topic (Singapore)</label>
+                  <input
+                    type="text"
+                    value={editingWebinar.topic.ms || ''}
+                    onChange={(e) =>
+                      setEditingWebinar({
+                        ...editingWebinar,
+                        topic: { ...editingWebinar.topic, ms: e.target.value },
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+                    placeholder="Tajuk Melayu..."
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">Subtitle / Key Takeaway</label>
+                <textarea
+                  rows={2}
+                  value={editingWebinar.subtitle.en}
+                  onChange={(e) =>
+                    setEditingWebinar({
+                      ...editingWebinar,
+                      subtitle: { ...editingWebinar.subtitle, en: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+                  placeholder="Master function calling, prompt orchestration, and production API integration."
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Speaker Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={editingWebinar.speaker}
+                    onChange={(e) => setEditingWebinar({ ...editingWebinar, speaker: e.target.value })}
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+                    placeholder="e.g. Mr. Arun Kumar"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Speaker Role / Experience</label>
+                  <input
+                    type="text"
+                    value={editingWebinar.speakerRole}
+                    onChange={(e) => setEditingWebinar({ ...editingWebinar, speakerRole: e.target.value })}
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+                    placeholder="e.g. Principal Cloud & AI Architect (12+ Yrs)"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Date</label>
+                  <input
+                    type="text"
+                    value={editingWebinar.date.en}
+                    onChange={(e) =>
+                      setEditingWebinar({
+                        ...editingWebinar,
+                        date: { ...editingWebinar.date, en: e.target.value },
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+                    placeholder="e.g. Saturday, Nov 29"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Timing</label>
+                  <input
+                    type="text"
+                    value={editingWebinar.timing}
+                    onChange={(e) => setEditingWebinar({ ...editingWebinar, timing: e.target.value })}
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+                    placeholder="06:00 PM - 07:30 PM IST"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Badge</label>
+                  <input
+                    type="text"
+                    value={editingWebinar.badge.en}
+                    onChange={(e) =>
+                      setEditingWebinar({
+                        ...editingWebinar,
+                        badge: { ...editingWebinar.badge, en: e.target.value },
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+                    placeholder="Free for Enrolled Students"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Tags (comma-separated)</label>
+                  <input
+                    type="text"
+                    value={editingWebinar.tags.join(', ')}
+                    onChange={(e) =>
+                      setEditingWebinar({
+                        ...editingWebinar,
+                        tags: e.target.value
+                          .split(',')
+                          .map((t) => t.trim())
+                          .filter(Boolean),
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+                    placeholder="Python, GenAI, LLM Agents"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Join / Meeting Link</label>
+                  <input
+                    type="url"
+                    value={editingWebinar.joinUrl || ''}
+                    onChange={(e) => setEditingWebinar({ ...editingWebinar, joinUrl: e.target.value })}
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+                    placeholder="https://meet.google.com/..."
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsWebinarModalOpen(false);
+                    setEditingWebinar(null);
+                  }}
+                  className="px-4 py-2 border border-gray-200 text-gray-600 rounded-xl font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-[#E52320] hover:bg-[#C51D1A] text-white rounded-xl font-bold shadow-xs flex items-center gap-1.5"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Save Webinar
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================= */}
+      {/* MODAL 2: ADD / EDIT WORKSHOP MODAL                                */}
+      {/* ================================================================= */}
+      {isWorkshopModalOpen && editingWorkshop && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 space-y-5 border border-gray-200 shadow-2xl relative my-8">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <h3 className="text-base font-extrabold text-gray-900 flex items-center gap-2">
+                <Wrench className="w-4 h-4 text-[#E52320]" />
+                <span>{workshops.some((ws) => ws.id === editingWorkshop.id) ? 'Edit Workshop' : 'Add New Workshop'}</span>
+              </h3>
+              <button
+                onClick={() => {
+                  setIsWorkshopModalOpen(false);
+                  setEditingWorkshop(null);
+                }}
+                className="p-1 text-gray-400 hover:text-black rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveWorkshopModal} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">Workshop Topic (English) *</label>
+                <input
+                  type="text"
+                  required
+                  value={editingWorkshop.topic.en}
+                  onChange={(e) =>
+                    setEditingWorkshop({
+                      ...editingWorkshop,
+                      topic: { ...editingWorkshop.topic, en: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+                  placeholder="e.g. Build & Deploy a Production FinTech REST API in 3 Hours"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-semibold text-gray-600 mb-1">Telugu Topic</label>
+                  <input
+                    type="text"
+                    value={editingWorkshop.topic.te || ''}
+                    onChange={(e) =>
+                      setEditingWorkshop({
+                        ...editingWorkshop,
+                        topic: { ...editingWorkshop.topic, te: e.target.value },
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+                    placeholder="వర్క్‌షాప్ శీర్షిక..."
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-600 mb-1">Tamil Topic</label>
+                  <input
+                    type="text"
+                    value={editingWorkshop.topic.ta || ''}
+                    onChange={(e) =>
+                      setEditingWorkshop({
+                        ...editingWorkshop,
+                        topic: { ...editingWorkshop.topic, ta: e.target.value },
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+                    placeholder="பட்டறை தலைப்பு..."
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-600 mb-1">Malay Topic (Singapore)</label>
+                  <input
+                    type="text"
+                    value={editingWorkshop.topic.ms || ''}
+                    onChange={(e) =>
+                      setEditingWorkshop({
+                        ...editingWorkshop,
+                        topic: { ...editingWorkshop.topic, ms: e.target.value },
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+                    placeholder="Tajuk Bengkel Melayu..."
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">Deliverable / Learning Outcome</label>
+                <textarea
+                  rows={2}
+                  value={editingWorkshop.deliverable.en}
+                  onChange={(e) =>
+                    setEditingWorkshop({
+                      ...editingWorkshop,
+                      deliverable: { ...editingWorkshop.deliverable, en: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+                  placeholder="Complete JWT authentication, payment gateway integration, and Swagger documentation."
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Duration</label>
+                  <input
+                    type="text"
+                    value={editingWorkshop.duration.en}
+                    onChange={(e) =>
+                      setEditingWorkshop({
+                        ...editingWorkshop,
+                        duration: { ...editingWorkshop.duration, en: e.target.value },
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+                    placeholder="3 Hours Hands-On Sprint"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Schedule</label>
+                  <input
+                    type="text"
+                    value={editingWorkshop.schedule.en}
+                    onChange={(e) =>
+                      setEditingWorkshop({
+                        ...editingWorkshop,
+                        schedule: { ...editingWorkshop.schedule, en: e.target.value },
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+                    placeholder="Saturday, Dec 06 · 10:00 AM"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Seats Left</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={editingWorkshop.seatsLeft}
+                    onChange={(e) =>
+                      setEditingWorkshop({
+                        ...editingWorkshop,
+                        seatsLeft: parseInt(e.target.value, 10) || 0,
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Tools / Tech Stack (comma-separated)</label>
+                  <input
+                    type="text"
+                    value={editingWorkshop.tools.join(', ')}
+                    onChange={(e) =>
+                      setEditingWorkshop({
+                        ...editingWorkshop,
+                        tools: e.target.value
+                          .split(',')
+                          .map((t) => t.trim())
+                          .filter(Boolean),
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+                    placeholder="Python, Django REST, PostgreSQL"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">Badge</label>
+                  <input
+                    type="text"
+                    value={editingWorkshop.badge.en}
+                    onChange={(e) =>
+                      setEditingWorkshop({
+                        ...editingWorkshop,
+                        badge: { ...editingWorkshop.badge, en: e.target.value },
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl"
+                    placeholder="Project Portfolio Verified"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsWorkshopModalOpen(false);
+                    setEditingWorkshop(null);
+                  }}
+                  className="px-4 py-2 border border-gray-200 text-gray-600 rounded-xl font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-[#E52320] hover:bg-[#C51D1A] text-white rounded-xl font-bold shadow-xs flex items-center gap-1.5"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Save Workshop
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

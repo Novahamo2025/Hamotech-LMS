@@ -12,6 +12,7 @@ export const SUPPORTED_LANGUAGES: LanguageOption[] = [
   { code: 'en', label: 'English', nativeLabel: 'English', region: 'Global' },
   { code: 'te', label: 'Telugu', nativeLabel: 'తెలుగు', region: 'Andhra / Telangana' },
   { code: 'ta', label: 'Tamil', nativeLabel: 'தமிழ்', region: 'Chennai / Tamil Nadu' },
+  { code: 'ms', label: 'Malay (Singapore)', nativeLabel: 'Melayu', region: 'Singapore / Malaysia' },
 ];
 
 interface LanguageContextType {
@@ -25,7 +26,7 @@ const LanguageContext = createContext<LanguageContextType | undefined>(undefined
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentLanguage, setCurrentLanguage] = useState<LanguageCode>(() => {
     const saved = localStorage.getItem('hamotech_lms_lang') as LanguageCode;
-    return saved && ['en', 'te', 'ta'].includes(saved) ? saved : 'en';
+    return saved && ['en', 'te', 'ta', 'ms'].includes(saved) ? saved : 'en';
   });
 
   const handleSetLanguage = (lang: LanguageCode) => {
@@ -51,7 +52,11 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 export const useLanguage = () => {
   const context = useContext(LanguageContext);
   if (!context) {
-    throw new Error('useLanguage must be used within a LanguageProvider');
+    return {
+      currentLanguage: 'en' as LanguageCode,
+      setLanguage: () => {},
+      activeLanguageMeta: SUPPORTED_LANGUAGES[0],
+    };
   }
   return context;
 };

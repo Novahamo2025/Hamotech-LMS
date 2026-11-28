@@ -125,10 +125,10 @@ export const CourseSyllabusLanding: React.FC = () => {
 
             <Link
               to={`/courses/${course.id}/learn/${nextTopic?.id || 'top_11'}`}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold text-white bg-[#D92332] hover:bg-[#A91624] transition-colors shadow-sm"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#D92332] hover:bg-[#A91624] transition-colors shadow-sm"
             >
               <PlayCircle className="w-4 h-4" />
-              Resume Learning (3-Col Workspace)
+              Resume Learning (Coursera / NxtWave Track)
             </Link>
           </div>
         </div>

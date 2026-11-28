@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { HomePage } from '../pages/public/HomePage';
 import { CourseFlipCard } from '../components/common/CourseFlipCard';
 import { publicService } from '../services/publicService';
+import { LanguageProvider } from '../context/LanguageContext';
 
 // Local IntersectionObserver mock simulating elements entering viewport
 class MockIntersectionObserver {
@@ -61,7 +62,9 @@ describe('Homepage & Trending Software Programs Flip Card', () => {
 
     render(
       <MemoryRouter>
-        <HomePage />
+        <LanguageProvider>
+          <HomePage />
+        </LanguageProvider>
       </MemoryRouter>
     );
 

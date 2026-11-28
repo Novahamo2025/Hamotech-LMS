@@ -1,19 +1,60 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import { publicService, CourseDetailData } from '../../services/publicService';
+import { ChevronDown, ChevronUp, BookOpen, Lock } from 'lucide-react';
+import { TopicContentReaderModal } from '../../components/common/TopicContentReaderModal';
 
 export const CourseDetailPage: React.FC = () => {
   const { courseSlug } = useParams<{ courseSlug: string }>();
+  const { isAuthenticated } = useAuth();
+  const navigate = useNavigate();
   const [course, setCourse] = useState<CourseDetailData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [expandedModules, setExpandedModules] = useState<Record<number, boolean>>({});
+  const [readingTopic, setReadingTopic] = useState<{
+    topicId: number | string;
+    courseTitle: string;
+    courseId: number;
+    moduleName: string;
+    moduleNumber: number;
+    moduleTopics: any[];
+  } | null>(null);
 
   useEffect(() => {
     const slug = courseSlug || 'full-stack-development';
     publicService.getCourseDetail(slug)
-      .then((res) => setCourse(res))
+      .then((res) => {
+        setCourse(res);
+        // Expand all modules by default so full syllabus and topics are visible
+        if (res?.syllabus_summary && res.syllabus_summary.length > 0) {
+          const initialExpanded: Record<number, boolean> = {};
+          res.syllabus_summary.forEach((m) => {
+            initialExpanded[m.module_id] = true;
+          });
+          setExpandedModules(initialExpanded);
+        }
+      })
       .catch((err) => console.error("Failed to load course detail", err))
       .finally(() => setLoading(false));
   }, [courseSlug]);
+
+  const toggleModule = (moduleId: number) => {
+    setExpandedModules((prev) => ({
+      ...prev,
+      [moduleId]: !prev[moduleId],
+    }));
+  };
+
+  const toggleAll = () => {
+    if (!course?.syllabus_summary) return;
+    const allExpanded = course.syllabus_summary.every((m) => expandedModules[m.module_id]);
+    const newState: Record<number, boolean> = {};
+    course.syllabus_summary.forEach((m) => {
+      newState[m.module_id] = !allExpanded;
+    });
+    setExpandedModules(newState);
+  };
 
   return (
     <div className="max-w-6xl mx-auto px-6 py-10 space-y-10">
@@ -45,22 +86,115 @@ export const CourseDetailPage: React.FC = () => {
 
           {/* Syllabus Card matching W2 */}
           <div className="bg-white rounded-3xl p-8 border border-[#E5E7EB] shadow-sm space-y-6">
-            <h2 className="text-xl font-bold text-[#111827]">Syllabus</h2>
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-bold text-[#111827]">Syllabus &amp; Curriculum</h2>
+                <p className="text-xs text-[#6B7280]">
+                  Comprehensive module-by-module breakdown with hands-on topics.
+                </p>
+              </div>
+              {course?.syllabus_summary && course.syllabus_summary.length > 0 && (
+                <button
+                  type="button"
+                  onClick={toggleAll}
+                  className="px-3 py-1 bg-[#FFF1F1] text-[#E52320] hover:bg-[#FEE2E2] rounded-xl text-xs font-bold transition"
+                >
+                  {course.syllabus_summary.every((m) => expandedModules[m.module_id])
+                    ? 'Collapse All'
+                    : 'View All Topics'}
+                </button>
+              )}
+            </div>
 
             <div className="divide-y divide-[#F3F4F6]">
               {loading ? (
                 <p className="py-4 text-xs text-[#6B7280]">Loading syllabus...</p>
               ) : course?.syllabus_summary && course.syllabus_summary.length > 0 ? (
-                course.syllabus_summary.map((mod) => (
-                  <div key={mod.module_id} className="py-4 flex items-center justify-between">
-                    <span className="font-medium text-sm text-[#1F2937]">
-                      {mod.title}
-                    </span>
-                    <span className="text-xs text-[#6B7280] bg-[#F9FAFB] px-2.5 py-1 rounded-md border border-[#E5E7EB]">
-                      {mod.topic_count_text}
-                    </span>
-                  </div>
-                ))
+                course.syllabus_summary.map((mod) => {
+                  const isExpanded = expandedModules[mod.module_id];
+                  const hasTopics = mod.topics && mod.topics.length > 0;
+                  return (
+                    <div key={mod.module_id} className="py-4 space-y-3">
+                      <div
+                        onClick={() => toggleModule(mod.module_id)}
+                        className="flex items-center justify-between cursor-pointer hover:bg-gray-50/60 p-2 rounded-xl transition"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span className="w-6 h-6 rounded-lg bg-[#FFF1F1] text-[#E52320] font-black text-xs flex items-center justify-center border border-[#FEE2E2] shrink-0">
+                            {mod.sequence_number}
+                          </span>
+                          <span className="font-semibold text-sm text-[#1F2937]">
+                            {mod.title}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-xs text-[#6B7280] bg-[#F9FAFB] px-2.5 py-1 rounded-md border border-[#E5E7EB] font-medium">
+                            {mod.topic_count_text}
+                          </span>
+                          {isExpanded ? (
+                            <ChevronUp className="w-4 h-4 text-gray-400" />
+                          ) : (
+                            <ChevronDown className="w-4 h-4 text-gray-400" />
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Expanded Topics List */}
+                      {isExpanded && (
+                        <div className="ml-4 pl-4 border-l-2 border-[#FEE2E2] space-y-2.5 pt-1">
+                          {hasTopics ? (
+                            mod.topics!.map((top) => (
+                              <div
+                                key={top.id || top.order_number}
+                                onClick={() =>
+                                  setReadingTopic({
+                                    topicId: top.id || `${mod.sequence_number}.${top.order_number}`,
+                                    courseTitle: course?.title || 'Course Details',
+                                    courseId: course?.id || 1,
+                                    moduleName: mod.title,
+                                    moduleNumber: mod.sequence_number,
+                                    moduleTopics: mod.topics || [],
+                                  })
+                                }
+                                className="p-2.5 rounded-xl hover:bg-red-50/50 cursor-pointer border border-transparent hover:border-red-100 transition group flex items-start justify-between gap-3 text-xs"
+                                title="Click to read full lesson content and code examples"
+                              >
+                                <div className="flex items-start gap-2.5 min-w-0">
+                                  <span className="font-bold text-[#E52320] shrink-0 mt-0.5">
+                                    {mod.sequence_number}.{top.order_number}
+                                  </span>
+                                  <div className="space-y-0.5 min-w-0">
+                                    <p className="font-semibold text-[#111827] group-hover:text-[#E52320] transition">
+                                      {top.name}
+                                    </p>
+                                    {top.summary && (
+                                      <p className="text-[11px] text-[#6B7280] leading-relaxed line-clamp-2">
+                                        {top.summary}
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <button
+                                  type="button"
+                                  className="px-2 py-0.5 bg-[#FFF1F1] text-[#E52320] rounded-md font-bold text-[10px] opacity-0 group-hover:opacity-100 transition shrink-0 flex items-center gap-1 shadow-2xs"
+                                >
+                                  <BookOpen className="w-3 h-3" />
+                                  <span>Read Lesson</span>
+                                </button>
+                              </div>
+                            ))
+                          ) : (
+                            <p className="text-xs text-[#9CA3AF] italic py-1">
+                              Detailed topics outline updating soon.
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
               ) : (
                 <p className="py-4 text-xs text-[#6B7280]">
                   Detailed syllabus modules will be published soon. Contact counseling for a live walkthrough.
@@ -137,6 +271,22 @@ export const CourseDetailPage: React.FC = () => {
           </div>
         </div>
       </div>
+      {/* MODAL: Interactive Topic Reading Experience ("One by one like that") */}
+      {readingTopic && (
+        <TopicContentReaderModal
+          topicId={readingTopic.topicId}
+          courseTitle={readingTopic.courseTitle}
+          courseId={readingTopic.courseId}
+          moduleName={readingTopic.moduleName}
+          moduleNumber={readingTopic.moduleNumber}
+          moduleTopics={readingTopic.moduleTopics}
+          canEdit={false}
+          onClose={() => setReadingTopic(null)}
+          onSelectTopic={(newId) =>
+            setReadingTopic((prev) => (prev ? { ...prev, topicId: newId } : null))
+          }
+        />
+      )}
     </div>
   );
 };

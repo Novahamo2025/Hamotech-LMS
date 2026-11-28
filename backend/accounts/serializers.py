@@ -7,7 +7,7 @@ class UserSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'email', 'full_name', 'role', 'phone', 'college',
             'student_id_code', 'preferred_language', 'streak_days',
-            'batch_rank', 'created_at'
+            'batch_rank', 'avatar_url', 'created_at'
         ]
         read_only_fields = ['id', 'created_at', 'streak_days', 'batch_rank']
 

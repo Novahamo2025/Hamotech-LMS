@@ -11,6 +11,9 @@ interface LearningContextType {
   markExerciseCompleted: (exerciseId: string) => void;
   completedTopicIds: Set<string>;
   markTopicCompleted: (topicId: string) => void;
+  unmarkTopicCompleted: (topicId: string) => void;
+  toggleTopicCompleted: (topicId: string) => void;
+  isTopicCompleted: (topicId: string) => boolean;
   enrolledCourseIds: Set<string>;
   enrollInCourse: (courseId: string) => void;
 }
@@ -24,7 +27,7 @@ export const LearningProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const [enrolledCourseIds, setEnrolledCourseIds] = useState<Set<string>>(() => {
     const saved = localStorage.getItem('hamotech_enrolled_courses');
-    return saved ? new Set(JSON.parse(saved)) : new Set(['crs_py_101']);
+    return saved ? new Set(JSON.parse(saved)) : new Set(['crs_py_101', '1', '2']);
   });
 
   const enrollInCourse = (courseId: string) => {
@@ -39,16 +42,54 @@ export const LearningProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     new Set(['ex_1', 'ex_2'])
   );
 
-  const [completedTopicIds, setCompletedTopicIds] = useState<Set<string>>(
-    new Set(['top_01', 'top_02', 'top_03', 'top_04', 'top_05', 'top_06', 'top_07', 'top_08', 'top_09', 'top_10'])
-  );
+  const [completedTopicIds, setCompletedTopicIds] = useState<Set<string>>(() => {
+    const saved = localStorage.getItem('hamotech_completed_topics');
+    return saved
+      ? new Set(JSON.parse(saved))
+      : new Set([
+          'top_01', 'top_02', 'top_03', 'top_04', 'top_05',
+          'top_06', 'top_07', 'top_08', 'top_09', 'top_10',
+          'top_11'
+        ]);
+  });
 
   const markExerciseCompleted = (exerciseId: string) => {
     setCompletedExerciseIds((prev) => new Set([...prev, exerciseId]));
   };
 
   const markTopicCompleted = (topicId: string) => {
-    setCompletedTopicIds((prev) => new Set([...prev, topicId]));
+    setCompletedTopicIds((prev) => {
+      const next = new Set([...prev, String(topicId)]);
+      localStorage.setItem('hamotech_completed_topics', JSON.stringify(Array.from(next)));
+      return next;
+    });
+  };
+
+  const unmarkTopicCompleted = (topicId: string) => {
+    setCompletedTopicIds((prev) => {
+      const next = new Set(prev);
+      next.delete(String(topicId));
+      localStorage.setItem('hamotech_completed_topics', JSON.stringify(Array.from(next)));
+      return next;
+    });
+  };
+
+  const toggleTopicCompleted = (topicId: string) => {
+    setCompletedTopicIds((prev) => {
+      const next = new Set(prev);
+      const strId = String(topicId);
+      if (next.has(strId)) {
+        next.delete(strId);
+      } else {
+        next.add(strId);
+      }
+      localStorage.setItem('hamotech_completed_topics', JSON.stringify(Array.from(next)));
+      return next;
+    });
+  };
+
+  const isTopicCompleted = (topicId: string): boolean => {
+    return completedTopicIds.has(String(topicId));
   };
 
   return (
@@ -64,6 +105,9 @@ export const LearningProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         markExerciseCompleted,
         completedTopicIds,
         markTopicCompleted,
+        unmarkTopicCompleted,
+        toggleTopicCompleted,
+        isTopicCompleted,
         enrolledCourseIds,
         enrollInCourse,
       }}

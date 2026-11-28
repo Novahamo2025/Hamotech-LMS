@@ -15,10 +15,13 @@ import {
   Award
 } from 'lucide-react';
 import { BrandLogo } from '../components/navigation/BrandLogo';
+import { useLanguage } from '../context/LanguageContext';
+import { LanguageCode } from '../types';
 
 export const PublicLayout: React.FC = () => {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { currentLanguage, setLanguage } = useLanguage();
 
   useEffect(() => {
     if (location.hash) {
@@ -32,12 +35,64 @@ export const PublicLayout: React.FC = () => {
     setMobileMenuOpen(false);
   }, [location.pathname, location.hash]);
 
+  const tNav = {
+    en: {
+      home: 'Home',
+      courses: 'Courses',
+      placements: 'Placements',
+      about: 'About Us',
+      contact: 'Contact',
+      demo: 'Book Free Demo',
+      login: 'Login',
+      batches: 'Classroom & Online Training Batches',
+    },
+    te: {
+      home: 'హోమ్',
+      courses: 'కోర్సులు',
+      placements: 'ప్లేస్‌మెంట్స్',
+      about: 'మా గురించి',
+      contact: 'సంప్రదించండి',
+      demo: 'ఉచిత డెమో',
+      login: 'లాగిన్',
+      batches: 'క్లాస్‌రూమ్ & ఆన్‌లైన్ ట్రైనింగ్ బ్యాచ్‌లు',
+    },
+    ta: {
+      home: 'முகப்பு',
+      courses: 'படிப்புகள்',
+      placements: 'வேலைவாய்ப்புகள்',
+      about: 'எங்களை பற்றி',
+      contact: 'தொடர்புகொள்ள',
+      demo: 'இலவச டெமோ',
+      login: 'உள்நுழைய',
+      batches: 'வகுப்பறை & இணையவழி பயிற்சி வகுப்புகள்',
+    },
+    ms: {
+      home: 'Laman Utama',
+      courses: 'Kursus',
+      placements: 'Penempatan',
+      about: 'Tentang Kami',
+      contact: 'Hubungi Kami',
+      demo: 'Tempah Demo',
+      login: 'Log Masuk',
+      batches: 'Kumpulan Latihan Bilik Darjah & Dalam Talian',
+    },
+  }[currentLanguage] || {
+    home: 'Home',
+    courses: 'Courses',
+    placements: 'Placements',
+    about: 'About Us',
+    contact: 'Contact',
+    demo: 'Book Free Demo',
+    login: 'Login',
+    batches: 'Classroom & Online Training Batches',
+  };
+
   const navLinks = [
-    { label: 'Home', path: '/' },
-    { label: 'Courses', path: '/#courses' },
-    { label: 'Placements', path: '/placements' },
-    { label: 'About Us', path: '/about' },
-    { label: 'Contact', path: '/contact' },
+    { label: tNav.home, path: '/' },
+    { label: tNav.courses, path: '/#courses' },
+    { label: tNav.placements, path: '/placements' },
+    { label: tNav.about, path: '/about' },
+    { label: tNav.contact, path: '/contact' },
   ];
 
   return (
@@ -64,7 +119,7 @@ export const PublicLayout: React.FC = () => {
             <span className="text-gray-500">|</span>
             <span className="text-gray-300 flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              Classroom & Online Training Batches
+              {tNav.batches}
             </span>
           </div>
 
@@ -120,25 +175,35 @@ export const PublicLayout: React.FC = () => {
             })}
           </nav>
 
-          {/* Action Buttons */}
+          {/* Action Buttons: Language Switcher, Demo, and Login */}
           <div className="hidden sm:flex items-center gap-3">
+            <div className="flex items-center bg-gray-100 rounded-lg p-0.5 border border-gray-200 text-xs font-bold">
+              {(['en', 'te', 'ta', 'ms'] as LanguageCode[]).map((lang) => (
+                <button
+                  key={lang}
+                  onClick={() => setLanguage(lang)}
+                  className={`px-2 py-1 rounded-md transition-all cursor-pointer ${
+                    currentLanguage === lang
+                      ? 'bg-[#E52320] text-white shadow-xs'
+                      : 'text-gray-600 hover:text-black hover:bg-gray-200'
+                  }`}
+                >
+                  {lang === 'en' ? 'EN' : lang === 'te' ? 'తెలుగు' : lang === 'ta' ? 'தமிழ்' : 'Melayu'}
+                </button>
+              ))}
+            </div>
             <Link
               to="/contact"
               className="px-4 py-2 text-xs font-bold text-[#E52320] bg-red-50 hover:bg-red-100 rounded-lg transition border border-red-200"
             >
-              Book Free Demo
+              {tNav.demo}
             </Link>
             <Link
               to="/login"
-              className="px-4 py-2 text-xs font-semibold text-[#374151] border border-[#D1D5DB] rounded-lg hover:border-[#9CA3AF] hover:text-[#111827] transition"
+              className="px-5 py-2 text-xs font-bold text-white bg-[#E52320] hover:bg-[#C51D1A] rounded-lg transition shadow-sm hover:shadow flex items-center gap-1.5"
             >
-              Student Login
-            </Link>
-            <Link
-              to="/register"
-              className="px-5 py-2 text-xs font-bold text-white bg-[#E52320] rounded-lg hover:bg-[#C51D1A] transition shadow-sm hover:shadow"
-            >
-              Enroll Now
+              <span>{tNav.login}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
@@ -186,6 +251,25 @@ export const PublicLayout: React.FC = () => {
               })}
             </div>
 
+            <div className="flex items-center bg-gray-100 rounded-lg p-0.5 border border-gray-200 text-xs font-bold justify-around">
+              {(['en', 'te', 'ta', 'ms'] as LanguageCode[]).map((lang) => (
+                <button
+                  key={lang}
+                  onClick={() => {
+                    setLanguage(lang);
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
+                    currentLanguage === lang
+                      ? 'bg-[#E52320] text-white shadow-xs'
+                      : 'text-gray-600 hover:text-black'
+                  }`}
+                >
+                  {lang === 'en' ? 'EN' : lang === 'te' ? 'తెలుగు' : lang === 'ta' ? 'தமிழ்' : 'Melayu'}
+                </button>
+              ))}
+            </div>
+
             <div className="pt-2 flex flex-col gap-2.5">
               <a
                 href="tel:+919884166198"
@@ -196,18 +280,18 @@ export const PublicLayout: React.FC = () => {
               </a>
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <Link
-                  to="/login"
+                  to="/contact"
                   onClick={() => setMobileMenuOpen(false)}
                   className="w-full text-center py-2.5 text-xs font-semibold text-gray-700 border border-gray-300 rounded-lg"
                 >
-                  Student Login
+                  Book Demo
                 </Link>
                 <Link
-                  to="/register"
+                  to="/login"
                   onClick={() => setMobileMenuOpen(false)}
                   className="w-full text-center py-2.5 text-xs font-bold text-white bg-[#E52320] rounded-lg"
                 >
-                  Enroll Now
+                  Login
                 </Link>
               </div>
             </div>

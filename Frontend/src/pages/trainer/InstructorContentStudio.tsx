@@ -54,6 +54,8 @@ export const InstructorContentStudio: React.FC = () => {
   // Lesson Regional
   const [lessonTeWhatWhy, setLessonTeWhatWhy] = useState('');
   const [lessonTaWhatWhy, setLessonTaWhatWhy] = useState('');
+  const [lessonMsWhatWhy, setLessonMsWhatWhy] = useState('');
+  const [isAutoTranslating, setIsAutoTranslating] = useState(false);
 
   // Real Use Case
   const [rucFeature, setRucFeature] = useState('');
@@ -128,6 +130,7 @@ export const InstructorContentStudio: React.FC = () => {
 
       setLessonTeWhatWhy(data.lessons?.te?.what_and_why || '');
       setLessonTaWhatWhy(data.lessons?.ta?.what_and_why || '');
+      setLessonMsWhatWhy(data.lessons?.ms?.what_and_why || '');
 
       if (data.real_use_case) {
         setRucFeature(data.real_use_case.feature_name || '');
@@ -155,6 +158,36 @@ export const InstructorContentStudio: React.FC = () => {
     setTimeout(() => setToast(null), 4000);
   };
 
+  const handleAutoTranslate = async () => {
+    if (!selectedTopicId) return;
+    if (!lessonEnWhatWhy.trim() && !lessonEnTitle.trim()) {
+      showToast("Please enter an English title or lesson explanation first.", "error");
+      return;
+    }
+    setIsAutoTranslating(true);
+    try {
+      const res = await adminService.autoTranslateTopic(selectedTopicId, {
+        title: lessonEnTitle,
+        what_and_why: lessonEnWhatWhy,
+        line_by_line_explanation: lessonEnLineByLine,
+        common_mistakes: lessonEnMistakes,
+        syntax_sample: lessonEnSyntax,
+        persist: true,
+      });
+      if (res && res.translations) {
+        if (res.translations.te?.what_and_why) setLessonTeWhatWhy(res.translations.te.what_and_why);
+        if (res.translations.ta?.what_and_why) setLessonTaWhatWhy(res.translations.ta.what_and_why);
+        if (res.translations.ms?.what_and_why) setLessonMsWhatWhy(res.translations.ms.what_and_why);
+        showToast("✨ Multilingual explanations automatically generated for Telugu, Tamil, and Melayu!", "success");
+      }
+    } catch (err) {
+      console.error("Auto translation failed:", err);
+      showToast("Automatic translation service encountered an error.", "error");
+    } finally {
+      setIsAutoTranslating(false);
+    }
+  };
+
   const handleSaveContent = async (targetStatus: 'draft' | 'published') => {
     if (!selectedTopicId) return;
     setSaving(true);
@@ -171,6 +204,7 @@ export const InstructorContentStudio: React.FC = () => {
       },
       lesson_te: lessonTeWhatWhy ? { what_and_why: lessonTeWhatWhy } : undefined,
       lesson_ta: lessonTaWhatWhy ? { what_and_why: lessonTaWhatWhy } : undefined,
+      ...(lessonMsWhatWhy ? { lesson_ms: { what_and_why: lessonMsWhatWhy } } : {}),
       real_use_case: rucFeature ? {
         feature_name: rucFeature,
         project_context: rucContext,
@@ -477,29 +511,67 @@ export const InstructorContentStudio: React.FC = () => {
               </div>
 
               {/* Regional Explanations */}
-              <div className="p-4 bg-[#F9FAFB] rounded-2xl border border-[#E5E7EB] space-y-3">
-                <span className="font-bold text-[#111827] block">
-                  Multilingual Explanations (Telugu &amp; Tamil)
-                </span>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-5 bg-gradient-to-r from-red-50/60 via-gray-50 to-amber-50/50 rounded-2xl border border-[#E5E7EB] space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <label className="block text-[#6B7280] font-semibold mb-1">Andhra Telugu Note</label>
+                    <span className="font-extrabold text-[#111827] text-sm flex items-center gap-2">
+                      <Languages className="w-4 h-4 text-[#E52320]" />
+                      Automatic Multilingual Explanations (Telugu, Tamil &amp; Melayu)
+                    </span>
+                    <p className="text-[11px] text-gray-500 mt-0.5">
+                      Automatically generated on notes upload or editorial saving, with one-click preview and manual edits.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAutoTranslate}
+                    disabled={isAutoTranslating || (!lessonEnWhatWhy.trim() && !lessonEnTitle.trim())}
+                    className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#E52320] hover:bg-[#C51D1A] text-white shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
+                    title="Auto-generate explanations in Telugu, Tamil, and Melayu"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{isAutoTranslating ? 'Generating Translations...' : '⚡ Auto-Translate Multilingual'}</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-gray-700 font-bold text-xs">Andhra Telugu Note</label>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-100 text-[#E52320] font-semibold">తెలుగు</span>
+                    </div>
                     <textarea
-                      rows={2}
-                      placeholder="తెలుగు వివరణ..."
+                      rows={3}
+                      placeholder="తెలుగు వివరణ ఆటోమేటిక్‌గా రూపొందించబడుతుంది..."
                       value={lessonTeWhatWhy}
                       onChange={(e) => setLessonTeWhatWhy(e.target.value)}
-                      className="w-full px-3 py-2 bg-white border border-[#E5E7EB] rounded-xl text-xs"
+                      className="w-full px-3 py-2 bg-white border border-[#E5E7EB] rounded-xl text-xs focus:outline-none focus:border-[#E52320]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[#6B7280] font-semibold mb-1">Chennai Tamil Note</label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-gray-700 font-bold text-xs">Chennai Tamil Note</label>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">தமிழ்</span>
+                    </div>
                     <textarea
-                      rows={2}
-                      placeholder="தமிழ் விளக்கம்..."
+                      rows={3}
+                      placeholder="தமிழ் விளக்கம் தானாக உருவாக்கப்படும்..."
                       value={lessonTaWhatWhy}
                       onChange={(e) => setLessonTaWhatWhy(e.target.value)}
-                      className="w-full px-3 py-2 bg-white border border-[#E5E7EB] rounded-xl text-xs"
+                      className="w-full px-3 py-2 bg-white border border-[#E5E7EB] rounded-xl text-xs focus:outline-none focus:border-[#E52320]"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-gray-700 font-bold text-xs">Melayu Note</label>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">Melayu</span>
+                    </div>
+                    <textarea
+                      rows={3}
+                      placeholder="Penerangan Bahasa Melayu dijana secara automatik..."
+                      value={lessonMsWhatWhy}
+                      onChange={(e) => setLessonMsWhatWhy(e.target.value)}
+                      className="w-full px-3 py-2 bg-white border border-[#E5E7EB] rounded-xl text-xs focus:outline-none focus:border-[#E52320]"
                     />
                   </div>
                 </div>

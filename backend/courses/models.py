@@ -75,6 +75,10 @@ class Topic(models.Model):
     summary = models.TextField(blank=True, default='')
     is_mandatory = models.BooleanField(default=True)
     expected_outcomes = models.TextField(blank=True, default='')
+    notes_text = models.TextField(blank=True, default='')
+    pdf_url = models.CharField(max_length=500, blank=True, default='')
+    lesson_title = models.CharField(max_length=255, blank=True, default='')
+    content_blocks = models.JSONField(default=list, blank=True)
     content_status = models.CharField(
         max_length=20, 
         default='skeleton', 
@@ -97,6 +101,7 @@ class LocalizedLesson(models.Model):
         ('en', 'English'),
         ('te', 'Andhra Telugu'),
         ('ta', 'Chennai Tamil'),
+        ('ms', 'Melayu / Malay'),
     )
     topic = models.ForeignKey(Topic, on_delete=models.CASCADE, related_name='localized_lessons')
     language_code = models.CharField(max_length=10, choices=LANGUAGE_CHOICES)

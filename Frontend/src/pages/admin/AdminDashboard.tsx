@@ -167,87 +167,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'ov
         </div>
       )}
 
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <span className="text-xs font-bold text-[#E52320] bg-[#FFF1F1] px-2.5 py-0.5 rounded-full border border-[#FEE2E2]">
-            Super Admin Control Center
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#111827] tracking-tight mt-1.5">
-            Hamotech LMS Admin Dashboard
-          </h1>
-          <p className="text-xs text-[#6B7280] mt-1">
-            Full control over students, trainers, courses, enrollments, demo requests, and main website content.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            onClick={() => handleTabSwitch('courses')}
-            className="px-3.5 py-2 bg-[#111827] hover:bg-black text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center gap-1.5"
-          >
-            <BookOpen className="w-3.5 h-3.5 text-[#E52320]" />
-            Manage Courses
-          </button>
-          <button
-            onClick={() => handleTabSwitch('enquiries')}
-            className="px-3.5 py-2 bg-[#E52320] hover:bg-[#C51D1A] text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center gap-1.5"
-          >
-            <MessageSquareMore className="w-3.5 h-3.5" />
-            Demo Requests ({newEnquiriesCount} New)
-          </button>
-          <button
-            onClick={() => handleTabSwitch('site-cms')}
-            className="px-3.5 py-2 bg-white border border-[#D1D5DB] hover:border-[#9CA3AF] text-[#374151] text-xs font-bold rounded-xl transition flex items-center gap-1.5"
-          >
-            <Globe className="w-3.5 h-3.5 text-[#E52320]" />
-            Edit Main Site
-          </button>
-        </div>
-      </div>
-
-      {/* Navigation Tabs */}
-      <div className="flex items-center gap-2 border-b border-[#E5E7EB] pb-2 text-xs font-bold overflow-x-auto">
-        {[
-          { key: 'overview' as AdminTabKey, label: 'Overview' },
-          { key: 'courses' as AdminTabKey, label: `Courses (${courses.length})`, icon: BookOpen },
-          { key: 'students' as AdminTabKey, label: `Students (${students.length})`, icon: Users },
-          { key: 'enrollments' as AdminTabKey, label: `Enrollments (${enrollments.length})`, icon: UserCheck },
-          {
-            key: 'enquiries' as AdminTabKey,
-            label: `Demo Requests (${enquiries.length})`,
-            icon: MessageSquareMore,
-            badge: newEnquiriesCount > 0 ? String(newEnquiriesCount) : undefined,
-          },
-          { key: 'trainers' as AdminTabKey, label: `Trainers (${trainers.length})`, icon: GraduationCap },
-          { key: 'batches' as AdminTabKey, label: `Batches (${batches.length})`, icon: Calendar },
-          { key: 'site-cms' as AdminTabKey, label: 'Main Site & CMS', icon: Globe },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const isSelected = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              onClick={() => handleTabSwitch(tab.key)}
-              className={`px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 shrink-0 ${
-                isSelected
-                  ? 'bg-[#FFF1F1] text-[#E52320] border border-[#FEE2E2]'
-                  : 'text-[#6B7280] hover:text-[#111827]'
-              }`}
-            >
-              {Icon && <Icon className="w-3.5 h-3.5" />}
-              <span>{tab.label}</span>
-              {tab.badge && (
-                <span className="px-1.5 py-0.5 text-[10px] rounded-full bg-[#E52320] text-white">
-                  {tab.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* TAB: OVERVIEW */}
+      {/* TAB: OVERVIEW (Main Dashboard) */}
       {activeTab === 'overview' && (
         <motion.div
           initial={{ opacity: 0, y: 10 }}
@@ -255,6 +175,86 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'ov
           transition={{ duration: 0.25 }}
           className="space-y-8"
         >
+          {/* Header */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <span className="text-xs font-bold text-[#E52320] bg-[#FFF1F1] px-2.5 py-0.5 rounded-full border border-[#FEE2E2]">
+                Super Admin Control Center
+              </span>
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#111827] tracking-tight mt-1.5">
+                Hamotech LMS Admin Dashboard
+              </h1>
+              <p className="text-xs text-[#6B7280] mt-1">
+                Full control over students, trainers, courses, enrollments, demo requests, and main website content.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                onClick={() => handleTabSwitch('courses')}
+                className="px-3.5 py-2 bg-[#111827] hover:bg-black text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center gap-1.5"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-[#E52320]" />
+                Manage Courses
+              </button>
+              <button
+                onClick={() => handleTabSwitch('enquiries')}
+                className="px-3.5 py-2 bg-[#E52320] hover:bg-[#C51D1A] text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center gap-1.5"
+              >
+                <MessageSquareMore className="w-3.5 h-3.5" />
+                Demo Requests ({newEnquiriesCount} New)
+              </button>
+              <button
+                onClick={() => handleTabSwitch('site-cms')}
+                className="px-3.5 py-2 bg-white border border-[#D1D5DB] hover:border-[#9CA3AF] text-[#374151] text-xs font-bold rounded-xl transition flex items-center gap-1.5"
+              >
+                <Globe className="w-3.5 h-3.5 text-[#E52320]" />
+                Edit Main Site
+              </button>
+            </div>
+          </div>
+
+          {/* Navigation Tabs */}
+          <div className="flex items-center gap-2 border-b border-[#E5E7EB] pb-2 text-xs font-bold overflow-x-auto">
+            {[
+              { key: 'overview' as AdminTabKey, label: 'Overview' },
+              { key: 'courses' as AdminTabKey, label: `Courses (${courses.length})`, icon: BookOpen },
+              { key: 'students' as AdminTabKey, label: `Students (${students.length})`, icon: Users },
+              { key: 'enrollments' as AdminTabKey, label: `Enrollments (${enrollments.length})`, icon: UserCheck },
+              {
+                key: 'enquiries' as AdminTabKey,
+                label: `Demo Requests (${enquiries.length})`,
+                icon: MessageSquareMore,
+                badge: newEnquiriesCount > 0 ? String(newEnquiriesCount) : undefined,
+              },
+              { key: 'trainers' as AdminTabKey, label: `Trainers (${trainers.length})`, icon: GraduationCap },
+              { key: 'batches' as AdminTabKey, label: `Batches (${batches.length})`, icon: Calendar },
+              { key: 'site-cms' as AdminTabKey, label: 'Main Site & CMS', icon: Globe },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const isSelected = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  onClick={() => handleTabSwitch(tab.key)}
+                  className={`px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 shrink-0 ${
+                    isSelected
+                      ? 'bg-[#FFF1F1] text-[#E52320] border border-[#FEE2E2]'
+                      : 'text-[#6B7280] hover:text-[#111827]'
+                  }`}
+                >
+                  {Icon && <Icon className="w-3.5 h-3.5" />}
+                  <span>{tab.label}</span>
+                  {tab.badge && (
+                    <span className="px-1.5 py-0.5 text-[10px] rounded-full bg-[#E52320] text-white">
+                      {tab.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
           {/* KPI Cards */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
             {[
@@ -359,7 +359,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'ov
                         </div>
                         <div className="min-w-0">
                           <p className="font-bold text-xs text-[#111827] truncate">{st.name}</p>
-                          <p className="text-[11px] text-[#6B7280] truncate">{st.course}</p>
+                          <p className="text-[11px] text-[#6B7280] truncate">
+                            {st.course} {st.assigned_instructor_name ? `• 🎓 ${st.assigned_instructor_name}` : ''}
+                          </p>
                         </div>
                       </div>
                       <span className="text-[10px] font-semibold text-[#4B5563] bg-[#F9FAFB] px-2 py-0.5 rounded border border-[#E5E7EB] shrink-0">

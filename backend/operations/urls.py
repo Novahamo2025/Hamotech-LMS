@@ -7,11 +7,18 @@ from .views import (
     AdminTrainersListView, AdminTrainerDetailView,
     AdminBatchesListView, AdminBatchDetailView,
     AdminCoursesManageView, AdminCourseDetailManageView,
+    AdminCourseParseDocumentView, AdminCourseImportCurriculumView,
+    AdminCourseMatchTopicsContentView, AdminCourseApplyTopicsContentView,
+    AdminModuleMatchContentView, AdminModuleApplyContentView,
     AdminEnquiriesView, AdminEnquiryDetailView,
     AdminSiteSettingsView, AdminPlacementsView, AdminPlacementDetailView,
     InstructorAssignedCoursesView, InstructorTopicContentView,
+    InstructorAddModuleView, InstructorAddTopicView,
+    InstructorUploadMaterialView, InstructorDeleteModuleView,
+    InstructorDeleteTopicView, InstructorTopicAutoTranslateView,
     PublicWebsiteDataView, PublicContactEnquiryView,
-    PublicPlacementsPageView, PublicContactPageView
+    PublicPlacementsPageView, PublicContactPageView,
+    PublicStudentEventsView
 )
 
 urlpatterns = [
@@ -26,6 +33,13 @@ urlpatterns = [
     path('trainer/dashboard/', TrainerDashboardView.as_view(), name='trainer-dashboard'),
     path('instructor/assigned-courses/', InstructorAssignedCoursesView.as_view(), name='instructor-assigned-courses'),
     path('instructor/topic/<int:topic_id>/content/', InstructorTopicContentView.as_view(), name='instructor-topic-content'),
+    path('instructor/courses/<int:course_id>/modules/', InstructorAddModuleView.as_view(), name='instructor-add-module'),
+    path('instructor/modules/<int:module_id>/topics/', InstructorAddTopicView.as_view(), name='instructor-add-topic'),
+    path('instructor/topics/<int:topic_id>/upload-material/', InstructorUploadMaterialView.as_view(), name='instructor-upload-material'),
+    path('instructor/topics/<int:topic_id>/auto-translate/', InstructorTopicAutoTranslateView.as_view(), name='instructor-topic-auto-translate'),
+    path('instructor/topic/<int:topic_id>/auto-translate/', InstructorTopicAutoTranslateView.as_view(), name='instructor-topic-auto-translate-singular'),
+    path('instructor/modules/<int:module_id>/', InstructorDeleteModuleView.as_view(), name='instructor-delete-module'),
+    path('instructor/topics/<int:topic_id>/', InstructorDeleteTopicView.as_view(), name='instructor-delete-topic'),
 
     # Hamotech LMS Super Admin Views
     path('admin/dashboard/', AdminDashboardView.as_view(), name='admin-dashboard'),
@@ -38,6 +52,12 @@ urlpatterns = [
     path('admin/batches/', AdminBatchesListView.as_view(), name='admin-batches'),
     path('admin/batches/<int:batch_id>/', AdminBatchDetailView.as_view(), name='admin-batch-detail'),
     path('admin/courses-manage/', AdminCoursesManageView.as_view(), name='admin-courses-manage'),
+    path('admin/courses-manage/parse-document/', AdminCourseParseDocumentView.as_view(), name='admin-course-parse-document'),
+    path('admin/courses-manage/import-curriculum/', AdminCourseImportCurriculumView.as_view(), name='admin-course-import-curriculum'),
+    path('admin/courses-manage/<int:course_id>/match-topics-content/', AdminCourseMatchTopicsContentView.as_view(), name='admin-course-match-topics-content'),
+    path('admin/courses-manage/<int:course_id>/apply-topics-content/', AdminCourseApplyTopicsContentView.as_view(), name='admin-course-apply-topics-content'),
+    path('admin/modules-manage/<int:module_id>/match-content/', AdminModuleMatchContentView.as_view(), name='admin-module-match-content'),
+    path('admin/modules-manage/<int:module_id>/apply-content/', AdminModuleApplyContentView.as_view(), name='admin-module-apply-content'),
     path('admin/courses-manage/<int:course_id>/', AdminCourseDetailManageView.as_view(), name='admin-course-detail-manage'),
     path('admin/enquiries/', AdminEnquiriesView.as_view(), name='admin-enquiries'),
     path('admin/enquiries/<int:enquiry_id>/', AdminEnquiryDetailView.as_view(), name='admin-enquiry-detail'),
@@ -51,4 +71,5 @@ urlpatterns = [
     path('public/placements/', PublicPlacementsPageView.as_view(), name='public-placements-data'),
     path('public/contact/', PublicContactPageView.as_view(), name='public-contact-page'),
     path('public/contact-enquiry/', PublicContactEnquiryView.as_view(), name='public-contact-enquiry'),
+    path('public/student-events/', PublicStudentEventsView.as_view(), name='public-student-events'),
 ]

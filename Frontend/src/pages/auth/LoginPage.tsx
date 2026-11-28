@@ -27,7 +27,7 @@ export const LoginPage: React.FC = () => {
       } else if (loggedInUser.role === 'lms_admin') {
         navigate('/admin/dashboard');
       } else {
-        navigate('/courses/crs_py_101/syllabus');
+        navigate('/dashboard');
       }
     } catch (err: any) {
       setError(err?.message || 'Login failed. Please check your credentials.');
@@ -79,7 +79,6 @@ export const LoginPage: React.FC = () => {
           </div>
           <Input
             id="login-password"
-            label="Password"
             required
             autoComplete="current-password"
             showPasswordToggle
@@ -99,6 +98,77 @@ export const LoginPage: React.FC = () => {
           Sign In
         </Button>
       </form>
+
+      {/* 1-Click Test Credentials Helper */}
+      <div className="p-3 bg-gray-50 border border-gray-200 rounded-xl space-y-2 text-xs">
+        <div className="flex items-center justify-between">
+          <span className="text-gray-600 font-medium">Test Student Credentials:</span>
+          <button
+            type="button"
+            onClick={async () => {
+              setEmail('student@hamotech.com');
+              setPassword('Test1@1234');
+              setError(null);
+              try {
+                await login({ email: 'student@hamotech.com', password: 'Test1@1234' });
+                // Ensure Python course is enrolled
+                const currentEnrolled = JSON.parse(localStorage.getItem('hamotech_enrolled_courses') || '[]');
+                const updated = Array.from(new Set([...currentEnrolled, '1', 'crs_py_101']));
+                localStorage.setItem('hamotech_enrolled_courses', JSON.stringify(updated));
+                navigate('/dashboard');
+              } catch (err: any) {
+                setError(err?.message || 'Student login failed.');
+              }
+            }}
+            className="text-[#E52320] font-bold hover:underline bg-white px-2.5 py-1 rounded-lg border border-gray-200 shadow-2xs cursor-pointer"
+            title="1-Click login as test student"
+          >
+            Auto-Fill Student Login
+          </button>
+        </div>
+        <div className="flex items-center justify-between pt-1 border-t border-gray-200/60">
+          <span className="text-gray-600 font-medium">Faculty Instructor Login:</span>
+          <button
+            type="button"
+            onClick={async () => {
+              setEmail('trainer@hamotech.com');
+              setPassword('Trainer@1234');
+              setError(null);
+              try {
+                await login({ email: 'trainer@hamotech.com', password: 'Trainer@1234' });
+                navigate('/trainer/dashboard');
+              } catch (err: any) {
+                setError(err?.message || 'Trainer login failed.');
+              }
+            }}
+            className="text-blue-700 font-bold hover:underline bg-white px-2.5 py-1 rounded-lg border border-gray-200 shadow-2xs cursor-pointer"
+            title="1-Click login as allocated faculty instructor"
+          >
+            Auto-Fill Faculty Login
+          </button>
+        </div>
+        <div className="flex items-center justify-between pt-1 border-t border-gray-200/60">
+          <span className="text-gray-600 font-medium">Administrator Login:</span>
+          <button
+            type="button"
+            onClick={async () => {
+              setEmail('admin@hamotechlms.in');
+              setPassword('Hamotech@1234');
+              setError(null);
+              try {
+                await login({ email: 'admin@hamotechlms.in', password: 'Hamotech@1234' });
+                navigate('/admin/dashboard');
+              } catch (err: any) {
+                setError(err?.message || 'Admin login failed.');
+              }
+            }}
+            className="text-gray-800 font-bold hover:underline bg-white px-2.5 py-1 rounded-lg border border-gray-200 shadow-2xs cursor-pointer"
+            title="1-Click login as admin"
+          >
+            Auto-Fill Admin Login
+          </button>
+        </div>
+      </div>
 
       {/* Register Link */}
       <div className="pt-2 text-center text-xs text-[#737B88] border-t border-gray-100">

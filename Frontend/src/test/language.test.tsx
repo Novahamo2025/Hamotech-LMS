@@ -42,5 +42,13 @@ describe('Multi-Language Switching Tests', () => {
 
     expect(screen.getByTestId('current-lang').textContent).toBe('ta');
     expect(screen.getByTestId('native-label').textContent).toBe('தமிழ்');
+
+    // Switch to Malay (Singapore)
+    fireEvent.click(screen.getByLabelText(/Select learning language/i));
+    const malayBtn = screen.getByText('Melayu');
+    fireEvent.click(malayBtn);
+
+    expect(screen.getByTestId('current-lang').textContent).toBe('ms');
+    expect(screen.getByTestId('native-label').textContent).toBe('Melayu');
   });
 });

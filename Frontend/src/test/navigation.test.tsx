@@ -22,15 +22,15 @@ const renderApp = (initialRoute: string, initialUser?: User | null) => {
 };
 
 describe('Navigation, Authorization & Route Guards', () => {
-  it('redirects student away from trainer portal to course syllabus', async () => {
+  it('redirects student away from trainer portal to dashboard', async () => {
     // Force role to student in localStorage
     localStorage.setItem('hamotech_active_role', 'student');
 
     renderApp('/trainer/dashboard');
 
-    // ProtectedRoute redirects student back to /courses/crs_py_101/syllabus
+    // ProtectedRoute redirects student back to /dashboard
     await waitFor(() => {
-      expect(screen.getByText(/Full Stack Python & Enterprise AI/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/Student Dashboard/i).length).toBeGreaterThan(0);
     });
   });
 

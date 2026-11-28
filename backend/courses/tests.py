@@ -228,3 +228,20 @@ class HamotechLMSAPITests(TestCase):
         self.assertEqual(response_str.data['id'], 'top_11')
         self.assertEqual(response_str.data['moduleTitle'], 'Module 1: Basics')
         self.assertIn('exercises', response_str.data)
+
+        # 3. Update topic tutorial content via PUT
+        update_payload = {
+            "title": "Variables and Dynamic Data Types",
+            "what_and_why": "Updated: Variables dynamically store references to values in memory.",
+            "syntax_sample": "user_id = 42\nusername = 'admin'\nprint(f'{username}:{user_id}')",
+            "real_use_case": {
+                "feature_name": "Dynamic Session Config",
+                "description": "Stores current logged-in user tokens and permissions in RAM."
+            }
+        }
+        update_res = self.client.put(f'/api/v1/courses/topics/{self.t1.id}/tutorial/', data=update_payload, format='json')
+        self.assertEqual(update_res.status_code, 200)
+        self.assertEqual(update_res.data['content']['title'], "Variables and Dynamic Data Types")
+        self.assertIn("Updated: Variables dynamically store", update_res.data['content']['simpleExplanation'])
+        self.assertEqual(update_res.data['defaultCode'], update_payload['syntax_sample'])
+        self.assertEqual(update_res.data['real_use_case']['feature_name'], "Dynamic Session Config")

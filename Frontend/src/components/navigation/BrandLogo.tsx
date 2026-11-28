@@ -7,13 +7,15 @@ interface BrandLogoProps {
   size?: 'sm' | 'md' | 'lg';
   showTagline?: boolean;
   to?: string;
+  dark?: boolean;
 }
 
 export const BrandLogo: React.FC<BrandLogoProps> = ({
   className,
   size = 'md',
   showTagline = true,
-  to = '/courses/crs_py_101/syllabus',
+  to = '/dashboard',
+  dark = false,
 }) => {
   const imgSizes = {
     sm: 'w-7 h-7',
@@ -29,7 +31,10 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
 
   return (
     <Link to={to} className={cn('flex items-center gap-2.5 group select-none', className)}>
-      <div className="relative flex items-center justify-center p-0.5 rounded-lg transition-transform group-hover:scale-105">
+      <div className={cn(
+        'relative flex items-center justify-center p-1 rounded-lg transition-transform group-hover:scale-105',
+        dark ? 'bg-white shadow-xs border border-white/20' : 'bg-transparent'
+      )}>
         <img
           src="/assets/hamotech-logo.webp"
           alt="HAMOTECH LMS Emblem"
@@ -38,7 +43,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       </div>
       <div className="flex flex-col">
         <div className="flex items-center gap-1.5 leading-none">
-          <span className={cn('font-black tracking-tight text-[#20242B]', textSizes[size])}>
+          <span className={cn('font-black tracking-tight', dark ? 'text-white' : 'text-[#20242B]', textSizes[size])}>
             HAMOTECH
           </span>
           <span className="bg-[#D92332] text-white font-extrabold text-[10px] px-1.5 py-0.5 rounded-sm tracking-wider uppercase">
@@ -46,7 +51,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
           </span>
         </div>
         {showTagline && (
-          <span className="text-[10px] font-semibold text-[#737B88] tracking-wider uppercase mt-0.5">
+          <span className={cn('text-[10px] font-semibold tracking-wider uppercase mt-0.5', dark ? 'text-gray-400' : 'text-[#737B88]')}>
             IT Solutions &bull; Training &bull; Coaching
           </span>
         )}

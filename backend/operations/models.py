@@ -132,5 +132,17 @@ class InstituteProfile(models.Model):
     email = models.EmailField(default="admissions@hamotech.com")
     map_location_url = models.URLField(default="https://maps.google.com/?q=Hitech+City+Hyderabad")
 
+    # Dynamic Student Portal Events (Editable Webinars & Workshops)
+    webinars_list = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Editable webinars list for student portal"
+    )
+    workshops_list = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Editable workshops list for student portal"
+    )
+
     def __str__(self):
         return f"{self.company_name} - Settings"

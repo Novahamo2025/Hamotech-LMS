@@ -360,3 +360,212 @@ class PublicWebsiteAPITests(TestCase):
         home_res = self.client.get('/api/v1/operations/public/home/')
         self.assertEqual(home_res.json()["hero"]["title"], "Build Real Projects. Get Placed.")
         self.assertEqual(home_res.json()["trust_stats"]["students_trained"], "1500+")
+
+    def test_admin_parse_document_and_dump_curriculum(self):
+        """Admin can upload a curriculum document (or text), preview modules/topics/examples, and dump to DB"""
+        self.client.force_authenticate(user=self.admin_user)
+
+        sample_doc = (
+            "Course: Python Automation Engineering\n\n"
+            "Module 1: Python Basics and Variables\n"
+            "Master Python fundamentals and basic variables.\n\n"
+            "Topic 1.1: Variables and Expressions\n"
+            "Variables store program states and values.\n"
+            "Example: Basic Math\n"
+            "x = 10\ny = 20\nprint(x + y)\n\n"
+            "Module 2: Automation with Scripts\n"
+            "Writing scripts to automate routine operations.\n\n"
+            "Topic 2.1: File Handling and Parsing\n"
+            "Reading and writing text and CSV files.\n"
+            "Example: Read File\n"
+            "with open('test.txt') as f:\n    print(f.read())\n"
+        )
+
+        # 1. Parse document text
+        parse_res = self.client.post(
+            '/api/v1/operations/admin/courses-manage/parse-document/',
+            {"text": sample_doc},
+            format='json'
+        )
+        self.assertEqual(parse_res.status_code, status.HTTP_200_OK)
+        curriculum = parse_res.json()["curriculum"]
+        self.assertEqual(curriculum["course_title"], "Python Automation Engineering")
+        self.assertEqual(len(curriculum["modules"]), 2)
+        self.assertEqual(len(curriculum["modules"][0]["topics"]), 1)
+        self.assertTrue(len(curriculum["modules"][0]["topics"][0]["code_examples"]) >= 1)
+
+        # 2. Dump curriculum into database
+        dump_res = self.client.post(
+            '/api/v1/operations/admin/courses-manage/import-curriculum/',
+            {"curriculum": curriculum, "assigned_instructor_id": self.trainer_user.id},
+            format='json'
+        )
+        self.assertEqual(dump_res.status_code, status.HTTP_201_CREATED)
+        dump_data = dump_res.json()
+        self.assertEqual(dump_data["title"], "Python Automation Engineering")
+        self.assertEqual(dump_data["modules_count"], 2)
+        self.assertEqual(dump_data["topics_count"], 2)
+
+        # 3. Verify in database
+        imported_course = Course.objects.get(id=dump_data["course_id"])
+        self.assertEqual(imported_course.assigned_instructor, self.trainer_user)
+        self.assertEqual(imported_course.modules.count(), 2)
+        first_topic = Topic.objects.filter(module__course=imported_course).first()
+        self.assertIsNotNone(first_topic)
+        self.assertTrue(first_topic.localized_lessons.exists())
+
+    def test_admin_match_and_apply_topics_content(self):
+        """Admin/Instructor can upload notes for existing topics, match content, and enrich course topics"""
+        self.client.force_authenticate(user=self.admin_user)
+
+        Topic.objects.filter(module__course=self.course).delete()
+        Module.objects.filter(course=self.course).delete()
+
+        mod = Module.objects.create(course=self.course, sequence_number=1, name="Basics")
+        t1 = Topic.objects.create(module=mod, order_number=1, name="Variables and data types", content_status="skeleton")
+        t2 = Topic.objects.create(module=mod, order_number=2, name="Input and output", content_status="skeleton")
+
+        sample_notes = (
+            "1.1 Variables and data types\n"
+            "Variables store values in Python dynamically without explicit type declaration.\n\n"
+            "Example: Variables\n"
+            "user_score = 95\n"
+            "student_name = 'Ananya'\n"
+            "print(student_name, user_score)\n\n"
+            "1.2 Input and output\n"
+            "Use input() to take dynamic input from the console terminal.\n\n"
+            "Example: Reading input\n"
+            "name = input('Enter your name: ')\n"
+            "print('Welcome', name)\n"
+        )
+
+        # 1. Match document to course topics
+        match_res = self.client.post(
+            f'/api/v1/operations/admin/courses-manage/{self.course.id}/match-topics-content/',
+            {"text": sample_notes},
+            format='json'
+        )
+        self.assertEqual(match_res.status_code, status.HTTP_200_OK)
+        match_data = match_res.json()
+        self.assertEqual(match_data["course_id"], self.course.id)
+        self.assertEqual(match_data["matched_topics_count"], 2)
+
+        matched_items = [m for m in match_data["matched_topics"] if m["matched"]]
+        self.assertEqual(len(matched_items), 2)
+        first_match = matched_items[0]
+        self.assertEqual(first_match["topic_id"], t1.id)
+        self.assertIn("user_score = 95", first_match["extracted_content"]["syntax_sample"])
+
+        # 2. Apply updates
+        apply_res = self.client.post(
+            f'/api/v1/operations/admin/courses-manage/{self.course.id}/apply-topics-content/',
+            {"updates": [{"topic_id": m["topic_id"], "extracted_content": m["extracted_content"]} for m in matched_items]},
+            format='json'
+        )
+        self.assertEqual(apply_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(apply_res.json()["updated_topics_count"], 2)
+
+        # 3. Verify in database
+        t1.refresh_from_db()
+        self.assertEqual(t1.content_status, "published")
+        lesson = t1.localized_lessons.filter(language_code="en").first()
+        self.assertIsNotNone(lesson)
+        self.assertIn("Variables store values", lesson.what_and_why)
+        self.assertIn("user_score = 95", lesson.syntax_sample)
+
+    def test_admin_module_wise_match_and_dump_content(self):
+        """Admin can upload module-specific document, dump into that particular module, and transition to next module"""
+        self.client.force_authenticate(user=self.admin_user)
+
+        Topic.objects.filter(module__course=self.course).delete()
+        Module.objects.filter(course=self.course).delete()
+
+        mod1 = Module.objects.create(course=self.course, sequence_number=1, name="Basics")
+        mod2 = Module.objects.create(course=self.course, sequence_number=2, name="Control Flow")
+
+        t1 = Topic.objects.create(module=mod1, order_number=1, name="Variables and data types", content_status="skeleton")
+
+        mod1_doc = (
+            "Topic 1: Variables and data types\n"
+            "Variables hold information such as numbers and text in memory.\n\n"
+            "Example: Basic Variables\n"
+            "item_price = 450\n"
+            "tax_rate = 0.18\n"
+            "total = item_price * (1 + tax_rate)\n"
+            "print('Total bill:', total)\n"
+        )
+
+        # 1. Match Module 1 content
+        m1_res = self.client.post(
+            f'/api/v1/operations/admin/modules-manage/{mod1.id}/match-content/',
+            {"text": mod1_doc},
+            format='json'
+        )
+        self.assertEqual(m1_res.status_code, status.HTTP_200_OK)
+        m1_data = m1_res.json()
+        self.assertEqual(m1_data["module_id"], mod1.id)
+        self.assertEqual(m1_data["next_module"]["id"], mod2.id)
+        self.assertTrue(len(m1_data["topics"]) >= 1)
+        self.assertEqual(m1_data["topics"][0]["topic_id"], t1.id)
+
+        # 2. Dump Module 1 content
+        dump1_res = self.client.post(
+            f'/api/v1/operations/admin/modules-manage/{mod1.id}/apply-content/',
+            {"updates": [{"topic_id": t1.id, "extracted_content": m1_data["topics"][0]["extracted_content"]}]},
+            format='json'
+        )
+        self.assertEqual(dump1_res.status_code, status.HTTP_200_OK)
+        t1.refresh_from_db()
+        self.assertEqual(t1.content_status, "published")
+        self.assertTrue(t1.localized_lessons.filter(language_code="en").exists())
+
+        # 3. Module 2 with 0 topics: upload Module 2 document and auto-create topics
+        self.assertEqual(mod2.topics.count(), 0)
+        mod2_doc = (
+            "If-Else Conditions\n"
+            "Conditional branching allows conditional logic based on boolean evaluations.\n\n"
+            "Example: Branching\n"
+            "age = 20\n"
+            "if age >= 18:\n"
+            "    print('Eligible to vote')\n"
+            "else:\n"
+            "    print('Underage')\n\n"
+            "For Loops and Iteration\n"
+            "Iterate over sequences such as lists and ranges easily.\n\n"
+            "Example: Iteration\n"
+            "for i in range(5):\n"
+            "    print('Step', i)\n"
+        )
+
+        m2_res = self.client.post(
+            f'/api/v1/operations/admin/modules-manage/{mod2.id}/match-content/',
+            {"text": mod2_doc},
+            format='json'
+        )
+        self.assertEqual(m2_res.status_code, status.HTTP_200_OK)
+        m2_data = m2_res.json()
+        self.assertEqual(m2_data["module_id"], mod2.id)
+        self.assertGreaterEqual(len(m2_data["topics"]), 2)
+        self.assertTrue(all(t["is_new_topic"] for t in m2_data["topics"]))
+
+        # Apply dump to Module 2
+        dump2_res = self.client.post(
+            f'/api/v1/operations/admin/modules-manage/{mod2.id}/apply-content/',
+            {"updates": [
+                {
+                    "topic_name": t["topic_name"],
+                    "order_number": t["order_number"],
+                    "extracted_content": t["extracted_content"]
+                }
+                for t in m2_data["topics"]
+            ]},
+            format='json'
+        )
+        self.assertEqual(dump2_res.status_code, status.HTTP_200_OK)
+        self.assertGreaterEqual(mod2.topics.count(), 2)
+        new_top = mod2.topics.first()
+        self.assertEqual(new_top.content_status, "published")
+        self.assertTrue(new_top.localized_lessons.filter(language_code="en").exists())
+
+
+

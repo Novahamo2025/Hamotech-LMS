@@ -46,6 +46,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     preferred_language = models.CharField(max_length=10, choices=LANGUAGE_CHOICES, default='en')
     streak_days = models.PositiveIntegerField(default=1)
     batch_rank = models.PositiveIntegerField(default=7)
+    avatar_url = models.CharField(max_length=500, blank=True, default='')
     
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)

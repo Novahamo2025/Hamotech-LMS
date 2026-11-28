@@ -1,4 +1,4 @@
-from rest_framework import status, views
+from rest_framework import status, views, permissions
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -323,4 +323,29 @@ class StudentProgressReportView(views.APIView):
                 "game_best": 80
             },
             "project_feedback": "Good logic. Add input checks for marks above 100."
+        })
+
+
+class SandboxExecuteView(views.APIView):
+    """
+    Direct code sandbox runner for student playground and Monaco editor.
+    Runs Python safely and returns stdout/stderr with execution timing.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        code = request.data.get('code', '')
+        stdin = request.data.get('stdin', '')
+        start_time = timezone.now()
+        res = run_python_code(code, test_input=stdin)
+        duration_ms = int((timezone.now() - start_time).total_seconds() * 1000)
+
+        return Response({
+            "stdout": res.get("stdout", ""),
+            "stderr": res.get("stderr", ""),
+            "exitCode": 0 if res.get("success") else 1,
+            "executionTimeMs": duration_ms,
+            "testsPassed": 1 if res.get("success") else 0,
+            "totalTests": 1,
+            "testDetails": []
         })

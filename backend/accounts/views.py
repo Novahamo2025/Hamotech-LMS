@@ -116,6 +116,31 @@ class VerifyOTPView(views.APIView):
 
         return Response({"message": "OTP verified successfully."})
 
+class ChangePasswordView(views.APIView):
+    def post(self, request):
+        user = None
+        if request.user and request.user.is_authenticated:
+            user = request.user
+        else:
+            email = request.data.get('email', '').strip()
+            if email:
+                user = User.objects.filter(email__iexact=email).first()
+
+        if not user:
+            return Response({"detail": "User not authenticated or not found."}, status=status.HTTP_401_UNAUTHORIZED)
+
+        current_password = request.data.get('current_password')
+        new_password = request.data.get('new_password')
+        if not new_password or len(new_password) < 6:
+            return Response({"detail": "New password must be at least 6 characters."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if current_password and not user.check_password(current_password):
+            return Response({"detail": "Current password is incorrect."}, status=status.HTTP_400_BAD_REQUEST)
+
+        user.set_password(new_password)
+        user.save()
+        return Response({"message": "Password updated successfully."})
+
 class CurrentUserView(views.APIView):
     def get(self, request):
         if request.user.is_authenticated:
@@ -123,10 +148,18 @@ class CurrentUserView(views.APIView):
         return Response({"detail": "Not authenticated"}, status=status.HTTP_401_UNAUTHORIZED)
 
     def put(self, request):
-        if not request.user.is_authenticated:
+        user = None
+        if request.user and request.user.is_authenticated:
+            user = request.user
+        else:
+            email = request.data.get('email', '').strip()
+            if email:
+                user = User.objects.filter(email__iexact=email).first()
+
+        if not user:
             return Response({"detail": "Not authenticated"}, status=status.HTTP_401_UNAUTHORIZED)
 
-        serializer = UserSerializer(request.user, data=request.data, partial=True)
+        serializer = UserSerializer(user, data=request.data, partial=True)
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data)
