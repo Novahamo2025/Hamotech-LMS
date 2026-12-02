@@ -40,6 +40,9 @@ import {
   createDefaultBlock,
 } from '../../types/lesson';
 import { lessonContentService } from '../../services/lessonContentService';
+import { RichLessonText } from '../common/RichLessonText';
+import { InlineCodeSandbox } from '../editor/InlineCodeSandbox';
+import { normalizeLessonBlocks } from '../../utils/normalizeLessonBlocks';
 
 export interface TopicLessonEditorModalProps {
   topicId: number | string | null;
@@ -401,7 +404,7 @@ export const TopicLessonEditorModal: React.FC<TopicLessonEditorModalProps> = ({
                 </p>
               </div>
 
-              {blocks.map((block, idx) => {
+              {normalizeLessonBlocks(blocks).map((block, idx) => {
                 switch (block.type) {
                   case 'heading':
                     return block.level === 1 ? (
@@ -427,35 +430,22 @@ export const TopicLessonEditorModal: React.FC<TopicLessonEditorModalProps> = ({
 
                   case 'paragraph':
                     return (
-                      <p key={block.id} className="text-sm sm:text-base text-gray-700 leading-relaxed whitespace-pre-line">
-                        {block.text}
-                      </p>
+                      <RichLessonText
+                        key={block.id}
+                        text={block.text}
+                        className="text-sm sm:text-base text-gray-700 leading-relaxed"
+                      />
                     );
 
                   case 'code':
                     return (
-                      <div key={block.id} className="space-y-2 border border-gray-200 rounded-xl overflow-hidden shadow-xs bg-[#1E1E1E]">
-                        <div className="px-4 py-2 bg-[#2D2D2D] flex items-center justify-between text-xs font-mono text-gray-300 border-b border-gray-700">
-                          <span className="font-bold flex items-center gap-1.5 text-white">
-                            <Code2 className="w-3.5 h-3.5 text-emerald-400" />
-                            {block.title || 'Python Code Example'}
-                          </span>
-                          <span className="text-[11px] px-2 py-0.5 rounded bg-gray-700 text-gray-300 uppercase">
-                            {block.language || 'python'}
-                          </span>
-                        </div>
-                        <div className="p-4 font-mono text-xs text-gray-100 overflow-x-auto">
-                          <pre>{block.code}</pre>
-                        </div>
-                        {block.expected_output && (
-                          <div className="p-3 bg-[#0D1117] border-t border-gray-800 font-mono text-xs">
-                            <div className="text-[10px] uppercase font-bold text-emerald-400 pb-1">
-                              Expected Output:
-                            </div>
-                            <pre className="text-emerald-300 whitespace-pre-wrap">{block.expected_output}</pre>
-                          </div>
-                        )}
-                      </div>
+                      <InlineCodeSandbox
+                        key={block.id}
+                        initialCode={block.code}
+                        title={block.title || 'Interactive Python Example'}
+                        expectedOutput={block.expected_output}
+                        language={block.language === 'javascript' ? 'javascript' : 'python'}
+                      />
                     );
 
                   case 'output':
@@ -529,9 +519,10 @@ export const TopicLessonEditorModal: React.FC<TopicLessonEditorModalProps> = ({
                           <AlertCircle className="w-4 h-4 shrink-0" />
                           <span>{block.title || 'Important Note'}</span>
                         </div>
-                        <p className="text-xs sm:text-sm leading-relaxed whitespace-pre-line">
-                          {block.text}
-                        </p>
+                        <RichLessonText
+                          text={block.text}
+                          className="text-xs sm:text-sm leading-relaxed"
+                        />
                       </div>
                     );
                   }

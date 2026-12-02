@@ -61,6 +61,7 @@ export interface ModuleUnlockRequirement {
 
 export interface Module {
   id: string;
+  module_id?: number;
   courseId: string;
   order: number;
   title: string;
@@ -70,6 +71,8 @@ export interface Module {
   totalTopics: number;
   completedTopics: number;
   assessmentScore?: number;
+  quizQuestionsCount?: number;
+  quizBestScore?: number | null;
   projectStatus: 'NOT_STARTED' | 'SUBMITTED' | 'UNDER_REVIEW' | 'APPROVED' | 'CHANGES_REQUESTED';
   unlockRequirements: ModuleUnlockRequirement;
   topics: TopicMeta[];
@@ -77,9 +80,12 @@ export interface Module {
 
 export interface TopicMeta {
   id: string;
+  topic_id?: number;
   moduleId: string;
   order: number;
   title: string;
+  lesson_title?: string;
+  localized_titles?: Partial<Record<LanguageCode, string>>;
   durationMinutes: number;
   isCompleted: boolean;
   hasPractice: boolean;

@@ -16,6 +16,7 @@ from .views import (
     InstructorAddModuleView, InstructorAddTopicView,
     InstructorUploadMaterialView, InstructorDeleteModuleView,
     InstructorDeleteTopicView, InstructorTopicAutoTranslateView,
+    InstructorModuleQuizView,
     PublicWebsiteDataView, PublicContactEnquiryView,
     PublicPlacementsPageView, PublicContactPageView,
     PublicStudentEventsView
@@ -34,6 +35,7 @@ urlpatterns = [
     path('instructor/assigned-courses/', InstructorAssignedCoursesView.as_view(), name='instructor-assigned-courses'),
     path('instructor/topic/<int:topic_id>/content/', InstructorTopicContentView.as_view(), name='instructor-topic-content'),
     path('instructor/courses/<int:course_id>/modules/', InstructorAddModuleView.as_view(), name='instructor-add-module'),
+    path('instructor/modules/<int:module_id>/quiz/', InstructorModuleQuizView.as_view(), name='instructor-module-quiz'),
     path('instructor/modules/<int:module_id>/topics/', InstructorAddTopicView.as_view(), name='instructor-add-topic'),
     path('instructor/topics/<int:topic_id>/upload-material/', InstructorUploadMaterialView.as_view(), name='instructor-upload-material'),
     path('instructor/topics/<int:topic_id>/auto-translate/', InstructorTopicAutoTranslateView.as_view(), name='instructor-topic-auto-translate'),

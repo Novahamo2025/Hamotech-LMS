@@ -7,9 +7,16 @@ import { courseService } from '../../services/courseService';
 import { moduleService, DEFAULT_PYTHON_MODULES } from '../../services/moduleService';
 import { codingService } from '../../services/codingService';
 import { lessonContentService } from '../../services/lessonContentService';
+import {
+  assessmentService,
+  ModuleQuizResponse,
+  ModuleQuizSubmitResponse,
+} from '../../services/assessmentService';
 import { ContentBlock } from '../../types/lesson';
 import { Course, Module, LanguageCode } from '../../types';
 import { MonacoCodeEditor } from '../../components/editor/MonacoCodeEditor';
+import { InlineCodeSandbox } from '../../components/editor/InlineCodeSandbox';
+import { normalizeLessonBlocks } from '../../utils/normalizeLessonBlocks';
 import { Spinner } from '../../components/common/Spinner';
 import {
   CheckCircle2,
@@ -51,10 +58,13 @@ import {
   BadgeCheck,
   KeyRound,
   GraduationCap,
+  ClipboardCheck,
+  XCircle,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { cn } from '../../utils/cn';
 import { StudentProfileModal } from '../../components/profile/StudentProfileModal';
+import { RichLessonText } from '../../components/common/RichLessonText';
 
 import {
   DASHBOARD_WEBINARS,
@@ -203,10 +213,23 @@ export const StudentDashboard: React.FC = () => {
 
   // Modular Lesson Content State (W3Schools & GeeksforGeeks Blocks)
   const [lessonBlocks, setLessonBlocks] = useState<ContentBlock[]>([]);
+  const normalizedLessonBlocks = useMemo(() => normalizeLessonBlocks(lessonBlocks), [lessonBlocks]);
   const [lessonTitle, setLessonTitle] = useState<string>('');
   const [revealedSolutions, setRevealedSolutions] = useState<Record<string, boolean>>({});
   const [revealedHints, setRevealedHints] = useState<Record<string, boolean>>({});
   const sandboxRef = useRef<HTMLDivElement>(null);
+
+  // End-of-Module Student Quiz State
+  const [activeQuizModule, setActiveQuizModule] = useState<{
+    moduleId: number | string;
+    modOrder: number;
+    title: string;
+  } | null>(null);
+  const [quizData, setQuizData] = useState<ModuleQuizResponse | null>(null);
+  const [quizLoading, setQuizLoading] = useState<boolean>(false);
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
+  const [quizSubmitting, setQuizSubmitting] = useState<boolean>(false);
+  const [quizResult, setQuizResult] = useState<ModuleQuizSubmitResponse | null>(null);
 
   // Dynamic Webinars & Workshops from Admin CMS
   const [webinarsList, setWebinarsList] = useState<WebinarItem[]>(DASHBOARD_WEBINARS);
@@ -271,6 +294,8 @@ export const StudentDashboard: React.FC = () => {
 
   // 2. Load Modules for Selected Course
   useEffect(() => {
+    setActiveQuizModule(null);
+    setQuizResult(null);
     async function loadModules() {
       try {
         setIsLoading(true);
@@ -447,10 +472,75 @@ export const StudentDashboard: React.FC = () => {
   const prevTopic = currentIndex > 0 ? allTopicKeys[currentIndex - 1] : null;
   const nextTopic = currentIndex < allTopicKeys.length - 1 ? allTopicKeys[currentIndex + 1] : null;
 
+  // Check if current topic is the last topic of its module (to show End-of-Module Quiz CTA)
+  const currentActiveModule = useMemo(() => {
+    return (Array.isArray(modules) ? modules : []).find((m, idx) => {
+      const mOrder = m.order || idx + 1;
+      return (m.topics || []).some((t) => `${mOrder}.${t.order || 1}` === selectedTopicId);
+    });
+  }, [modules, selectedTopicId]);
+
+  const isLastTopicOfModule = useMemo(() => {
+    if (!currentActiveModule || !currentActiveModule.topics?.length) return false;
+    const modIdx = modules.indexOf(currentActiveModule);
+    const mOrder = currentActiveModule.order || (modIdx >= 0 ? modIdx + 1 : 1);
+    const lastTopic = currentActiveModule.topics[currentActiveModule.topics.length - 1];
+    return `${mOrder}.${lastTopic.order || 1}` === selectedTopicId;
+  }, [currentActiveModule, modules, selectedTopicId]);
+
+  const handleOpenModuleQuiz = async (mod: Module, modOrder: number, title: string) => {
+    const targetModId = mod.module_id || mod.id;
+    setActiveQuizModule({ moduleId: targetModId, modOrder, title });
+    setQuizAnswers({});
+    setQuizResult(null);
+    setQuizLoading(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    try {
+      const res = await assessmentService.getModuleQuiz(targetModId);
+      setQuizData(res);
+    } catch {
+      setQuizData({
+        module_id: Number(targetModId) || modOrder,
+        module_number: modOrder,
+        module_name: title,
+        title: `Module ${modOrder} Quiz`,
+        pass_score: 70,
+        total_questions: 0,
+        attempts_count: 0,
+        questions: [],
+      });
+    } finally {
+      setQuizLoading(false);
+    }
+  };
+
+  const handleSubmitModuleQuiz = async () => {
+    if (!activeQuizModule || !quizData) return;
+    setQuizSubmitting(true);
+    try {
+      const res = await assessmentService.submitModuleQuiz(activeQuizModule.moduleId, quizAnswers);
+      setQuizResult(res);
+      if (res.is_passed) {
+        confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
+      }
+      // Update cached best score on module pill in sidebar
+      setModules((prev) =>
+        prev.map((m) =>
+          String(m.module_id || m.id) === String(activeQuizModule.moduleId)
+            ? { ...m, quizBestScore: Math.max(m.quizBestScore ?? 0, res.score) }
+            : m
+        )
+      );
+    } finally {
+      setQuizSubmitting(false);
+    }
+  };
+
   const handleNextTopic = () => {
     if (!isAdminOrTrainer) {
       markTopicCompleted(selectedTopicId);
     }
+    setActiveQuizModule(null);
     if (nextTopic) {
       setSelectedTopicId(nextTopic.key);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -458,6 +548,7 @@ export const StudentDashboard: React.FC = () => {
   };
 
   const handlePrevTopic = () => {
+    setActiveQuizModule(null);
     if (prevTopic) {
       setSelectedTopicId(prevTopic.key);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1568,23 +1659,39 @@ export const StudentDashboard: React.FC = () => {
               modules.map((mod, modIdx) => {
                 const modOrder = mod.order || modIdx + 1;
                 const isPy = selectedCourseId === '1';
-                const localizedModName = isPy
-                  ? (SIDEBAR_MODULES_I18N as any)[currentLanguage]?.[`mod${modOrder}`] || mod.title || `Module ${modOrder}`
-                  : mod.title || `Module ${modOrder}`;
+                const stdModName = (SIDEBAR_MODULES_I18N as any).en?.[`mod${modOrder}`];
+                const localizedModName =
+                  currentLanguage === 'en'
+                    ? mod.title || stdModName || `Module ${modOrder}`
+                    : isPy && (!mod.title || mod.title === stdModName)
+                    ? (SIDEBAR_MODULES_I18N as any)[currentLanguage]?.[`mod${modOrder}`] || mod.title || `Module ${modOrder}`
+                    : mod.title || `Module ${modOrder}`;
+
+                const resolveTopicLabel = (item: any) => {
+                  const topicKey = `${modOrder}.${item.order || 1}`;
+                  const dbLocalized = item.localized_titles?.[currentLanguage];
+                  if (dbLocalized) return dbLocalized;
+                  const rawTitle = item.lesson_title || item.title || item.name;
+                  const cleanTitle =
+                    !rawTitle || rawTitle === 'Topic 1'
+                      ? item.lesson_title || (topicKey === '2.1' ? 'Introduction to Variables' : rawTitle || `Topic ${topicKey}`)
+                      : rawTitle;
+                  if (currentLanguage === 'en') {
+                    return cleanTitle || `Topic ${topicKey}`;
+                  }
+                  const preset = (SIDEBAR_TOPICS_I18N as any)[topicKey];
+                  if (isPy && preset?.[currentLanguage] && (!cleanTitle || cleanTitle === preset.en)) {
+                    return preset[currentLanguage];
+                  }
+                  return cleanTitle || `Topic ${topicKey}`;
+                };
 
                 const modTopics = (mod.topics || []).filter((item) => {
                   const topicKey = `${modOrder}.${item.order || 1}`;
-                  const itemDisplayTitle = (item as any).lesson_title || item.title || (item as any).name;
-                  const cleanTitle = (!itemDisplayTitle || itemDisplayTitle === 'Topic 1')
-                    ? ((item as any).lesson_title || (topicKey === '2.1' ? 'Introduction to Variables' : 'Topic 1'))
-                    : itemDisplayTitle;
-                  const localizedTitle = isPy
-                    ? (SIDEBAR_TOPICS_I18N as any)[topicKey]?.[currentLanguage] || cleanTitle || `Topic ${topicKey}`
-                    : cleanTitle || `Topic ${topicKey}`;
+                  const localizedTitle = resolveTopicLabel(item);
                   return (
                     localizedTitle.toLowerCase().includes(searchFilter.toLowerCase()) ||
                     (item.title || '').toLowerCase().includes(searchFilter.toLowerCase()) ||
-                    cleanTitle.toLowerCase().includes(searchFilter.toLowerCase()) ||
                     topicKey.includes(searchFilter)
                   );
                 });
@@ -1592,6 +1699,10 @@ export const StudentDashboard: React.FC = () => {
                 if (modTopics.length === 0 && searchFilter) {
                   return null;
                 }
+
+                const isQuizSelected =
+                  activeQuizModule &&
+                  String(activeQuizModule.moduleId) === String(mod.module_id || mod.id);
 
                 return (
                   <div key={mod.id || `mod_${modOrder}`}>
@@ -1605,23 +1716,18 @@ export const StudentDashboard: React.FC = () => {
                     <div className="py-1">
                       {modTopics.map((item) => {
                         const topicKey = `${modOrder}.${item.order || 1}`;
-                        const active = selectedTopicId === topicKey;
+                        const active = !activeQuizModule && selectedTopicId === topicKey;
                         const done =
                           completedTopicIds.has(topicKey) ||
                           completedTopicIds.has(`top_${topicKey.replace('.', '')}`) ||
                           Boolean(item.isCompleted);
-                        const itemDisplayTitle = (item as any).lesson_title || item.title;
-                        const cleanTitle = (!itemDisplayTitle || itemDisplayTitle === 'Topic 1')
-                          ? ((item as any).lesson_title || (topicKey === '2.1' ? 'Introduction to Variables' : item.title))
-                          : itemDisplayTitle;
-                        const localizedTitle = isPy
-                          ? (SIDEBAR_TOPICS_I18N as any)[topicKey]?.[currentLanguage] || cleanTitle || `Topic ${topicKey}`
-                          : cleanTitle || `Topic ${topicKey}`;
+                        const localizedTitle = resolveTopicLabel(item);
 
                         return (
                           <button
                             key={topicKey}
                             onClick={() => {
+                              setActiveQuizModule(null);
                               setSelectedTopicId(topicKey);
                               window.scrollTo({ top: 0, behavior: 'smooth' });
                             }}
@@ -1649,6 +1755,36 @@ export const StudentDashboard: React.FC = () => {
                           </button>
                         );
                       })}
+
+                      {/* End-of-Module Take Quiz Option */}
+                      {!searchFilter && (
+                        <button
+                          onClick={() => handleOpenModuleQuiz(mod, modOrder, localizedModName)}
+                          className={cn(
+                            'w-full text-left px-4 py-2.5 flex items-center justify-between gap-2 transition-colors cursor-pointer border-t border-dashed border-gray-200 mt-1',
+                            isQuizSelected
+                              ? 'bg-red-50 text-[#E52320] font-bold border-l-4 border-[#E52320]'
+                              : 'text-gray-800 hover:bg-red-50/60 hover:text-[#E52320] border-l-4 border-transparent bg-amber-50/40'
+                          )}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <ClipboardCheck className="w-3.5 h-3.5 text-[#E52320] shrink-0" />
+                            <span className="truncate font-bold text-xs">
+                              Module {modOrder} Quiz
+                            </span>
+                          </div>
+                          <span
+                            className={cn(
+                              'text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0',
+                              mod.quizBestScore != null
+                                ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                                : 'bg-[#E52320] text-white shadow-2xs'
+                            )}
+                          >
+                            {mod.quizBestScore != null ? `${mod.quizBestScore}%` : 'Take Quiz'}
+                          </span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -1691,6 +1827,247 @@ export const StudentDashboard: React.FC = () => {
             </div>
           ) : (
             <>
+              {activeQuizModule ? (
+                /* END-OF-MODULE INTERACTIVE STUDENT QUIZ PLAYER */
+                <div className="max-w-4xl mx-auto space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-200 pb-4">
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#E52320] bg-red-50 px-2.5 py-1 rounded-md">
+                        End-of-Module Quiz &bull; Module {activeQuizModule.modOrder}
+                      </span>
+                      <h1 className="text-2xl sm:text-3xl font-black text-[#111827] mt-2">
+                        {quizData?.title || `Module ${activeQuizModule.modOrder} Quiz`}
+                      </h1>
+                      <p className="text-xs text-gray-500 mt-1">
+                        {activeQuizModule.title} &bull; Pass Threshold: {quizData?.pass_score ?? 70}%
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setActiveQuizModule(null)}
+                      className="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-bold flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                      <span>Back to Lesson</span>
+                    </button>
+                  </div>
+
+                  {quizLoading ? (
+                    <div className="py-16 text-center">
+                      <Spinner size="lg" text="Loading Module Quiz Questions..." />
+                    </div>
+                  ) : !quizData || quizData.questions.length === 0 ? (
+                    <div className="p-10 text-center bg-gray-50 border border-dashed border-gray-300 rounded-2xl space-y-3">
+                      <HelpCircle className="w-10 h-10 text-gray-400 mx-auto" />
+                      <h3 className="text-base font-bold text-gray-800">
+                        No Quiz Questions Uploaded Yet
+                      </h3>
+                      <p className="text-xs text-gray-500 max-w-md mx-auto">
+                        Your trainer has not uploaded quiz questions for this module yet. Please review the module topics or check back shortly.
+                      </p>
+                      <button
+                        onClick={() => setActiveQuizModule(null)}
+                        className="px-4 py-2 rounded-xl bg-[#E52320] hover:bg-[#C51D1A] text-white text-xs font-bold cursor-pointer"
+                      >
+                        Return to Topics
+                      </button>
+                    </div>
+                  ) : quizResult ? (
+                    /* QUIZ SCORE SUMMARY & ANSWER REVIEW */
+                    <div className="space-y-6">
+                      <div className={cn(
+                        'p-6 sm:p-8 rounded-2xl border text-center space-y-4',
+                        quizResult.is_passed
+                          ? 'bg-emerald-50/70 border-emerald-200'
+                          : 'bg-amber-50/70 border-amber-200'
+                      )}>
+                        <div className={cn(
+                          'w-16 h-16 rounded-full flex items-center justify-center mx-auto',
+                          quizResult.is_passed ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
+                        )}>
+                          <Award className="w-8 h-8" />
+                        </div>
+                        <div>
+                          <span className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                            Module {activeQuizModule.modOrder} Quiz Result
+                          </span>
+                          <h2 className="text-2xl sm:text-3xl font-black text-gray-900 mt-1">
+                            {quizResult.is_passed ? 'Congratulations! Quiz Passed' : 'Quiz Completed — Keep Practicing'}
+                          </h2>
+                        </div>
+                        <div className="inline-block bg-white px-8 py-4 rounded-2xl border border-gray-200 shadow-xs">
+                          <span className="text-4xl font-black text-[#E52320]">{quizResult.score}%</span>
+                          <span className="block text-xs font-bold text-gray-600 mt-1">
+                            {quizResult.correct_count} out of {quizResult.total_questions} Correct
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                          <button
+                            onClick={() => {
+                              setQuizAnswers({});
+                              setQuizResult(null);
+                            }}
+                            className="px-4 py-2 rounded-xl bg-white border border-gray-300 hover:bg-gray-50 text-gray-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <RotateCcw className="w-4 h-4" />
+                            <span>Retake Quiz</span>
+                          </button>
+                          <button
+                            onClick={() => setActiveQuizModule(null)}
+                            className="px-5 py-2 rounded-xl bg-[#E52320] hover:bg-[#C51D1A] text-white text-xs font-bold cursor-pointer"
+                          >
+                            Back to Curriculum
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Question-by-Question Review */}
+                      <div className="space-y-4">
+                        <h3 className="text-sm font-black text-gray-900">Detailed Answer Review</h3>
+                        {quizResult.review.map((rev, idx) => (
+                          <div key={rev.question_id} className="p-5 bg-white border border-gray-200 rounded-2xl space-y-3">
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="text-xs font-extrabold text-gray-900">
+                                Q{idx + 1}. {rev.question_text}
+                              </span>
+                              <span className={cn(
+                                'px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 flex items-center gap-1',
+                                rev.is_correct ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                              )}>
+                                {rev.is_correct ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
+                                {rev.is_correct ? 'Correct' : 'Incorrect'}
+                              </span>
+                            </div>
+                            {rev.code_snippet && (
+                              <pre className="p-3 bg-[#1E1E1E] text-gray-100 rounded-xl font-mono text-xs overflow-x-auto">
+                                {rev.code_snippet}
+                              </pre>
+                            )}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              {rev.options.map((opt, optIdx) => {
+                                const isUserChoice = rev.user_answer === optIdx;
+                                const isRight = rev.correct_index === optIdx;
+                                return (
+                                  <div
+                                    key={optIdx}
+                                    className={cn(
+                                      'px-3 py-2 rounded-xl border text-xs flex items-center justify-between',
+                                      isRight
+                                        ? 'bg-emerald-50 border-emerald-400 text-emerald-900 font-bold'
+                                        : isUserChoice
+                                        ? 'bg-rose-50 border-rose-400 text-rose-900 font-semibold'
+                                        : 'bg-gray-50 border-gray-200 text-gray-600'
+                                    )}
+                                  >
+                                    <span>{String.fromCharCode(65 + optIdx)}. {opt}</span>
+                                    {isRight && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
+                                    {isUserChoice && !isRight && <XCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                            {rev.explanation && (
+                              <p className="text-xs text-gray-600 bg-blue-50/60 border border-blue-100 rounded-xl p-3">
+                                <strong className="text-blue-900">Explanation:</strong> {rev.explanation}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    /* INTERACTIVE QUIZ QUESTIONS SHEET */
+                    <div className="space-y-5">
+                      <div className="flex items-center justify-between bg-gray-50 px-4 py-3 rounded-xl border border-gray-200 text-xs">
+                        <span className="font-bold text-gray-700">
+                          {quizData.questions.length} Question{quizData.questions.length === 1 ? '' : 's'}
+                        </span>
+                        <span className="font-extrabold text-[#E52320]">
+                          Answered: {Object.keys(quizAnswers).length} / {quizData.questions.length}
+                        </span>
+                      </div>
+
+                      {quizData.questions.map((q, qIdx) => {
+                        const selectedIdx = quizAnswers[String(q.id)];
+                        return (
+                          <div key={q.id} className="p-5 sm:p-6 bg-white border border-gray-200 rounded-2xl space-y-4 shadow-2xs">
+                            <div className="flex items-start justify-between gap-2">
+                              <h3 className="text-sm font-bold text-gray-900 leading-snug">
+                                <span className="text-[#E52320] mr-1.5">Q{qIdx + 1}.</span>
+                                {q.question_text}
+                              </h3>
+                              {q.topic_name && (
+                                <span className="text-[10px] font-semibold bg-gray-100 text-gray-600 px-2 py-0.5 rounded shrink-0">
+                                  {q.topic_name}
+                                </span>
+                              )}
+                            </div>
+
+                            {q.code_snippet && (
+                              <pre className="p-4 bg-[#1E1E1E] text-gray-100 rounded-xl font-mono text-xs overflow-x-auto border border-gray-800">
+                                {q.code_snippet}
+                              </pre>
+                            )}
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              {q.options.map((opt, optIdx) => {
+                                const isSelected = selectedIdx === optIdx;
+                                const letter = String.fromCharCode(65 + optIdx);
+                                return (
+                                  <button
+                                    key={optIdx}
+                                    type="button"
+                                    onClick={() =>
+                                      setQuizAnswers((prev) => ({
+                                        ...prev,
+                                        [String(q.id)]: optIdx,
+                                      }))
+                                    }
+                                    className={cn(
+                                      'p-3.5 rounded-xl border text-xs text-left font-medium transition-all flex items-center justify-between gap-2 cursor-pointer',
+                                      isSelected
+                                        ? 'border-[#E52320] bg-red-50/70 text-[#111827] ring-1 ring-[#E52320] font-bold'
+                                        : 'border-gray-200 bg-white hover:border-gray-400 text-gray-700'
+                                    )}
+                                  >
+                                    <span>
+                                      <strong className="mr-1.5">{letter}.</strong>
+                                      {opt}
+                                    </span>
+                                    <span
+                                      className={cn(
+                                        'w-4 h-4 rounded-full border flex items-center justify-center shrink-0',
+                                        isSelected ? 'border-[#E52320] bg-[#E52320]' : 'border-gray-300'
+                                      )}
+                                    >
+                                      {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+
+                      <div className="flex items-center justify-between pt-4 border-t border-gray-200">
+                        <span className="text-xs text-gray-500">
+                          Click an option for each question, then submit to calculate your score.
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleSubmitModuleQuiz}
+                          disabled={quizSubmitting || Object.keys(quizAnswers).length === 0}
+                          className="px-6 py-3 rounded-xl bg-[#E52320] hover:bg-[#C51D1A] text-white text-xs font-black shadow-md transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                        >
+                          <ClipboardCheck className="w-4 h-4" />
+                          <span>{quizSubmitting ? 'Grading Quiz...' : 'Submit Quiz & Get Score'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+              <>
               {/* If not enrolled in this specific course, show non-blocking enroll prompt */}
               {!isEnrolled && (
                 <div className="bg-gradient-to-r from-red-50 to-amber-50 border border-red-200 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
@@ -1812,15 +2189,16 @@ export const StudentDashboard: React.FC = () => {
                 <h1 className="text-2xl sm:text-4xl font-black text-[#111827] tracking-tight">
                   {lessonTitle || `${tutorialData?.order} ${tutorialData?.title}`}
                 </h1>
-                <p className="text-sm sm:text-base text-gray-600 leading-relaxed pt-1 whitespace-pre-line">
-                  {tutorialData?.overview}
-                </p>
+                <RichLessonText
+                  text={tutorialData?.overview}
+                  className="text-sm sm:text-base text-gray-600 leading-relaxed pt-1"
+                />
               </div>
 
-              {lessonBlocks && lessonBlocks.length > 0 ? (
+              {normalizedLessonBlocks && normalizedLessonBlocks.length > 0 ? (
                 /* W3Schools & GeeksforGeeks Interactive Content Blocks */
                 <div className="space-y-6">
-                  {lessonBlocks.map((block) => {
+                  {normalizedLessonBlocks.map((block) => {
                     switch (block.type) {
                       case 'heading':
                         return block.level === 1 ? (
@@ -1852,62 +2230,28 @@ export const StudentDashboard: React.FC = () => {
 
                       case 'paragraph':
                         return (
-                          <p
+                          <RichLessonText
                             key={block.id}
-                            className="text-sm sm:text-base text-gray-700 leading-relaxed whitespace-pre-line"
-                          >
-                            {block.text}
-                          </p>
+                            text={block.text}
+                            className="text-sm sm:text-base text-gray-700 leading-relaxed"
+                          />
                         );
 
                       case 'code':
                         return (
-                          <div
+                          <InlineCodeSandbox
                             key={block.id}
-                            className="space-y-2 border border-gray-200 rounded-xl overflow-hidden shadow-xs bg-[#1E1E1E]"
-                          >
-                            <div className="px-4 py-2.5 bg-[#2D2D2D] flex items-center justify-between text-xs font-mono text-gray-300 border-b border-gray-700 flex-wrap gap-2">
-                              <span className="font-bold flex items-center gap-1.5 text-white">
-                                <Code2 className="w-3.5 h-3.5 text-emerald-400" />
-                                {block.title || 'Python Code Example'}
-                              </span>
-                              <div className="flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => handleCopyCode(block.code)}
-                                  className="text-[11px] text-gray-300 hover:text-white flex items-center gap-1 cursor-pointer"
-                                >
-                                  <Copy className="w-3 h-3" />
-                                  <span>{copiedCode ? 'Copied!' : 'Copy'}</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditorCode(block.code);
-                                    setConsoleOutput('');
-                                    sandboxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                                  }}
-                                  className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold rounded-lg flex items-center gap-1 cursor-pointer transition shadow-xs"
-                                  title="Load this code into the Interactive Monaco Code Sandbox"
-                                >
-                                  <Play className="w-3 h-3 fill-white" />
-                                  <span>Try it in Sandbox</span>
-                                </button>
-                              </div>
-                            </div>
-                            <div className="p-4 font-mono text-xs text-gray-100 overflow-x-auto">
-                              <pre>{block.code}</pre>
-                            </div>
-                            {block.expected_output && (
-                              <div className="p-3 bg-[#0D1117] border-t border-gray-800 font-mono text-xs">
-                                <div className="text-[10px] uppercase font-bold text-emerald-400 pb-1 flex items-center gap-1">
-                                  <Terminal className="w-3 h-3" />
-                                  <span>Expected Console Output:</span>
-                                </div>
-                                <pre className="text-emerald-300 whitespace-pre-wrap">{block.expected_output}</pre>
-                              </div>
-                            )}
-                          </div>
+                            initialCode={block.code}
+                            title={block.title || 'Interactive Python Example'}
+                            expectedOutput={block.expected_output}
+                            language={
+                              selectedCourseId === '1' ||
+                              currentCourse?.title.toLowerCase().includes('python') ||
+                              block.language === 'python'
+                                ? 'python'
+                                : 'javascript'
+                            }
+                          />
                         );
 
                       case 'output':
@@ -1958,7 +2302,9 @@ export const StudentDashboard: React.FC = () => {
                                   {block.rows.map((row, rIdx) => (
                                     <tr key={rIdx} className="hover:bg-gray-50/70">
                                       {row.map((cell, cIdx) => (
-                                        <td key={cIdx} className="p-3 text-gray-700">{cell}</td>
+                                        <td key={cIdx} className="p-3 text-gray-700">
+                                          <RichLessonText text={cell} />
+                                        </td>
                                       ))}
                                     </tr>
                                   ))}
@@ -1984,9 +2330,10 @@ export const StudentDashboard: React.FC = () => {
                               <AlertCircle className="w-4 h-4 shrink-0" />
                               <span>{block.title || 'Important Note'}</span>
                             </div>
-                            <p className="text-xs sm:text-sm leading-relaxed whitespace-pre-line">
-                              {block.text}
-                            </p>
+                            <RichLessonText
+                              text={block.text}
+                              className="text-xs sm:text-sm leading-relaxed"
+                            />
                           </div>
                         );
                       }
@@ -2161,32 +2508,30 @@ export const StudentDashboard: React.FC = () => {
                       {tutorialData?.keyPoints.map((point, idx) => (
                         <li key={idx} className="flex items-start gap-2">
                           <span className="text-emerald-600 font-bold mt-0.5">&bull;</span>
-                          <span>{point}</span>
+                          <RichLessonText text={point} />
                         </li>
                       ))}
                     </ul>
                   </div>
 
-                  {/* Syntax & Code Box */}
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
+                  {/* Syntax & Code Box (Interactive Code Editor + Sandbox) */}
+                  {tutorialData?.syntaxCode && (
+                    <div className="space-y-2">
                       <h3 className="text-xs font-black uppercase tracking-wider text-gray-800 flex items-center gap-2">
                         <Code2 className="w-4 h-4 text-[#E52320]" />
                         <span>{t.syntaxSnippet}</span>
                       </h3>
-                      <button
-                        onClick={() => handleCopyCode(tutorialData?.syntaxCode || '')}
-                        className="text-xs text-gray-500 hover:text-black flex items-center gap-1 font-semibold cursor-pointer"
-                      >
-                        {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                        <span>{copiedCode ? t.copied : t.copy}</span>
-                      </button>
+                      <InlineCodeSandbox
+                        initialCode={tutorialData.syntaxCode}
+                        title={t.syntaxSnippet}
+                        language={
+                          selectedCourseId === '1' || currentCourse?.title.toLowerCase().includes('python')
+                            ? 'python'
+                            : 'javascript'
+                        }
+                      />
                     </div>
-
-                    <div className="bg-[#1E1E1E] text-gray-200 rounded-xl p-4 font-mono text-xs overflow-x-auto border border-gray-800">
-                      <pre>{tutorialData?.syntaxCode}</pre>
-                    </div>
-                  </div>
+                  )}
 
                   {/* INTERACTIVE MONACO EDITOR */}
                   <div ref={sandboxRef} className="space-y-3 pt-2">
@@ -2279,12 +2624,19 @@ export const StudentDashboard: React.FC = () => {
                       <h3 className="text-xs font-black uppercase tracking-wider text-[#E52320]">
                         {t.useCaseTitle}: {tutorialData.useCase.title}
                       </h3>
-                      <p className="text-xs text-gray-700 leading-relaxed">
-                        {tutorialData.useCase.description}
-                      </p>
-                      <div className="bg-[#1E1E1E] text-gray-200 rounded-lg p-3 font-mono text-xs overflow-x-auto">
-                        <pre>{tutorialData.useCase.code}</pre>
-                      </div>
+                      <RichLessonText
+                        text={tutorialData.useCase.description}
+                        className="text-xs text-gray-700 leading-relaxed"
+                      />
+                      <InlineCodeSandbox
+                        initialCode={tutorialData.useCase.code}
+                        title={tutorialData.useCase.title || 'Production Use Case'}
+                        language={
+                          selectedCourseId === '1' || currentCourse?.title.toLowerCase().includes('python')
+                            ? 'python'
+                            : 'javascript'
+                        }
+                      />
                     </div>
                   )}
 
@@ -2298,13 +2650,45 @@ export const StudentDashboard: React.FC = () => {
                         {tutorialData.bestPractices.map((bp, idx) => (
                           <li key={idx} className="flex items-start gap-2">
                             <span className="text-emerald-600 font-bold mt-0.5">&bull;</span>
-                            <span>{bp}</span>
+                            <RichLessonText text={bp} />
                           </li>
                         ))}
                       </ul>
                     </div>
                   )}
                 </>
+              )}
+
+              {/* End-of-Module Quiz Call-to-Action when student reaches the last topic of a module */}
+              {isLastTopicOfModule && currentActiveModule && (
+                <div className="p-5 rounded-2xl bg-gradient-to-r from-red-50 via-amber-50/60 to-white border border-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
+                  <div className="flex items-start gap-3">
+                    <div className="p-2.5 rounded-xl bg-[#E52320] text-white shrink-0">
+                      <ClipboardCheck className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-black text-gray-900">
+                        End of Module {currentActiveModule.order || 1} — Ready for Your Quiz?
+                      </h3>
+                      <p className="text-xs text-gray-600 mt-0.5">
+                        Test your understanding of {currentActiveModule.title} with trainer-prepared questions and get your instant score!
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() =>
+                      handleOpenModuleQuiz(
+                        currentActiveModule,
+                        currentActiveModule.order || 1,
+                        currentActiveModule.title
+                      )
+                    }
+                    className="px-5 py-2.5 rounded-xl bg-[#E52320] hover:bg-[#C51D1A] text-white text-xs font-black shadow-sm transition flex items-center gap-2 shrink-0 cursor-pointer"
+                  >
+                    <ClipboardCheck className="w-4 h-4" />
+                    <span>Take Module {currentActiveModule.order || 1} Quiz ▶</span>
+                  </button>
+                </div>
               )}
 
               {/* Bottom Navigation Buttons */}
@@ -2339,6 +2723,8 @@ export const StudentDashboard: React.FC = () => {
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
+              </>
+              )}
             </>
           )}
         </main>

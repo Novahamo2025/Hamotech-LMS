@@ -79,5 +79,64 @@ export const assessmentService = {
         ]
       }
     );
-  }
+  },
+
+  async getModuleQuiz(moduleId: number | string): Promise<ModuleQuizResponse> {
+    const res = await apiClient.get<ModuleQuizResponse>(`/assessments/modules/${moduleId}/quiz/`);
+    return res.data;
+  },
+
+  async submitModuleQuiz(
+    moduleId: number | string,
+    answers: Record<string, number>
+  ): Promise<ModuleQuizSubmitResponse> {
+    const res = await apiClient.post<ModuleQuizSubmitResponse>(`/assessments/modules/${moduleId}/quiz/submit/`, {
+      answers,
+    });
+    return res.data;
+  },
 };
+
+export interface ModuleQuizQuestion {
+  id: number;
+  topic_id?: number | null;
+  topic_name?: string | null;
+  question_text: string;
+  code_snippet?: string;
+  options: string[];
+  difficulty?: string;
+}
+
+export interface ModuleQuizResponse {
+  module_id: number;
+  module_number: number;
+  module_name: string;
+  quiz_id?: number | null;
+  title: string;
+  pass_score: number;
+  total_questions: number;
+  best_score?: number | null;
+  attempts_count: number;
+  questions: ModuleQuizQuestion[];
+}
+
+export interface ModuleQuizReviewItem {
+  question_id: number;
+  question_text: string;
+  code_snippet?: string;
+  options: string[];
+  user_answer: number | null;
+  correct_index: number;
+  is_correct: boolean;
+  explanation?: string;
+}
+
+export interface ModuleQuizSubmitResponse {
+  module_id: number;
+  score: number;
+  correct_count: number;
+  total_questions: number;
+  pass_mark: number;
+  is_passed: boolean;
+  review: ModuleQuizReviewItem[];
+}

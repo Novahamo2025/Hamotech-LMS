@@ -1758,10 +1758,12 @@ class InstructorAssignedCoursesView(views.APIView):
                         "has_exercises": has_exercises,
                         "has_game": has_game
                     })
+                quiz_set = MCQSet.objects.filter(module=m, set_number=0).first()
                 modules_list.append({
                     "id": m.id,
                     "sequence_number": m.sequence_number,
                     "name": m.name,
+                    "quiz_questions_count": quiz_set.questions.count() if quiz_set else 0,
                     "topics": topics_list
                 })
 
@@ -1900,17 +1902,8 @@ class InstructorTopicContentView(views.APIView):
                 "hint": game.hint
             }
 
-        # Questions
-        questions = []
-        for q in topic.questions.all()[:10]:
-            questions.append({
-                "id": q.id,
-                "question_text": q.question_text,
-                "code_snippet": q.code_snippet,
-                "options": q.options,
-                "correct_index": q.correct_index,
-                "explanation": q.explanation
-            })
+        # Module End Quiz Questions (set_number=0)
+        quiz_questions = _serialize_module_quiz_questions(module)
 
         return Response({
             "topic_id": topic.id,
@@ -1927,7 +1920,8 @@ class InstructorTopicContentView(views.APIView):
             "real_use_case": ruc_data,
             "exercises": exercises,
             "game": game_data,
-            "questions": questions
+            "questions": quiz_questions,
+            "quiz_questions": quiz_questions
         })
 
     def post(self, request, topic_id):
@@ -2048,14 +2042,17 @@ class InstructorTopicContentView(views.APIView):
                 }
             )
 
+        # 7b. Module End Quiz Questions (dumped to student end-of-module quiz)
+        if 'quiz_questions' in data and isinstance(data.get('quiz_questions'), list):
+            _sync_module_quiz_questions(topic.module, data.get('quiz_questions'), default_topic=topic)
+
         # 8. Sync Topic lesson title & rich modular blocks for immediate student reflection
         title_val = ''
         if lesson_en and lesson_en.get('title'):
             title_val = str(lesson_en.get('title')).strip()
         if title_val:
             topic.lesson_title = title_val
-            if not topic.name or topic.name == 'Topic 1' or topic.name.lower().startswith('topic '):
-                topic.name = title_val
+            topic.name = title_val
 
         from courses.views import build_blocks_from_localized_lesson
         blocks = build_blocks_from_localized_lesson(topic, 'en')
@@ -2312,4 +2309,120 @@ class InstructorTopicAutoTranslateView(views.APIView):
             "topic_id": topic.id,
             "title": title,
             "translations": translations
+        }, status=status.HTTP_200_OK)
+
+
+def _get_or_create_module_quiz_set(module):
+    """Returns the dedicated End-of-Module Quiz MCQSet (set_number=0) for a module."""
+    quiz_set, _ = MCQSet.objects.get_or_create(
+        module=module,
+        set_number=0,
+        defaults={"title": f"Module {module.sequence_number} Quiz"}
+    )
+    return quiz_set
+
+
+def _serialize_module_quiz_questions(module):
+    """Serializes all trainer-uploaded quiz questions with answers for a module."""
+    quiz_set = MCQSet.objects.filter(module=module, set_number=0).first()
+    if not quiz_set:
+        return []
+    result = []
+    for q in quiz_set.questions.all().order_by('id'):
+        result.append({
+            "id": q.id,
+            "topic_id": q.topic.id if q.topic else None,
+            "topic_name": q.topic.name if q.topic else None,
+            "question_text": q.question_text,
+            "code_snippet": q.code_snippet or "",
+            "options": q.options or ["", "", "", ""],
+            "correct_index": q.correct_index,
+            "explanation": q.explanation or "",
+            "difficulty": q.difficulty or "medium",
+        })
+    return result
+
+
+def _sync_module_quiz_questions(module, questions_payload, default_topic=None):
+    """Replaces/syncs trainer quiz questions into the module's End-of-Module Quiz set."""
+    quiz_set = _get_or_create_module_quiz_set(module)
+    quiz_set.questions.all().delete()
+
+    created_count = 0
+    for item in questions_payload:
+        q_text = (item.get('question_text') or '').strip()
+        if not q_text:
+            continue
+        raw_options = item.get('options') or []
+        options = [str(opt).strip() for opt in raw_options if str(opt).strip()]
+        if len(options) < 2:
+            continue
+        try:
+            correct_idx = int(item.get('correct_index', 0))
+        except (ValueError, TypeError):
+            correct_idx = 0
+        if correct_idx < 0 or correct_idx >= len(options):
+            correct_idx = 0
+
+        topic_obj = default_topic
+        tid = item.get('topic_id')
+        if tid:
+            found_topic = Topic.objects.filter(id=tid, module=module).first()
+            if found_topic:
+                topic_obj = found_topic
+
+        Question.objects.create(
+            mcq_set=quiz_set,
+            topic=topic_obj,
+            question_text=q_text,
+            code_snippet=(item.get('code_snippet') or '').strip(),
+            options=options,
+            correct_index=correct_idx,
+            explanation=(item.get('explanation') or '').strip(),
+            difficulty=(item.get('difficulty') or 'medium'),
+        )
+        created_count += 1
+    return created_count
+
+
+class InstructorModuleQuizView(views.APIView):
+    """
+    GET / POST /api/v1/operations/instructor/modules/<int:module_id>/quiz/
+    Allows trainers/admins to view and upload quiz questions + answers for a module.
+    Uploaded questions immediately dump into the student's End-of-Module Quiz.
+    """
+    permission_classes = [IsTrainerOrAdmin]
+
+    def get(self, request, module_id):
+        module = get_object_or_404(Module, id=module_id)
+        quiz_set = MCQSet.objects.filter(module=module, set_number=0).first()
+        questions = _serialize_module_quiz_questions(module)
+        return Response({
+            "module_id": module.id,
+            "module_number": module.sequence_number,
+            "module_name": module.name,
+            "title": quiz_set.title if quiz_set else f"Module {module.sequence_number} Quiz",
+            "total_questions": len(questions),
+            "questions": questions,
+        })
+
+    def post(self, request, module_id):
+        module = get_object_or_404(Module, id=module_id)
+        data = request.data or {}
+        questions_payload = data.get('questions', [])
+        if not isinstance(questions_payload, list):
+            return Response({"error": "questions must be a list."}, status=status.HTTP_400_BAD_REQUEST)
+
+        quiz_set = _get_or_create_module_quiz_set(module)
+        if data.get('title'):
+            quiz_set.title = str(data.get('title')).strip()[:150]
+            quiz_set.save()
+
+        count = _sync_module_quiz_questions(module, questions_payload)
+        updated = _serialize_module_quiz_questions(module)
+        return Response({
+            "message": f"Saved {count} quiz question(s) for {module.name}. Students can now take this quiz at the end of the module.",
+            "module_id": module.id,
+            "total_questions": count,
+            "questions": updated,
         }, status=status.HTTP_200_OK)

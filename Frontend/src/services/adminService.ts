@@ -340,6 +340,19 @@ export interface InstructorTopicContentPayload {
     correct_answer: string;
     hint?: string;
   };
+  quiz_questions?: QuizQuestionDraft[];
+}
+
+export interface QuizQuestionDraft {
+  id?: number;
+  topic_id?: number | null;
+  topic_name?: string | null;
+  question_text: string;
+  code_snippet?: string;
+  options: string[];
+  correct_index: number;
+  explanation?: string;
+  difficulty?: string;
 }
 
 export const adminService = {
@@ -679,6 +692,31 @@ export const adminService = {
     updates: { topic_id?: number | null; topic_name?: string; order_number?: number; extracted_content: MatchedTopicExtractedContent }[]
   ): Promise<ApplyModuleContentResponse> {
     const res = await apiClient.post(`/operations/admin/modules-manage/${moduleId}/apply-content/`, { updates });
+    return res.data;
+  },
+
+  async getInstructorModuleQuiz(moduleId: number | string): Promise<{
+    module_id: number;
+    module_number: number;
+    module_name: string;
+    title: string;
+    total_questions: number;
+    questions: QuizQuestionDraft[];
+  }> {
+    const res = await apiClient.get(`/operations/instructor/modules/${moduleId}/quiz/`);
+    return res.data;
+  },
+
+  async saveInstructorModuleQuiz(
+    moduleId: number | string,
+    payload: { title?: string; questions: QuizQuestionDraft[] }
+  ): Promise<{
+    message: string;
+    module_id: number;
+    total_questions: number;
+    questions: QuizQuestionDraft[];
+  }> {
+    const res = await apiClient.post(`/operations/instructor/modules/${moduleId}/quiz/`, payload);
     return res.data;
   },
 };

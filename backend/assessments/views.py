@@ -22,17 +22,17 @@ class ModuleMCQSetsListView(views.APIView):
     """
     def get(self, request, module_id):
         module = get_object_or_404(Module, pk=module_id)
-        sets = module.mcq_sets.all().order_by('set_number')
+        sets = module.mcq_sets.filter(set_number__gte=1).order_by('set_number')
         
         # If sets haven't been seeded yet, generate up to 20 sets
         if sets.count() < 20:
             for i in range(sets.count() + 1, 21):
-                MCQSet.objects.create(
+                MCQSet.objects.get_or_create(
                     module=module,
                     set_number=i,
-                    title=f"Set {i}: {module.name} Practice"
+                    defaults={"title": f"Set {i}: {module.name} Practice"}
                 )
-            sets = module.mcq_sets.all().order_by('set_number')
+            sets = module.mcq_sets.filter(set_number__gte=1).order_by('set_number')
 
         serializer = MCQSetListSerializer(sets, many=True, context={'request': request})
         student = get_current_student(request)
@@ -238,4 +238,127 @@ class ModuleResultRemediationView(views.APIView):
                 "Redo programs 3 and 4"
             ],
             "retake_button_text": "Retake mock exam"
+        })
+
+
+class ModuleEndQuizView(views.APIView):
+    """
+    End-of-Module Student Quiz View:
+    Returns quiz questions uploaded by the trainer for a given module (set_number=0).
+    """
+    def get(self, request, module_id):
+        module = get_object_or_404(Module, pk=module_id)
+        quiz_set = MCQSet.objects.filter(module=module, set_number=0).first()
+        questions_qs = quiz_set.questions.all().order_by('id') if quiz_set else Question.objects.none()
+
+        student = get_current_student(request)
+        best_score = None
+        attempts_count = 0
+        if quiz_set and student:
+            attempts = PracticeAttempt.objects.filter(student=student, mcq_set=quiz_set)
+            attempts_count = attempts.count()
+            best = attempts.order_by('-score').first()
+            if best:
+                best_score = best.score
+
+        questions_data = []
+        for q in questions_qs:
+            questions_data.append({
+                "id": q.id,
+                "topic_id": q.topic.id if q.topic else None,
+                "topic_name": q.topic.name if q.topic else None,
+                "question_text": q.question_text,
+                "code_snippet": q.code_snippet or "",
+                "options": q.options or [],
+                "difficulty": q.difficulty,
+            })
+
+        return Response({
+            "module_id": module.id,
+            "module_number": module.sequence_number,
+            "module_name": module.name,
+            "quiz_id": quiz_set.id if quiz_set else None,
+            "title": quiz_set.title if quiz_set else f"Module {module.sequence_number} Quiz",
+            "pass_score": module.pass_mark or 70,
+            "total_questions": len(questions_data),
+            "best_score": best_score,
+            "attempts_count": attempts_count,
+            "questions": questions_data,
+        })
+
+
+class ModuleEndQuizSubmitView(views.APIView):
+    """
+    Grades student's End-of-Module Quiz submission against trainer-uploaded answers,
+    persists PracticeAttempt, and returns score + full answer review.
+    """
+    def post(self, request, module_id):
+        module = get_object_or_404(Module, pk=module_id)
+        quiz_set, _ = MCQSet.objects.get_or_create(
+            module=module,
+            set_number=0,
+            defaults={"title": f"Module {module.sequence_number} Quiz"}
+        )
+        student = get_current_student(request)
+        answers = request.data.get('answers', {}) or {}
+
+        questions = list(quiz_set.questions.all().order_by('id'))
+        total_questions = len(questions)
+        if total_questions == 0:
+            return Response({"error": "No quiz questions configured for this module yet."}, status=status.HTTP_400_BAD_REQUEST)
+
+        correct_count = 0
+        review_details = []
+
+        for q in questions:
+            raw_ans = None
+            if str(q.id) in answers:
+                raw_ans = answers[str(q.id)]
+            elif q.id in answers:
+                raw_ans = answers[q.id]
+
+            selected_idx = None
+            if raw_ans is not None and raw_ans != '':
+                try:
+                    selected_idx = int(raw_ans)
+                except (ValueError, TypeError):
+                    selected_idx = None
+
+            is_correct = selected_idx is not None and selected_idx == q.correct_index
+            if is_correct:
+                correct_count += 1
+
+            review_details.append({
+                "question_id": q.id,
+                "question_text": q.question_text,
+                "code_snippet": q.code_snippet or "",
+                "options": q.options or [],
+                "user_answer": selected_idx,
+                "correct_index": q.correct_index,
+                "is_correct": is_correct,
+                "explanation": q.explanation or "",
+            })
+
+        percentage_score = int(round((correct_count / total_questions) * 100))
+        pass_mark = module.pass_mark or 70
+        is_passed = percentage_score >= pass_mark
+
+        if student:
+            PracticeAttempt.objects.create(
+                student=student,
+                mcq_set=quiz_set,
+                score=percentage_score,
+                total_questions=total_questions,
+                correct_count=correct_count,
+                answers_data=answers
+            )
+
+        return Response({
+            "module_id": module.id,
+            "score": percentage_score,
+            "correct_count": correct_count,
+            "total_questions": total_questions,
+            "pass_mark": pass_mark,
+            "is_passed": is_passed,
+            "review": review_details,
         })

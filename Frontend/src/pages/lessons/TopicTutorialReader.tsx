@@ -46,6 +46,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { cn } from '../../utils/cn';
+import { RichLessonText } from '../../components/common/RichLessonText';
 
 export const TopicTutorialReader: React.FC = () => {
   const { topicId, courseId = 'crs_py_101' } = useParams<{ topicId?: string; courseId?: string }>();
@@ -698,7 +699,7 @@ export const TopicTutorialReader: React.FC = () => {
                     {tutorial.content.learningObjectives.map((obj, i) => (
                       <li key={i} className="flex items-start gap-2">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                        <span>{obj}</span>
+                        <RichLessonText text={obj} />
                       </li>
                     ))}
                   </ul>
@@ -711,9 +712,10 @@ export const TopicTutorialReader: React.FC = () => {
                   <FileText className="w-4 h-4" />
                   Concept in Plain Terms
                 </span>
-                <p className="text-xs sm:text-sm text-[#374151] leading-relaxed whitespace-pre-wrap">
-                  {tutorial.content.simpleExplanation}
-                </p>
+                <RichLessonText
+                  text={tutorial.content.simpleExplanation}
+                  className="text-xs sm:text-sm text-[#374151] leading-relaxed"
+                />
               </div>
 
               {/* Why This Matters */}
@@ -722,9 +724,9 @@ export const TopicTutorialReader: React.FC = () => {
                   <span className="text-xs font-black uppercase tracking-wider text-[#4B5563]">
                     Why This Matters in Software Engineering
                   </span>
-                  <p className="text-xs sm:text-sm text-[#4B5563] leading-relaxed bg-gray-50 p-4 rounded-xl border border-gray-100">
-                    {tutorial.content.whyThisMatters}
-                  </p>
+                  <div className="text-xs sm:text-sm text-[#4B5563] leading-relaxed bg-gray-50 p-4 rounded-xl border border-gray-100">
+                    <RichLessonText text={tutorial.content.whyThisMatters} />
+                  </div>
                 </div>
               )}
 

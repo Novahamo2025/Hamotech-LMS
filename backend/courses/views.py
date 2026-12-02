@@ -170,6 +170,11 @@ class CourseModulesListView(views.APIView):
                     elif tp and (tp.guided_programs_done > 0 or tp.is_tutorial_read):
                         status_str = "In progress"
 
+                localized_titles = {
+                    l.language_code: l.title
+                    for l in top.localized_lessons.all()
+                    if l.title
+                }
                 mod_topics_data.append({
                     "id": f"top_{mod.sequence_number}{top.order_number}",
                     "topic_id": top.id,
@@ -177,6 +182,8 @@ class CourseModulesListView(views.APIView):
                     "module_id": mod.id,
                     "order": top.order_number,
                     "title": top.name,
+                    "lesson_title": top.lesson_title or top.name,
+                    "localized_titles": localized_titles,
                     "summary": top.summary or "",
                     "durationMinutes": 15,
                     "isCompleted": is_completed,
@@ -185,6 +192,17 @@ class CourseModulesListView(views.APIView):
                     "hasGame": True,
                     "recordingUrl": f"/recordings/top_{mod.sequence_number}{top.order_number}"
                 })
+
+            from assessments.models import Question as QuizQuestion, MCQSet, PracticeAttempt
+            quiz_set = MCQSet.objects.filter(module=mod, set_number=0).first()
+            quiz_questions_count = quiz_set.questions.count() if quiz_set else 0
+            quiz_best_score = None
+            if quiz_set and student:
+                best_attempt = PracticeAttempt.objects.filter(
+                    student=student, mcq_set=quiz_set
+                ).order_by('-score').first()
+                if best_attempt:
+                    quiz_best_score = best_attempt.score
 
             pct = int((mod_completed / len(topics)) * 100) if topics.exists() else 0
             mod_state = "AVAILABLE" if mod.sequence_number == 1 else "LOCKED"
@@ -204,6 +222,8 @@ class CourseModulesListView(views.APIView):
                 "completionPercentage": pct,
                 "totalTopics": len(topics),
                 "completedTopics": mod_completed,
+                "quizQuestionsCount": quiz_questions_count,
+                "quizBestScore": quiz_best_score,
                 "topics": mod_topics_data
             })
 
@@ -329,7 +349,31 @@ def build_blocks_from_localized_lesson(topic, lang='en'):
         "text": f"{seq}.{ord_num} {lesson_title}"
     })
 
-    # 2. Parse what_and_why paragraphs & sections
+    # 2. Parse what_and_why paragraphs & sections with automatic Python code detection
+    import re as _re
+
+    def _is_python_code_line(raw_line, prev_code=False):
+        t = raw_line.strip()
+        if not t or t.lower() in ('for example:', 'example:', 'here:', 'output:', 'correct:', 'incorrect:'):
+            return False
+        if t.startswith(('- ', '• ', '* ')) or _re.match(r'^\d+[\.\)]\s+', t):
+            return False
+        if _re.match(r'^(?:Note|Important|Remember|Tip|Warning|Example|For example|Output|Correct|Incorrect):', t, _re.I):
+            return False
+        if _re.match(r'^#{2,6}\s+', t):
+            return False
+        if t.startswith('#'):
+            return True
+        if _re.match(r'^(?:if\s+.+:|elif\s+.+:|else\s*:|for\s+.+\s+in\s+.+:|while\s+.+:|def\s+[a-zA-Z_].*:|class\s+[a-zA-Z_].*:|return\b|import\s+\w+|from\s+\w+\s+import\s+)', t):
+            return True
+        if prev_code and (raw_line.startswith('    ') or raw_line.startswith('\t')):
+            return True
+        if _re.match(r'^(?:print|input|len|type|int|float|str|bool|list|dict|set|tuple|range|sum)\s*\(', t):
+            return True
+        if _re.match(r'^(?:[a-zA-Z_][a-zA-Z0-9_]*|\d+[a-zA-Z_][a-zA-Z0-9_]*)\s*(?:\+|-|\*|\/|%|\/\/|\*\*)?=\s*.+$', t) and 'http' not in t.lower():
+            return True
+        return False
+
     raw_what_why = (lesson.what_and_why or "").strip()
     if raw_what_why:
         paragraphs = [p.strip() for p in raw_what_why.split('\n\n') if p.strip()]
@@ -341,21 +385,50 @@ def build_blocks_from_localized_lesson(topic, lang='en'):
                     "level": 2,
                     "text": p
                 })
-            elif '=' in p and ('print(' in p or p.startswith('product_price') or p.startswith('price') or p.startswith('score')):
-                blocks.append({
-                    "id": f"blk_code_snippet_{topic.id}_{idx}",
-                    "type": "code",
-                    "title": "Demonstration Code",
-                    "language": "python",
-                    "code": p,
-                    "expected_output": "3000" if "price * quantity" in p else ("15" if "score" in p else "Output calculated")
-                })
-            else:
-                blocks.append({
-                    "id": f"blk_p_{topic.id}_{idx}",
-                    "type": "paragraph",
-                    "text": p
-                })
+                continue
+
+            # Split mixed paragraph lines into prose vs code segments
+            lines = p.split('\n')
+            seg_buf = []
+            seg_type = None
+            seg_idx = 0
+
+            def _flush_seg():
+                nonlocal seg_buf, seg_type, seg_idx
+                joined = '\n'.join(seg_buf).strip()
+                seg_buf = []
+                if not joined:
+                    seg_type = None
+                    return
+                if seg_type == 'code':
+                    # Merge with immediately preceding code block if present
+                    if blocks and blocks[-1].get('type') == 'code':
+                        blocks[-1]['code'] = f"{blocks[-1]['code']}\n{joined}"
+                    else:
+                        blocks.append({
+                            "id": f"blk_code_snippet_{topic.id}_{idx}_{seg_idx}",
+                            "type": "code",
+                            "title": "Interactive Python Example",
+                            "language": "python",
+                            "code": joined,
+                            "expected_output": "3000" if "price * quantity" in joined else ("15" if "score" in joined else "")
+                        })
+                else:
+                    blocks.append({
+                        "id": f"blk_p_{topic.id}_{idx}_{seg_idx}",
+                        "type": "paragraph",
+                        "text": joined
+                    })
+                seg_idx += 1
+                seg_type = None
+
+            for raw_l in lines:
+                nxt = 'code' if _is_python_code_line(raw_l, seg_type == 'code') else 'prose'
+                if seg_type != nxt:
+                    _flush_seg()
+                    seg_type = nxt
+                seg_buf.append(raw_l if nxt == 'code' else raw_l.strip())
+            _flush_seg()
 
     # 3. Syntax Sample Code Block
     syntax = (lesson.syntax_sample or "").strip()

@@ -36,9 +36,10 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { MOCK_DOUBTS, MOCK_PROJECT_DETAILS } from '../../data/mockData';
-import { adminService, CourseManageItem } from '../../services/adminService';
+import { adminService, CourseManageItem, QuizQuestionDraft } from '../../services/adminService';
 import { cn } from '../../utils/cn';
 import { TopicLessonEditorModal } from '../../components/admin/TopicLessonEditorModal';
+import { ModuleQuizBuilder } from '../../components/trainer/ModuleQuizBuilder';
 
 interface TrainerTopicItem {
   id: number;
@@ -58,6 +59,7 @@ interface TrainerModuleItem {
   sequence_number: number;
   name: string;
   description?: string;
+  quiz_questions_count?: number;
   topics: TrainerTopicItem[];
 }
 
@@ -107,6 +109,12 @@ export const TrainerDashboard: React.FC = () => {
   const [ingestModuleId, setIngestModuleId] = useState<number | null>(null);
   const [ingestText, setIngestText] = useState('');
   const [isIngesting, setIsIngesting] = useState(false);
+
+  // Modal 5: Module Quiz Upload Modal
+  const [quizModalModule, setQuizModalModule] = useState<{ id: number; name: string } | null>(null);
+  const [moduleQuizQuestions, setModuleQuizQuestions] = useState<QuizQuestionDraft[]>([]);
+  const [loadingModuleQuiz, setLoadingModuleQuiz] = useState(false);
+  const [savingModuleQuiz, setSavingModuleQuiz] = useState(false);
 
   const showToast = (message: string, type: 'success' | 'error' = 'success') => {
     setToast({ message, type });
@@ -337,6 +345,37 @@ export const TrainerDashboard: React.FC = () => {
       showToast(err?.message || 'Failed to ingest document content.', 'error');
     } finally {
       setIsIngesting(false);
+    }
+  };
+
+  const handleOpenModuleQuizModal = async (mod: TrainerModuleItem) => {
+    setQuizModalModule({ id: mod.id, name: mod.name });
+    setLoadingModuleQuiz(true);
+    try {
+      const res = await adminService.getInstructorModuleQuiz(mod.id);
+      setModuleQuizQuestions(res.questions || []);
+    } catch {
+      setModuleQuizQuestions([]);
+    } finally {
+      setLoadingModuleQuiz(false);
+    }
+  };
+
+  const handleSaveModuleQuiz = async () => {
+    if (!quizModalModule) return;
+    setSavingModuleQuiz(true);
+    try {
+      const res = await adminService.saveInstructorModuleQuiz(quizModalModule.id, {
+        questions: moduleQuizQuestions,
+      });
+      confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
+      showToast(res.message || 'Module quiz saved and dumped to students!');
+      setQuizModalModule(null);
+      await loadAssignedCourses();
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to save module quiz.', 'error');
+    } finally {
+      setSavingModuleQuiz(false);
     }
   };
 
@@ -741,6 +780,15 @@ export const TrainerDashboard: React.FC = () => {
                         >
                           <FileText className="w-3.5 h-3.5 text-blue-600" />
                           <span>Ingest Notes</span>
+                        </button>
+
+                        <button
+                          onClick={() => handleOpenModuleQuizModal(mod)}
+                          className="px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-300 hover:border-[#E52320] text-amber-900 hover:text-[#E52320] text-xs font-bold flex items-center gap-1 shadow-2xs transition-colors cursor-pointer"
+                          title="Upload End-of-Module Quiz questions & answers for students"
+                        >
+                          <HelpCircle className="w-3.5 h-3.5 text-[#E52320]" />
+                          <span>Module Quiz ({mod.quiz_questions_count ?? 0})</span>
                         </button>
 
                         <button
@@ -1272,12 +1320,12 @@ export const TrainerDashboard: React.FC = () => {
                   <span className="text-[10px] text-gray-400">Students read this in topic reader</span>
                 </div>
                 <textarea
-                  rows={6}
+                  rows={9}
                   placeholder="Enter comprehensive lecture notes, definitions, industry best practices, and explanations..."
                   value={materialNotesText}
                   onChange={(e) => setMaterialNotesText(e.target.value)}
                   required
-                  className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-2xl text-xs font-medium text-gray-900 focus:outline-hidden focus:ring-2 focus:ring-[#E52320] focus:bg-white transition-all leading-relaxed"
+                  className="w-full min-h-[210px] resize-y px-4 py-3 bg-gray-50 border border-gray-300 rounded-2xl text-sm font-medium text-gray-900 focus:outline-hidden focus:ring-2 focus:ring-[#E52320] focus:bg-white transition-all leading-relaxed"
                 />
               </div>
 
@@ -1414,6 +1462,48 @@ export const TrainerDashboard: React.FC = () => {
             window.location.reload();
           }}
         />
+      )}
+
+      {/* MODAL 5: MODULE QUIZ UPLOAD MODAL */}
+      {quizModalModule && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="bg-white rounded-3xl shadow-2xl border border-gray-200 w-full max-w-4xl p-6 sm:p-8 space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-4">
+              <div className="flex items-center gap-3">
+                <span className="p-2 rounded-xl bg-red-50 text-[#E52320]">
+                  <HelpCircle className="w-5 h-5" />
+                </span>
+                <div>
+                  <h3 className="text-base font-black text-gray-900">
+                    Upload Module Quiz &amp; Answers
+                  </h3>
+                  <p className="text-xs text-gray-500">
+                    Module: <strong className="text-gray-800">{quizModalModule.name}</strong> &bull; Automatically enabled at the end of module for students
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setQuizModalModule(null)}
+                className="text-gray-400 hover:text-gray-600 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {loadingModuleQuiz ? (
+              <div className="py-12 text-center text-xs text-gray-500">Loading module quiz questions...</div>
+            ) : (
+              <ModuleQuizBuilder
+                moduleName={quizModalModule.name}
+                moduleId={quizModalModule.id}
+                questions={moduleQuizQuestions}
+                onChange={setModuleQuizQuestions}
+                onSaveQuiz={handleSaveModuleQuiz}
+                saving={savingModuleQuiz}
+              />
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

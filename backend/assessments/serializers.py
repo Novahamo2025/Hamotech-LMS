@@ -49,7 +49,7 @@ class MCQSetListSerializer(serializers.ModelSerializer):
             student = User.objects.filter(role='STUDENT').first()
         if student:
             att = PracticeAttempt.objects.filter(student=student, mcq_set=obj).order_by('-score').first()
-            if att:
+            if att:     
                 return att.score
         return None
 

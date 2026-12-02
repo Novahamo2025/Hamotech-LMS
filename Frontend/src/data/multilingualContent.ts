@@ -1291,7 +1291,7 @@ export const SIDEBAR_TOPICS_I18N: Record<string, Record<LanguageCode, string>> =
 
   // Module 2
   '2.1': { en: 'Introduction to Variables', te: 'వేరియబుల్స్ పరిచయం', ta: 'மாறிகள் அறிமுகம்', ms: 'Pengenalan kepada Pembolehubah' },
-  '2.2': { en: 'Input & Output', te: 'ఇన్‌పుట్ మరియు అవుట్‌పుట్', ta: 'உள்ளீடு மற்றும் வெளியீடு', ms: 'Input & Output' },
+  '2.2': { en: 'Creating and Assigning Variables', te: 'వేరియబుల్స్‌ను సృష్టించడం మరియు కేటాయించడం', ta: 'மாறிகளை உருவாக்குவதும் ஒதுக்குவதும்', ms: 'Mencipta dan Menetapkan Pemboleh Ubah' },
   '2.3': { en: 'Operators in Python', te: 'పైథాన్‌లో ఆపరేటర్లు', ta: 'பைத்தானில் செயல்பாட்டுக் குறிகள்', ms: 'Operator dalam Python' },
   '2.4': { en: 'Strings & Slicing', te: 'స్ట్రింగ్స్ & స్లైసింగ్ పద్ధతులు', ta: 'Strings மற்றும் Slicing முறைகள்', ms: 'Rentetan & Kaedah Slicing' },
   '2.5': { en: 'Type Conversion', te: 'టైప్ కన్వర్షన్ (మార్పిడి)', ta: 'வகை மாற்றம் (Type Conversion)', ms: 'Penukaran Jenis (Type Casting)' },

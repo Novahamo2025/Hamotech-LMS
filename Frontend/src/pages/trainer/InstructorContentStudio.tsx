@@ -5,8 +5,10 @@ import {
   CourseManageItem, 
   LearningPathModuleSkeleton, 
   LearningPathTopicSkeleton,
-  InstructorTopicContentPayload 
+  InstructorTopicContentPayload,
+  QuizQuestionDraft
 } from '../../services/adminService';
+import { ModuleQuizBuilder } from '../../components/trainer/ModuleQuizBuilder';
 import { useAuth } from '../../context/AuthContext';
 import { 
   BookOpen, 
@@ -35,7 +37,9 @@ export const InstructorContentStudio: React.FC = () => {
   const [courses, setCourses] = useState<CourseManageItem[]>([]);
   const [selectedCourse, setSelectedCourse] = useState<CourseManageItem | null>(null);
   const [selectedTopicId, setSelectedTopicId] = useState<number | null>(null);
-  const [activeTab, setActiveTab] = useState<'lesson' | 'coding' | 'game' | 'quiz'>('lesson');
+  const [currentModuleId, setCurrentModuleId] = useState<number | null>(null);
+  const [currentModuleName, setCurrentModuleName] = useState<string>('Current Module');
+  const [activeTab, setActiveTab] = useState<'lesson' | 'coding' | 'quiz'>('lesson');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
@@ -72,11 +76,9 @@ export const InstructorContentStudio: React.FC = () => {
     { sequence_number: 5, title: 'Program 5 · Real-world Validation', prompt: 'Validate user mobile number length.', starter_code: 'mobile = input()\nif len(mobile) == 10:\n    print("Valid")\nelse:\n    print("Invalid")', sample_input: '9876543210', sample_output: 'Valid', hint: 'Check len(mobile) == 10' },
   ]);
 
-  // Mini Game
-  const [gameQuestion, setGameQuestion] = useState('x = "5"\nprint(x + x)');
-  const [gameOptions, setGameOptions] = useState(['A. 10', 'B. 55', 'C. Error']);
-  const [gameAnswer, setGameAnswer] = useState('B. 55');
-  const [gameHint, setGameHint] = useState('Strings concatenate with + operator.');
+  // Module Quiz Questions (replaces Predict-Output Mini Game; dumped to End-of-Module Student Quiz)
+  const [quizQuestions, setQuizQuestions] = useState<QuizQuestionDraft[]>([]);
+  const [savingQuiz, setSavingQuiz] = useState(false);
 
   useEffect(() => {
     loadAssignedCourses();
@@ -142,12 +144,9 @@ export const InstructorContentStudio: React.FC = () => {
         setExercises(data.exercises);
       }
 
-      if (data.game) {
-        setGameQuestion(data.game.question || '');
-        setGameOptions(data.game.options || ['A. 10', 'B. 55', 'C. Error']);
-        setGameAnswer(data.game.correct_answer || 'B. 55');
-        setGameHint(data.game.hint || '');
-      }
+      if (data.module_id) setCurrentModuleId(data.module_id);
+      if (data.module_name) setCurrentModuleName(data.module_name);
+      setQuizQuestions(Array.isArray(data.quiz_questions) ? data.quiz_questions : (Array.isArray(data.questions) ? data.questions : []));
     } catch (e) {
       console.error("Error loading topic content:", e);
     }
@@ -211,13 +210,7 @@ export const InstructorContentStudio: React.FC = () => {
         sample_code: rucCode
       } : undefined,
       exercises: exercises,
-      game: {
-        title: "Game: Predict the output",
-        question: gameQuestion,
-        options: gameOptions,
-        correct_answer: gameAnswer,
-        hint: gameHint
-      }
+      quiz_questions: quizQuestions.filter((q) => q.question_text.trim().length > 0),
     };
 
     try {
@@ -225,7 +218,7 @@ export const InstructorContentStudio: React.FC = () => {
       setContentStatus(targetStatus);
       showToast(
         targetStatus === 'published' 
-          ? "🎉 Content successfully published! Enrolled students can now study this topic." 
+          ? "🎉 Content & Quiz successfully published! Enrolled students can now study this topic and take the module quiz." 
           : "Draft content saved successfully.",
         "success"
       );
@@ -235,6 +228,22 @@ export const InstructorContentStudio: React.FC = () => {
       showToast("Failed to save content.", "error");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSaveQuizOnly = async () => {
+    if (!currentModuleId) return;
+    setSavingQuiz(true);
+    try {
+      const res = await adminService.saveInstructorModuleQuiz(currentModuleId, {
+        questions: quizQuestions.filter((q) => q.question_text.trim().length > 0),
+      });
+      setQuizQuestions(res.questions || quizQuestions);
+      showToast(`✅ ${res.message || 'Quiz questions saved and published to students!'}`, 'success');
+    } catch {
+      showToast('Failed to save module quiz questions.', 'error');
+    } finally {
+      setSavingQuiz(false);
     }
   };
 
@@ -432,15 +441,15 @@ export const InstructorContentStudio: React.FC = () => {
               2. 5 Guided Programs ({exercises.length})
             </button>
             <button
-              onClick={() => setActiveTab('game')}
-              className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 ${
-                activeTab === 'game'
+              onClick={() => setActiveTab('quiz')}
+              className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
+                activeTab === 'quiz'
                   ? 'bg-[#FFF1F1] text-[#E52320] border border-[#FEE2E2]'
                   : 'text-[#6B7280] hover:text-[#111827]'
               }`}
             >
-              <Gamepad2 className="w-3.5 h-3.5" />
-              3. Predict-Output Mini Game
+              <HelpCircle className="w-3.5 h-3.5" />
+              3. Module Quiz ({quizQuestions.filter((q) => q.question_text.trim().length > 0).length})
             </button>
           </div>
 
@@ -457,16 +466,26 @@ export const InstructorContentStudio: React.FC = () => {
                 />
               </div>
 
-              <div>
-                <label className="block font-bold text-[#374151] mb-1">
-                  English Lesson: What It Is and Why It Matters *
-                </label>
+              <div className="p-5 bg-[#F9FAFB] border-2 border-[#E5E7EB] focus-within:border-[#E52320] rounded-2xl transition-colors space-y-2.5 shadow-2xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <label className="block font-extrabold text-sm text-[#111827]">
+                    English Lesson: What It Is and Why It Matters *
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      ✨ Auto-Bold Enabled
+                    </span>
+                    <span className="text-[11px] font-semibold text-gray-500">
+                      {lessonEnWhatWhy.trim().length} characters &bull; Headings, labels &amp; key terms auto-bold for students
+                    </span>
+                  </div>
+                </div>
                 <textarea
-                  rows={3}
-                  placeholder="Define the concept, why it matters in practical software engineering..."
+                  rows={10}
+                  placeholder="Define the concept thoroughly, explain why it matters in practical software engineering, add bullet points, examples, and step-by-step concepts for students..."
                   value={lessonEnWhatWhy}
                   onChange={(e) => setLessonEnWhatWhy(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-xs focus:outline-none focus:border-[#E52320]"
+                  className="w-full min-h-[240px] resize-y px-4 py-3.5 bg-white border border-[#D1D5DB] rounded-xl text-sm leading-relaxed text-[#111827] focus:outline-none focus:border-[#E52320]"
                 />
               </div>
 
@@ -692,68 +711,17 @@ export const InstructorContentStudio: React.FC = () => {
             </div>
           )}
 
-          {/* TAB 3: MINI GAME */}
-          {activeTab === 'game' && (
-            <div className="space-y-6 text-xs p-6 bg-[#F9FAFB] rounded-2xl border border-[#E5E7EB]">
-              <div>
-                <span className="font-bold text-sm text-[#111827] block mb-1">
-                  Mini Coding Game: Predict the Output (Screen S09)
-                </span>
-                <p className="text-[11px] text-[#6B7280]">
-                  Gamified output prediction challenge for students completing this topic
-                </p>
-              </div>
-
-              <div>
-                <label className="block font-bold text-[#374151] mb-1">Question / Code Snippet *</label>
-                <textarea
-                  rows={3}
-                  value={gameQuestion}
-                  onChange={(e) => setGameQuestion(e.target.value)}
-                  className="w-full font-mono px-4 py-2.5 bg-[#1E293B] text-[#E2E8F0] rounded-xl text-xs"
-                />
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                {gameOptions.map((opt, i) => (
-                  <div key={i}>
-                    <label className="block font-bold text-[#374151] mb-1">Option {i + 1}</label>
-                    <input
-                      type="text"
-                      value={opt}
-                      onChange={(e) => {
-                        const updated = [...gameOptions];
-                        updated[i] = e.target.value;
-                        setGameOptions(updated);
-                      }}
-                      className="w-full px-3 py-2 bg-white border border-[#E5E7EB] rounded-xl text-xs"
-                    />
-                  </div>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block font-bold text-[#374151] mb-1">Correct Answer Match *</label>
-                  <input
-                    type="text"
-                    value={gameAnswer}
-                    onChange={(e) => setGameAnswer(e.target.value)}
-                    placeholder="e.g. B. 55"
-                    className="w-full px-3 py-2 bg-white border border-[#E5E7EB] rounded-xl text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-[#374151] mb-1">Hint</label>
-                  <input
-                    type="text"
-                    value={gameHint}
-                    onChange={(e) => setGameHint(e.target.value)}
-                    className="w-full px-3 py-2 bg-white border border-[#E5E7EB] rounded-xl text-xs"
-                  />
-                </div>
-              </div>
-            </div>
+          {/* TAB 3: MODULE QUIZ UPLOAD (REPLACED MINI GAME) */}
+          {activeTab === 'quiz' && (
+            <ModuleQuizBuilder
+              moduleName={currentModuleName}
+              moduleId={currentModuleId}
+              topicId={selectedTopicId}
+              questions={quizQuestions}
+              onChange={setQuizQuestions}
+              onSaveQuiz={handleSaveQuizOnly}
+              saving={savingQuiz}
+            />
           )}
         </div>
       </div>
