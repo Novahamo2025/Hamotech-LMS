@@ -132,6 +132,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/admin/enquiries" element={<AdminDashboard initialTab="enquiries" />} />
           <Route path="/admin/trainers" element={<AdminDashboard initialTab="trainers" />} />
           <Route path="/admin/batches" element={<AdminDashboard initialTab="batches" />} />
+          <Route path="/admin/events" element={<AdminDashboard initialTab="events" />} />
           <Route path="/admin/site-cms" element={<AdminDashboard initialTab="site-cms" />} />
         </Route>
       </Route>

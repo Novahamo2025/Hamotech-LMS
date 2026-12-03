@@ -77,6 +77,10 @@ export interface EnrolledCourseItem {
   batch_timing?: string;
   status: string;
   enrolled_at: string;
+  completed_topics?: number;
+  total_topics?: number;
+  progress_percentage?: number;
+  quiz_best_score?: number | null;
   assigned_instructor?: {
     id?: number | null;
     name: string;
@@ -92,6 +96,8 @@ export interface AdminStudentRecord {
   name: string;
   email: string;
   phone: string;
+  gender?: string;
+  education_level?: string;
   college: string;
   student_id_code?: string;
   course: string;
@@ -99,6 +105,10 @@ export interface AdminStudentRecord {
   batch: string;
   batch_id?: number | null;
   batch_timing?: string;
+  completed_topics?: number;
+  total_topics?: number;
+  progress_percentage?: number;
+  quiz_best_score?: number | null;
   assigned_instructor_name?: string;
   assigned_instructor_email?: string;
   assigned_instructor?: {
@@ -118,6 +128,8 @@ export interface AdminEnrollmentRecord {
   student_name: string;
   student_email: string;
   student_phone: string;
+  student_gender?: string;
+  student_education?: string;
   student_college?: string;
   student_id_code?: string;
   course_id: number;
@@ -127,6 +139,10 @@ export interface AdminEnrollmentRecord {
   batch_timing?: string;
   assigned_instructor_name?: string;
   assigned_instructor_email?: string;
+  completed_topics?: number;
+  total_topics?: number;
+  progress_percentage?: number;
+  quiz_best_score?: number | null;
   status: 'active' | 'completed' | 'dropped' | string;
   enrolled_at: string;
 }
@@ -136,6 +152,8 @@ export interface EnrolledStudentInCourse {
   name: string;
   email: string;
   phone?: string;
+  gender?: string;
+  education_level?: string;
   college?: string;
   student_id_code?: string;
   batch_id?: number | null;
@@ -146,6 +164,7 @@ export interface EnrolledStudentInCourse {
   completed_topics?: number;
   total_topics?: number;
   progress_percentage?: number;
+  quiz_best_score?: number | null;
   course_title?: string;
   course_id?: number;
 }
@@ -301,6 +320,18 @@ export interface PlacementAdminItem {
   lpa_package: string;
   role: string;
   avatar_initials: string;
+}
+
+export interface EventEnrollmentItem {
+  id: number;
+  student_id?: number | null;
+  event_type: 'webinar' | 'workshop';
+  event_id: string;
+  event_title: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  enrolled_at: string;
 }
 
 export interface InstructorLessonContent {
@@ -508,14 +539,45 @@ export const adminService = {
     return res.data;
   },
 
-  async getStudentEvents(): Promise<{ webinars: any[]; workshops: any[] }> {
+  async getStudentEvents(): Promise<{ webinars: any[]; workshops: any[]; enrolled_events?: string[] }> {
     try {
       const res = await apiClient.get('/operations/public/student-events/');
       return res.data;
     } catch (err) {
       console.warn('Failed to fetch public student events:', err);
-      return { webinars: [], workshops: [] };
+      return { webinars: [], workshops: [], enrolled_events: [] };
     }
+  },
+
+  async enrollStudentEvent(payload: {
+    event_type: 'webinar' | 'workshop';
+    event_id: string;
+    event_title: string;
+    full_name: string;
+    phone: string;
+    email: string;
+    password: string;
+  }): Promise<{ message: string; enrollment: EventEnrollmentItem & { event_key: string } }> {
+    const res = await apiClient.post('/operations/events/enroll/', payload);
+    return res.data;
+  },
+
+  async getEventEnrollments(params?: {
+    event_type?: 'webinar' | 'workshop';
+    event_id?: string;
+  }): Promise<{
+    total_count: number;
+    webinar_enrollments: EventEnrollmentItem[];
+    workshop_enrollments: EventEnrollmentItem[];
+    counts: Record<string, number>;
+  }> {
+    const res = await apiClient.get('/operations/admin/event-enrollments/', { params });
+    return res.data;
+  },
+
+  async deleteEventEnrollment(enrollmentId: number): Promise<{ message: string }> {
+    const res = await apiClient.delete(`/operations/admin/event-enrollments/${enrollmentId}/`);
+    return res.data;
   },
 
   async getPlacements(): Promise<{ placements: PlacementAdminItem[] }> {

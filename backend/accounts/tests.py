@@ -79,3 +79,34 @@ class AuthSecurityTests(TestCase):
         }, format='json')
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertIn('token', res.json())
+
+    def test_register_saves_gender_and_education_and_visible_to_admin(self):
+        admin_user = User.objects.create_user(
+            email='admin_check@hamotechlms.in',
+            full_name='Portal Admin',
+            password='AdminPassword@123',
+            role='ADMIN',
+        )
+        reg_res = self.client.post('/api/v1/auth/register/', {
+            'full_name': 'Anjali Reddy',
+            'email': 'anjali.new@example.com',
+            'phone': '+91 9876501234',
+            'gender': 'Female',
+            'education_level': 'B.Tech / B.E.',
+            'password': 'Password@123',
+        }, format='json')
+        self.assertEqual(reg_res.status_code, status.HTTP_201_CREATED)
+        reg_data = reg_res.json()['user']
+        self.assertEqual(reg_data['gender'], 'Female')
+        self.assertEqual(reg_data['education_level'], 'B.Tech / B.E.')
+
+        admin_client = APIClient()
+        admin_client.force_authenticate(user=admin_user)
+        students_res = admin_client.get('/api/v1/operations/admin/students/')
+        self.assertEqual(students_res.status_code, status.HTTP_200_OK)
+        students = students_res.json()['students']
+        matched = [s for s in students if s['email'] == 'anjali.new@example.com']
+        self.assertEqual(len(matched), 1)
+        self.assertEqual(matched[0]['gender'], 'Female')
+        self.assertEqual(matched[0]['education_level'], 'B.Tech / B.E.')
+        self.assertEqual(matched[0]['progress_percentage'], 0)

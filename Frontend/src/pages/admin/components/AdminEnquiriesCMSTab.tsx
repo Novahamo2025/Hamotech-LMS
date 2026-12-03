@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   adminService,
   EnquiryItem,
+  EventEnrollmentItem,
   PlacementAdminItem,
   SiteSettingsProfile,
 } from '../../../services/adminService';
@@ -29,10 +30,11 @@ import {
   X,
   CheckCircle2,
   ExternalLink,
+  Users,
 } from 'lucide-react';
 
 interface AdminEnquiriesCMSTabProps {
-  mode: 'enquiries' | 'site-cms';
+  mode: 'enquiries' | 'site-cms' | 'events';
   enquiries: EnquiryItem[];
   onRefresh: () => Promise<void>;
   onToast: (message: string, type?: 'success' | 'error') => void;
@@ -70,6 +72,11 @@ export const AdminEnquiriesCMSTab: React.FC<AdminEnquiriesCMSTabProps> = ({
   const [editingWorkshop, setEditingWorkshop] = useState<WorkshopItem | null>(null);
   const [isWorkshopModalOpen, setIsWorkshopModalOpen] = useState(false);
   const [savingEvents, setSavingEvents] = useState(false);
+  const [webinarEnrollments, setWebinarEnrollments] = useState<EventEnrollmentItem[]>([]);
+  const [workshopEnrollments, setWorkshopEnrollments] = useState<EventEnrollmentItem[]>([]);
+  const [eventCounts, setEventCounts] = useState<Record<string, number>>({});
+  const [selectedWebinarFilter, setSelectedWebinarFilter] = useState<string>('all');
+  const [selectedWorkshopFilter, setSelectedWorkshopFilter] = useState<string>('all');
 
   useEffect(() => {
     const initial: Record<number, string> = {};
@@ -79,10 +86,30 @@ export const AdminEnquiriesCMSTab: React.FC<AdminEnquiriesCMSTabProps> = ({
     setNotesDraft(initial);
   }, [enquiries]);
 
+  const loadEventEnrollmentsData = async () => {
+    try {
+      const enrRes = await adminService.getEventEnrollments();
+      setWebinarEnrollments(enrRes.webinar_enrollments || []);
+      setWorkshopEnrollments(enrRes.workshop_enrollments || []);
+      setEventCounts(enrRes.counts || {});
+    } catch {
+      // ignore initial error
+    }
+  };
+
   useEffect(() => {
-    if (mode !== 'site-cms') return;
-    Promise.all([adminService.getSiteSettings(), adminService.getPlacements()])
-      .then(([profile, plRes]) => {
+    if (mode !== 'site-cms' && mode !== 'events') return;
+    Promise.all([
+      adminService.getSiteSettings(),
+      adminService.getPlacements(),
+      adminService.getEventEnrollments().catch(() => ({
+        total_count: 0,
+        webinar_enrollments: [],
+        workshop_enrollments: [],
+        counts: {},
+      })),
+    ])
+      .then(([profile, plRes, enrRes]) => {
         setSiteProfile(profile);
         setPartnersText((profile.hiring_partners_list || []).join(', '));
         setPlacements(plRes.placements || []);
@@ -96,6 +123,9 @@ export const AdminEnquiriesCMSTab: React.FC<AdminEnquiriesCMSTabProps> = ({
 
         setWebinars(initialWebinars);
         setWorkshops(initialWorkshops);
+        setWebinarEnrollments(enrRes.webinar_enrollments || []);
+        setWorkshopEnrollments(enrRes.workshop_enrollments || []);
+        setEventCounts(enrRes.counts || {});
       })
       .catch(() => onToast('Failed to load main site settings.', 'error'));
   }, [mode, onToast]);
@@ -182,27 +212,51 @@ export const AdminEnquiriesCMSTab: React.FC<AdminEnquiriesCMSTabProps> = ({
     setIsWebinarModalOpen(true);
   };
 
-  const handleSaveWebinarModal = (e: React.FormEvent) => {
+  const persistEventsList = async (
+    nextWebinars: WebinarItem[],
+    nextWorkshops: WorkshopItem[],
+    successMsg: string
+  ) => {
+    setSavingEvents(true);
+    try {
+      await adminService.updateSiteSettings({
+        ...(siteProfile || {}),
+        webinars_list: nextWebinars,
+        workshops_list: nextWorkshops,
+      });
+      onToast(successMsg);
+    } catch {
+      onToast('Saved in preview, but failed to persist to database. Click Deploy to retry.', 'error');
+    } finally {
+      setSavingEvents(false);
+    }
+  };
+
+  const handleSaveWebinarModal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingWebinar || !editingWebinar.topic.en) {
       onToast('Webinar English topic is required.', 'error');
       return;
     }
     const exists = webinars.some((w) => w.id === editingWebinar.id);
-    if (exists) {
-      setWebinars(webinars.map((w) => (w.id === editingWebinar.id ? editingWebinar : w)));
-    } else {
-      setWebinars([editingWebinar, ...webinars]);
-    }
+    const nextWebinars = exists
+      ? webinars.map((w) => (w.id === editingWebinar.id ? editingWebinar : w))
+      : [editingWebinar, ...webinars];
+    setWebinars(nextWebinars);
     setIsWebinarModalOpen(false);
     setEditingWebinar(null);
-    onToast('Webinar saved locally. Click "Save & Deploy to Student Portal" to publish live.');
+    await persistEventsList(
+      nextWebinars,
+      workshops,
+      exists ? 'Live Webinar updated and published to Student Portal!' : 'New Live Webinar added and published!'
+    );
   };
 
-  const handleDeleteWebinar = (id: string) => {
+  const handleDeleteWebinar = async (id: string) => {
     if (!window.confirm('Delete this webinar from Student Dashboard?')) return;
-    setWebinars(webinars.filter((w) => w.id !== id));
-    onToast('Webinar removed. Click "Deploy Changes" to commit to database.');
+    const nextWebinars = webinars.filter((w) => w.id !== id);
+    setWebinars(nextWebinars);
+    await persistEventsList(nextWebinars, workshops, 'Webinar removed and Student Portal updated.');
   };
 
   const handleOpenAddWorkshop = () => {
@@ -224,27 +278,41 @@ export const AdminEnquiriesCMSTab: React.FC<AdminEnquiriesCMSTabProps> = ({
     setIsWorkshopModalOpen(true);
   };
 
-  const handleSaveWorkshopModal = (e: React.FormEvent) => {
+  const handleSaveWorkshopModal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingWorkshop || !editingWorkshop.topic.en) {
       onToast('Workshop English topic is required.', 'error');
       return;
     }
     const exists = workshops.some((w) => w.id === editingWorkshop.id);
-    if (exists) {
-      setWorkshops(workshops.map((w) => (w.id === editingWorkshop.id ? editingWorkshop : w)));
-    } else {
-      setWorkshops([editingWorkshop, ...workshops]);
-    }
+    const nextWorkshops = exists
+      ? workshops.map((w) => (w.id === editingWorkshop.id ? editingWorkshop : w))
+      : [editingWorkshop, ...workshops];
+    setWorkshops(nextWorkshops);
     setIsWorkshopModalOpen(false);
     setEditingWorkshop(null);
-    onToast('Workshop saved locally. Click "Save & Deploy to Student Portal" to publish live.');
+    await persistEventsList(
+      webinars,
+      nextWorkshops,
+      exists ? 'Workshop updated and published to Student Portal!' : 'New Workshop added and published!'
+    );
   };
 
-  const handleDeleteWorkshop = (id: string) => {
+  const handleDeleteWorkshop = async (id: string) => {
     if (!window.confirm('Delete this workshop from Student Dashboard?')) return;
-    setWorkshops(workshops.filter((w) => w.id !== id));
-    onToast('Workshop removed. Click "Deploy Changes" to commit to database.');
+    const nextWorkshops = workshops.filter((w) => w.id !== id);
+    setWorkshops(nextWorkshops);
+    await persistEventsList(webinars, nextWorkshops, 'Workshop removed and Student Portal updated.');
+  };
+
+  const handleRemoveEventEnrollment = async (enrollmentId: number) => {
+    try {
+      await adminService.deleteEventEnrollment(enrollmentId);
+      onToast('Event enrollment removed.');
+      await loadEventEnrollmentsData();
+    } catch {
+      onToast('Failed to remove enrollment.', 'error');
+    }
   };
 
   const handleAddPlacement = async (e: React.FormEvent) => {
@@ -414,8 +482,10 @@ export const AdminEnquiriesCMSTab: React.FC<AdminEnquiriesCMSTabProps> = ({
 
   return (
     <div className="space-y-8">
-      {/* Main Website / Public Dashboard CMS */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#E5E7EB] shadow-sm space-y-6">
+      {mode === 'site-cms' && (
+        <>
+          {/* Main Website / Public Dashboard CMS */}
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#E5E7EB] shadow-sm space-y-6">
         <div>
           <h2 className="text-xl font-extrabold text-[#111827] flex items-center gap-2">
             <Globe className="w-5 h-5 text-[#E52320]" />
@@ -635,6 +705,8 @@ export const AdminEnquiriesCMSTab: React.FC<AdminEnquiriesCMSTabProps> = ({
           ))}
         </div>
       </div>
+        </>
+      )}
 
       {/* ================================================================= */}
       {/* 3. STUDENT DASHBOARD WEBINARS CMS                                  */}
@@ -720,7 +792,23 @@ export const AdminEnquiriesCMSTab: React.FC<AdminEnquiriesCMSTabProps> = ({
                 </div>
 
                 <div className="flex items-center justify-between pt-3 mt-3 border-t border-gray-200">
-                  <span className="text-[10px] text-gray-400 font-mono">ID: {w.id}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedWebinarFilter((prev) =>
+                        prev === String(w.id) ? 'all' : String(w.id)
+                      )
+                    }
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold flex items-center gap-1 transition cursor-pointer ${
+                      selectedWebinarFilter === String(w.id)
+                        ? 'bg-[#E52320] text-white'
+                        : 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                    }`}
+                    title="Filter enrolled students for this webinar"
+                  >
+                    <Users className="w-3 h-3" />
+                    <span>{eventCounts[`webinar:${w.id}`] ?? webinarEnrollments.filter((e) => e.event_id === String(w.id)).length} Enrolled</span>
+                  </button>
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => handleEditWebinar(w)}
@@ -740,6 +828,80 @@ export const AdminEnquiriesCMSTab: React.FC<AdminEnquiriesCMSTabProps> = ({
               </div>
             );
           })}
+        </div>
+
+        {/* Enrolled Students for Live Webinars & Masterclasses */}
+        <div className="pt-4 border-t border-gray-200 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-xs font-extrabold uppercase tracking-wider text-gray-800 flex items-center gap-1.5">
+              <Users className="w-4 h-4 text-[#E52320]" />
+              <span>
+                Enrolled Students — Upcoming Live Webinars &amp; Masterclasses (
+                {(selectedWebinarFilter === 'all'
+                  ? webinarEnrollments
+                  : webinarEnrollments.filter((e) => e.event_id === selectedWebinarFilter)
+                ).length}
+                )
+              </span>
+            </h4>
+            {selectedWebinarFilter !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setSelectedWebinarFilter('all')}
+                className="text-[11px] font-bold text-[#E52320] hover:underline cursor-pointer"
+              >
+                Show All Webinars
+              </button>
+            )}
+          </div>
+
+          {(selectedWebinarFilter === 'all'
+            ? webinarEnrollments
+            : webinarEnrollments.filter((e) => e.event_id === selectedWebinarFilter)
+          ).length === 0 ? (
+            <div className="p-5 text-center bg-gray-50 border border-dashed border-gray-200 rounded-2xl text-xs text-gray-500">
+              No students have enrolled for this webinar/masterclass yet.
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-gray-200">
+              <table className="w-full text-left text-xs min-w-[640px]">
+                <thead className="bg-[#F9FAFB] border-b border-gray-200 text-gray-600 uppercase text-[10px] tracking-wider font-bold">
+                  <tr>
+                    <th className="py-2.5 px-4">Student Name</th>
+                    <th className="py-2.5 px-4">Contact Number</th>
+                    <th className="py-2.5 px-4">Email</th>
+                    <th className="py-2.5 px-4">Webinar / Masterclass</th>
+                    <th className="py-2.5 px-4">Enrolled Date</th>
+                    <th className="py-2.5 px-4 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {(selectedWebinarFilter === 'all'
+                    ? webinarEnrollments
+                    : webinarEnrollments.filter((e) => e.event_id === selectedWebinarFilter)
+                  ).map((enr) => (
+                    <tr key={enr.id} className="hover:bg-gray-50">
+                      <td className="py-3 px-4 font-bold text-gray-900">{enr.full_name}</td>
+                      <td className="py-3 px-4 text-gray-700 font-medium">{enr.phone || '—'}</td>
+                      <td className="py-3 px-4 text-gray-600">{enr.email}</td>
+                      <td className="py-3 px-4 font-semibold text-[#E52320]">{enr.event_title}</td>
+                      <td className="py-3 px-4 text-gray-500">{enr.enrolled_at}</td>
+                      <td className="py-3 px-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => void handleRemoveEventEnrollment(enr.id)}
+                          className="p-1 text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
+                          title="Remove enrollment"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
 
@@ -829,7 +991,23 @@ export const AdminEnquiriesCMSTab: React.FC<AdminEnquiriesCMSTabProps> = ({
                 </div>
 
                 <div className="flex items-center justify-between pt-3 mt-3 border-t border-gray-200">
-                  <span className="text-[10px] text-gray-400 font-mono">ID: {ws.id}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedWorkshopFilter((prev) =>
+                        prev === String(ws.id) ? 'all' : String(ws.id)
+                      )
+                    }
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold flex items-center gap-1 transition cursor-pointer ${
+                      selectedWorkshopFilter === String(ws.id)
+                        ? 'bg-indigo-600 text-white'
+                        : 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                    }`}
+                    title="Filter enrolled students for this workshop"
+                  >
+                    <Users className="w-3 h-3" />
+                    <span>{eventCounts[`workshop:${ws.id}`] ?? workshopEnrollments.filter((e) => e.event_id === String(ws.id)).length} Enrolled</span>
+                  </button>
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => handleEditWorkshop(ws)}
@@ -849,6 +1027,80 @@ export const AdminEnquiriesCMSTab: React.FC<AdminEnquiriesCMSTabProps> = ({
               </div>
             );
           })}
+        </div>
+
+        {/* Enrolled Students for Hands-on Workshops & Project Bootcamps */}
+        <div className="pt-4 border-t border-gray-200 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-xs font-extrabold uppercase tracking-wider text-gray-800 flex items-center gap-1.5">
+              <Users className="w-4 h-4 text-indigo-600" />
+              <span>
+                Enrolled Students — Hands-on Workshops &amp; Project Bootcamps (
+                {(selectedWorkshopFilter === 'all'
+                  ? workshopEnrollments
+                  : workshopEnrollments.filter((e) => e.event_id === selectedWorkshopFilter)
+                ).length}
+                )
+              </span>
+            </h4>
+            {selectedWorkshopFilter !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setSelectedWorkshopFilter('all')}
+                className="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer"
+              >
+                Show All Workshops
+              </button>
+            )}
+          </div>
+
+          {(selectedWorkshopFilter === 'all'
+            ? workshopEnrollments
+            : workshopEnrollments.filter((e) => e.event_id === selectedWorkshopFilter)
+          ).length === 0 ? (
+            <div className="p-5 text-center bg-gray-50 border border-dashed border-gray-200 rounded-2xl text-xs text-gray-500">
+              No students have enrolled for this workshop/bootcamp yet.
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-gray-200">
+              <table className="w-full text-left text-xs min-w-[640px]">
+                <thead className="bg-[#F9FAFB] border-b border-gray-200 text-gray-600 uppercase text-[10px] tracking-wider font-bold">
+                  <tr>
+                    <th className="py-2.5 px-4">Student Name</th>
+                    <th className="py-2.5 px-4">Contact Number</th>
+                    <th className="py-2.5 px-4">Email</th>
+                    <th className="py-2.5 px-4">Workshop / Bootcamp</th>
+                    <th className="py-2.5 px-4">Enrolled Date</th>
+                    <th className="py-2.5 px-4 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {(selectedWorkshopFilter === 'all'
+                    ? workshopEnrollments
+                    : workshopEnrollments.filter((e) => e.event_id === selectedWorkshopFilter)
+                  ).map((enr) => (
+                    <tr key={enr.id} className="hover:bg-gray-50">
+                      <td className="py-3 px-4 font-bold text-gray-900">{enr.full_name}</td>
+                      <td className="py-3 px-4 text-gray-700 font-medium">{enr.phone || '—'}</td>
+                      <td className="py-3 px-4 text-gray-600">{enr.email}</td>
+                      <td className="py-3 px-4 font-semibold text-indigo-700">{enr.event_title}</td>
+                      <td className="py-3 px-4 text-gray-500">{enr.enrolled_at}</td>
+                      <td className="py-3 px-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => void handleRemoveEventEnrollment(enr.id)}
+                          className="p-1 text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
+                          title="Remove enrollment"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
 

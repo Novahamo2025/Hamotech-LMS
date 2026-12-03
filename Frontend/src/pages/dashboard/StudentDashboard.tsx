@@ -65,6 +65,7 @@ import confetti from 'canvas-confetti';
 import { cn } from '../../utils/cn';
 import { StudentProfileModal } from '../../components/profile/StudentProfileModal';
 import { RichLessonText } from '../../components/common/RichLessonText';
+import { EventEnrollModal, SelectedEventForEnroll } from '../../components/common/EventEnrollModal';
 
 import {
   DASHBOARD_WEBINARS,
@@ -132,7 +133,7 @@ const DEFAULT_COURSES: Course[] = [
     code: 'HT-QA-401',
     title: 'Software Testing',
     description: 'Manual testing, automation with Selenium, TestNG, Cucumber BDD, and CI/CD quality engineering.',
-    thumbnail: 'https://images.unsplash.com/photo-1516116211227-bbc13c74a367?auto=format&fit=crop&w=600&q=80',
+    thumbnail: '/assets/courses/testing.jpg',
     level: 'Beginner',
     duration: '12 Weeks',
     totalModules: 0,
@@ -145,7 +146,15 @@ const DEFAULT_COURSES: Course[] = [
 
 export const StudentDashboard: React.FC = () => {
   const { user, logout, login } = useAuth();
-  const { enrolledCourseIds, enrollInCourse, completedTopicIds, markTopicCompleted, unmarkTopicCompleted } = useLearning();
+  const {
+    enrolledCourseIds,
+    enrollInCourse,
+    syncEnrolledCourses,
+    completedTopicIds,
+    markTopicCompleted,
+    unmarkTopicCompleted,
+    syncCompletedTopics,
+  } = useLearning();
   const { currentLanguage, setLanguage } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
@@ -160,16 +169,6 @@ export const StudentDashboard: React.FC = () => {
   const isAdmin = user?.role === 'lms_admin' || user?.role === 'content_admin';
   const isTrainer = user?.role === 'trainer';
   const isAdminOrTrainer = isAdmin || isTrainer;
-
-  // Auto-redirect Administrators and Trainers away from Student Dashboard viewMode to their respective consoles
-  if (viewMode === 'dashboard') {
-    if (isAdmin) {
-      return <Navigate to="/admin/dashboard" replace />;
-    }
-    if (isTrainer) {
-      return <Navigate to="/trainer/dashboard" replace />;
-    }
-  }
 
   // Synchronize viewMode if location changes
   useEffect(() => {
@@ -210,6 +209,8 @@ export const StudentDashboard: React.FC = () => {
   const [registeredNotice, setRegisteredNotice] = useState<string | null>(null);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState<boolean>(false);
   const [profileModalTab, setProfileModalTab] = useState<'profile' | 'password'>('profile');
+  const [underDevCourse, setUnderDevCourse] = useState<Course | null>(null);
+  const [enrollingCourseId, setEnrollingCourseId] = useState<string | null>(null);
 
   // Modular Lesson Content State (W3Schools & GeeksforGeeks Blocks)
   const [lessonBlocks, setLessonBlocks] = useState<ContentBlock[]>([]);
@@ -234,6 +235,8 @@ export const StudentDashboard: React.FC = () => {
   // Dynamic Webinars & Workshops from Admin CMS
   const [webinarsList, setWebinarsList] = useState<WebinarItem[]>(DASHBOARD_WEBINARS);
   const [workshopsList, setWorkshopsList] = useState<WorkshopItem[]>(DASHBOARD_WORKSHOPS);
+  const [enrolledEventKeys, setEnrolledEventKeys] = useState<Set<string>>(() => new Set());
+  const [selectedEventForEnroll, setSelectedEventForEnroll] = useState<SelectedEventForEnroll | null>(null);
 
   useEffect(() => {
     adminService
@@ -245,16 +248,20 @@ export const StudentDashboard: React.FC = () => {
         if (res && res.workshops && res.workshops.length > 0) {
           setWorkshopsList(res.workshops);
         }
+        if (res && Array.isArray(res.enrolled_events)) {
+          setEnrolledEventKeys(new Set(res.enrolled_events));
+        }
       })
       .catch((err) => {
         console.warn('Failed to load dynamic student events, using defaults:', err);
       });
-  }, []);
+  }, [user?.id]);
 
-  const handleRegisterEvent = (title: string) => {
+  const handleEventEnrolled = (eventKey: string, title: string) => {
+    setEnrolledEventKeys((prev) => new Set([...prev, eventKey]));
     confetti({ particleCount: 70, spread: 60, origin: { y: 0.7 } });
-    setRegisteredNotice(`🎉 Successfully registered for: ${title}! Details sent to your student email.`);
-    setTimeout(() => setRegisteredNotice(null), 5000);
+    setRegisteredNotice(`Successfully enrolled in "${title}"! Your registration is now visible to Admin.`);
+    setTimeout(() => setRegisteredNotice(null), 6000);
   };
 
   // 1. Load All Courses on Mount
@@ -272,6 +279,10 @@ export const StudentDashboard: React.FC = () => {
           );
           const finalCourses = hasPython ? data : [DEFAULT_COURSES[0], ...data];
           setCourses(finalCourses);
+          const backendEnrolledIds = finalCourses
+            .filter((c) => c.isEnrolled)
+            .map((c) => String(c.id));
+          syncEnrolledCourses(backendEnrolledIds);
 
           if (!routeCourseId) {
             const defaultC =
@@ -290,7 +301,7 @@ export const StudentDashboard: React.FC = () => {
       }
     }
     loadInitialCourses();
-  }, [routeCourseId]);
+  }, [routeCourseId, user?.id, syncEnrolledCourses]);
 
   // 2. Load Modules for Selected Course
   useEffect(() => {
@@ -301,6 +312,17 @@ export const StudentDashboard: React.FC = () => {
         setIsLoading(true);
         const loadedModules = await moduleService.getModulesByCourse(selectedCourseId);
         setModules(loadedModules);
+
+        const doneKeys: string[] = [];
+        loadedModules.forEach((m, mIdx) => {
+          const mOrder = m.order || mIdx + 1;
+          (m.topics || []).forEach((top) => {
+            if (top.isCompleted) {
+              doneKeys.push(`${mOrder}.${top.order || 1}`);
+            }
+          });
+        });
+        syncCompletedTopics(doneKeys);
 
         // Pick first topic if available
         if (loadedModules.length > 0 && loadedModules[0].topics && loadedModules[0].topics.length > 0) {
@@ -324,7 +346,7 @@ export const StudentDashboard: React.FC = () => {
       }
     }
     loadModules();
-  }, [selectedCourseId]);
+  }, [selectedCourseId, user?.id, syncCompletedTopics]);
 
   // Current active course object
   const currentCourse = useMemo(() => {
@@ -391,23 +413,36 @@ export const StudentDashboard: React.FC = () => {
     };
   }, [selectedTopicId, selectedCourseId, modules, currentLanguage]);
 
-  const isEnrolled = useMemo(() => {
-    if (!currentCourse) return true;
-    const cid = String(currentCourse.id);
+  const isPythonTrack = (course?: Partial<Course> | null) => {
+    if (!course) return false;
+    const cid = String(course.id || '');
     return (
       cid === '1' ||
       cid === 'crs_py_101' ||
-      enrolledCourseIds.has(cid) ||
-      Boolean(currentCourse.isEnrolled)
+      (course.title || '').toLowerCase().includes('python')
     );
+  };
+
+  const isEnrolled = useMemo(() => {
+    if (!currentCourse) return false;
+    const cid = String(currentCourse.id);
+    return enrolledCourseIds.has(cid) || Boolean(currentCourse.isEnrolled);
   }, [currentCourse, enrolledCourseIds]);
 
   // Handle Enrollment
-  const handleEnrollCourse = async () => {
-    if (!currentCourse) return;
-    enrollInCourse(String(currentCourse.id));
-    await courseService.enrollCourse(String(currentCourse.id));
-    confetti({ particleCount: 75, spread: 60, origin: { y: 0.7 } });
+  const handleEnrollCourse = async (courseIdOverride?: string) => {
+    const targetId = String(courseIdOverride || currentCourse?.id || '1');
+    setEnrollingCourseId(targetId);
+    try {
+      await courseService.enrollCourse(targetId);
+      enrollInCourse(targetId);
+      setCourses((prev) =>
+        prev.map((c) => (String(c.id) === targetId ? { ...c, isEnrolled: true } : c))
+      );
+      confetti({ particleCount: 75, spread: 60, origin: { y: 0.7 } });
+    } finally {
+      setEnrollingCourseId(null);
+    }
   };
 
   // Run Code Execution in Monaco Editor
@@ -439,15 +474,29 @@ export const StudentDashboard: React.FC = () => {
     setTimeout(() => setCopiedCode(false), 2000);
   };
 
+  const resolveBackendTopicPk = (topicKey: string): string | number => {
+    const [mPart, tPart] = topicKey.split('.');
+    const matchedMod = (Array.isArray(modules) ? modules : []).find(
+      (m, idx) => String(m.order || idx + 1) === String(mPart)
+    );
+    const matchedTopic = matchedMod?.topics?.find(
+      (t) => String(t.order || 1) === String(tPart)
+    ) as any;
+    return matchedTopic?.topic_id || matchedTopic?.id || topicKey;
+  };
+
   // Topic Completion Status
   const isTopicDone = completedTopicIds.has(selectedTopicId) || completedTopicIds.has(`top_${selectedTopicId.replace('.', '')}`);
 
   const handleToggleCompleted = () => {
     if (isAdminOrTrainer) return;
+    const targetPk = resolveBackendTopicPk(selectedTopicId);
     if (isTopicDone) {
       unmarkTopicCompleted(selectedTopicId);
+      void courseService.setTopicCompletion(targetPk, 'uncomplete');
     } else {
       markTopicCompleted(selectedTopicId);
+      void courseService.setTopicCompletion(targetPk, 'complete');
       confetti({ particleCount: 50, spread: 50, origin: { y: 0.8 } });
     }
   };
@@ -539,6 +588,7 @@ export const StudentDashboard: React.FC = () => {
   const handleNextTopic = () => {
     if (!isAdminOrTrainer) {
       markTopicCompleted(selectedTopicId);
+      void courseService.setTopicCompletion(resolveBackendTopicPk(selectedTopicId), 'complete');
     }
     setActiveQuizModule(null);
     if (nextTopic) {
@@ -563,7 +613,38 @@ export const StudentDashboard: React.FC = () => {
   const progressPercent = totalTopicsCount > 0 ? Math.round((completedCount / totalTopicsCount) * 100) : 0;
 
   // Navigation handlers to toggle between Main Dashboard & Topic Learning Workspace
-  const handleEnterCourseLearning = (courseIdToOpen: string) => {
+  const handleEnterCourseLearning = async (courseIdToOpen: string) => {
+    const targetCourse = courses.find((c) => String(c.id) === String(courseIdToOpen));
+    const isPy =
+      String(courseIdToOpen) === '1' ||
+      String(courseIdToOpen) === 'crs_py_101' ||
+      isPythonTrack(targetCourse);
+
+    if (!isPy && !isAdminOrTrainer) {
+      setUnderDevCourse(targetCourse || DEFAULT_COURSES.find((c) => String(c.id) === String(courseIdToOpen)) || {
+        id: courseIdToOpen,
+        code: 'DEV',
+        title: 'Course Under Development',
+        description: 'This course curriculum is currently under development.',
+        thumbnail: '',
+        level: 'Beginner',
+        duration: 'Upcoming',
+        totalModules: 0,
+        totalTopics: 0,
+        enrolledCount: 0,
+        rating: 4.9,
+        isEnrolled: false,
+      });
+      return;
+    }
+
+    // If student clicks Enroll & Start on Python Basics and isn't enrolled yet, enroll them in DB first
+    const alreadyEnrolled =
+      enrolledCourseIds.has(String(courseIdToOpen)) || Boolean(targetCourse?.isEnrolled);
+    if (isPy && !alreadyEnrolled && !isAdminOrTrainer) {
+      await handleEnrollCourse(courseIdToOpen);
+    }
+
     setSelectedCourseId(courseIdToOpen);
     setViewMode('learning');
     navigate(`/courses/${courseIdToOpen}/learn`);
@@ -575,6 +656,16 @@ export const StudentDashboard: React.FC = () => {
     navigate('/dashboard');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  // Auto-redirect Administrators and Trainers away from Student Dashboard viewMode to their respective consoles
+  if (viewMode === 'dashboard') {
+    if (isAdmin) {
+      return <Navigate to="/admin/dashboard" replace />;
+    }
+    if (isTrainer) {
+      return <Navigate to="/trainer/dashboard" replace />;
+    }
+  }
 
   if (isLoading && viewMode === 'learning' && modules.length === 0) {
     return <Spinner size="lg" text="Loading course curriculum modules..." />;
@@ -725,34 +816,38 @@ export const StudentDashboard: React.FC = () => {
               </div>
 
               {/* Student Quick Stats Pill */}
-              <div className="grid grid-cols-2 gap-3 sm:gap-4 shrink-0 bg-white/5 border border-white/10 rounded-xl p-4">
-                <div className="space-y-1">
-                  <p className="text-[11px] uppercase tracking-wider text-gray-400 font-bold">Enrolled Track</p>
-                  <p className="text-base font-extrabold text-white flex items-center gap-1">
-                    <CheckCircle className="w-4 h-4 text-emerald-400" />
-                    <span>Python Basics</span>
-                  </p>
+              <div className="shrink-0 bg-white/5 border border-white/10 rounded-xl p-4 sm:p-5 space-y-3.5">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 sm:gap-6">
+                  <div className="space-y-1">
+                    <p className="text-[11px] uppercase tracking-wider text-gray-400 font-bold">Enrolled Track</p>
+                    <p className="text-sm sm:text-base font-extrabold text-white flex items-center gap-1.5">
+                      <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <span>
+                        {enrolledCourseIds.size > 0 || courses.some((c) => isPythonTrack(c) && c.isEnrolled)
+                          ? 'Python Basics'
+                          : 'Open: Python Basics'}
+                      </span>
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[11px] uppercase tracking-wider text-gray-400 font-bold">Completed Topics</p>
+                    <p className="text-sm sm:text-base font-extrabold text-white">
+                      {completedCount} / {totalTopicsCount}{' '}
+                      <span className="text-xs text-emerald-400 font-bold">({progressPercent}%)</span>
+                    </p>
+                  </div>
+                  <div className="space-y-1 col-span-2 sm:col-span-1">
+                    <p className="text-[11px] uppercase tracking-wider text-gray-400 font-bold">Live Classes</p>
+                    <p className="text-xs sm:text-sm font-bold text-emerald-400">Classroom + Online</p>
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  <p className="text-[11px] uppercase tracking-wider text-gray-400 font-bold">Completed Topics</p>
-                  <p className="text-base font-extrabold text-white">
-                    1 / 10 <span className="text-xs text-emerald-400 font-bold">(10%)</span>
-                  </p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-[11px] uppercase tracking-wider text-gray-400 font-bold">Batch Timing</p>
-                  <p className="text-xs font-bold text-gray-200">09:00 AM - 11:00 AM</p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-[11px] uppercase tracking-wider text-gray-400 font-bold">Live Classes</p>
-                  <p className="text-xs font-bold text-emerald-400">Classroom + Online</p>
-                </div>
-                <div className="space-y-1 col-span-2 border-t border-white/10 pt-2.5 flex items-center justify-between">
-                  <span className="text-[11px] uppercase tracking-wider text-gray-300 font-bold flex items-center gap-1.5">
-                    <GraduationCap className="w-3.5 h-3.5 text-red-400" />
+
+                <div className="border-t border-white/10 pt-3 flex flex-wrap items-center justify-between gap-3">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-gray-300 font-bold whitespace-nowrap">
+                    <GraduationCap className="w-3.5 h-3.5 text-red-400 shrink-0" />
                     <span>Assigned Faculty</span>
                   </span>
-                  <span className="text-xs font-black text-white bg-white/10 px-2.5 py-0.5 rounded-md border border-white/10">
+                  <span className="text-xs font-bold text-white bg-white/10 px-3 py-1 rounded-lg border border-white/15 whitespace-nowrap">
                     {currentCourse?.trainer_name || (currentCourse as any)?.assigned_instructor?.name || 'Mr. Arun Kumar'} (Lead Instructor)
                   </span>
                 </div>
@@ -773,12 +868,8 @@ export const StudentDashboard: React.FC = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
               {courses.map((course) => {
-                const isPy =
-                  String(course.id) === '1' ||
-                  String(course.id) === 'crs_py_101' ||
-                  course.title.toLowerCase().includes('python');
-                const isEnrolledTrack = isPy || enrolledCourseIds.has(String(course.id)) || course.isEnrolled;
-                const hasModulesInDB = isPy || String(course.id) === '2';
+                const isPy = isPythonTrack(course);
+                const isEnrolledTrack = isPy && (enrolledCourseIds.has(String(course.id)) || Boolean(course.isEnrolled));
 
                 return (
                   <div
@@ -806,13 +897,13 @@ export const StudentDashboard: React.FC = () => {
                               <CheckCircle2 className="w-3 h-3" />
                               <span>Enrolled</span>
                             </span>
-                          ) : hasModulesInDB ? (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500 text-white shadow-xs">
-                              Available Track
+                          ) : isPy ? (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-600 text-white shadow-xs">
+                              Open to Enroll
                             </span>
                           ) : (
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white shadow-xs">
-                              {t.curriculumPending}
+                              Under Development
                             </span>
                           )}
                         </div>
@@ -837,10 +928,8 @@ export const StudentDashboard: React.FC = () => {
                             <span className="flex items-center gap-1.5 font-semibold text-gray-700">
                               <Layers className="w-3.5 h-3.5 text-gray-400" />
                               {isPy
-                                ? '1 Module · 10 Topics'
-                                : String(course.id) === '2'
-                                ? '4 Modules · 29 Topics'
-                                : 'Curriculum in Prep'}
+                                ? `${modules.length || 2} Modules · ${totalTopicsCount} Topics`
+                                : 'Under Development'}
                             </span>
                             <span className="flex items-center gap-1 text-amber-500 font-bold">
                               <Star className="w-3.5 h-3.5 fill-amber-400" />
@@ -869,14 +958,17 @@ export const StudentDashboard: React.FC = () => {
                         </div>
 
                         {/* Progress Bar (if enrolled Python) */}
-                        {isPy && (
+                        {isEnrolledTrack && (
                           <div className="space-y-1 pt-1">
                             <div className="flex items-center justify-between text-[11px]">
                               <span className="text-gray-500 font-semibold">Progress</span>
-                              <span className="font-bold text-emerald-600">10% Completed</span>
+                              <span className="font-bold text-emerald-600">{progressPercent}% Completed</span>
                             </div>
                             <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                              <div className="h-full bg-emerald-500 rounded-full w-[10%]" />
+                              <div
+                                className="h-full bg-emerald-500 rounded-full transition-all duration-300"
+                                style={{ width: `${progressPercent}%` }}
+                              />
                             </div>
                           </div>
                         )}
@@ -886,21 +978,25 @@ export const StudentDashboard: React.FC = () => {
                     {/* Card Action Button */}
                     <div className="p-5 pt-0">
                       <button
-                        onClick={() => handleEnterCourseLearning(String(course.id))}
+                        type="button"
+                        disabled={enrollingCourseId === String(course.id)}
+                        onClick={() => void handleEnterCourseLearning(String(course.id))}
                         className={cn(
-                          'w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-xs cursor-pointer',
+                          'w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-xs cursor-pointer disabled:opacity-60',
                           isPy
                             ? 'bg-[#E52320] hover:bg-[#C51D1A] text-white shadow-red-500/20'
-                            : hasModulesInDB
-                            ? 'bg-gray-900 hover:bg-black text-white'
                             : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
                         )}
                       >
                         <span>
-                          {isPy
-                            ? t.continueLearning
-                            : hasModulesInDB
-                            ? t.startLearning
+                          {enrollingCourseId === String(course.id)
+                            ? 'Enrolling...'
+                            : isPy
+                            ? isEnrolledTrack
+                              ? completedCount > 0
+                                ? t.continueLearning
+                                : t.startLearning
+                              : 'Enroll & Start Learning'
                             : t.startLearning}
                         </span>
                         <Play className="w-3 h-3 fill-current" />
@@ -998,12 +1094,27 @@ export const StudentDashboard: React.FC = () => {
                         <Calendar className="w-3.5 h-3.5 text-[#E52320]" />
                         <span>{dateText}</span>
                       </div>
-                      <button
-                        onClick={() => handleRegisterEvent(topicText)}
-                        className="px-3.5 py-1.5 rounded-xl bg-[#E52320] hover:bg-[#C51D1A] text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1 cursor-pointer shrink-0"
-                      >
-                        <span>{t.registerWebinar}</span>
-                      </button>
+                      {enrolledEventKeys.has(`webinar:${webinar.id}`) ? (
+                        <span className="px-3.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center gap-1 shrink-0">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Enrolled</span>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSelectedEventForEnroll({
+                              type: 'webinar',
+                              id: String(webinar.id),
+                              title: topicText,
+                              subtitle: `${dateText}${webinar.timing ? ` • ${webinar.timing}` : ''}`,
+                            })
+                          }
+                          className="px-3.5 py-1.5 rounded-xl bg-[#E52320] hover:bg-[#C51D1A] text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1 cursor-pointer shrink-0"
+                        >
+                          <span>{t.registerWebinar}</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -1085,12 +1196,27 @@ export const StudentDashboard: React.FC = () => {
                         <Clock className="w-3.5 h-3.5 text-indigo-600" />
                         <span>{scheduleText}</span>
                       </div>
-                      <button
-                        onClick={() => handleRegisterEvent(topicText)}
-                        className="px-3.5 py-1.5 rounded-xl bg-gray-900 hover:bg-black text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1 cursor-pointer shrink-0"
-                      >
-                        <span>{t.reserveSeat}</span>
-                      </button>
+                      {enrolledEventKeys.has(`workshop:${workshop.id}`) ? (
+                        <span className="px-3.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center gap-1 shrink-0">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Enrolled</span>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSelectedEventForEnroll({
+                              type: 'workshop',
+                              id: String(workshop.id),
+                              title: topicText,
+                              subtitle: scheduleText,
+                            })
+                          }
+                          className="px-3.5 py-1.5 rounded-xl bg-gray-900 hover:bg-black text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1 cursor-pointer shrink-0"
+                        >
+                          <span>{t.reserveSeat}</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -1351,6 +1477,69 @@ export const StudentDashboard: React.FC = () => {
           onClose={() => setIsProfileModalOpen(false)}
           initialTab={profileModalTab}
         />
+
+        {/* Webinar & Workshop Auto-Filled Enrollment Modal */}
+        <EventEnrollModal
+          event={selectedEventForEnroll}
+          onClose={() => setSelectedEventForEnroll(null)}
+          onEnrolled={handleEventEnrolled}
+        />
+
+        {/* Course Under Development Modal */}
+        {underDevCourse && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+            onClick={() => setUnderDevCourse(null)}
+            role="dialog"
+            aria-modal="true"
+          >
+            <div
+              className="w-full max-w-md rounded-2xl bg-white border border-gray-200 shadow-2xl p-6 space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-11 h-11 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
+                  <AlertCircle className="w-6 h-6 text-amber-600" />
+                </div>
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-600">
+                    Under Development
+                  </span>
+                  <h3 className="text-lg font-extrabold text-gray-900 leading-snug">
+                    {underDevCourse.title}
+                  </h3>
+                </div>
+              </div>
+
+              <p className="text-sm text-gray-600 leading-relaxed">
+                This course is currently <strong>Under Development</strong>. Our faculty team is finalizing interactive lessons, coding labs, and module quizzes. Meanwhile, <strong>Python Basics</strong> is live and ready for enrollment!
+              </p>
+
+              <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUnderDevCourse(null);
+                    const pyCourse = courses.find((c) => isPythonTrack(c));
+                    if (pyCourse) {
+                      void handleEnterCourseLearning(String(pyCourse.id));
+                    }
+                  }}
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-[#E52320] hover:bg-[#C51D1A] text-white font-bold text-xs transition cursor-pointer"
+                >
+                  Open Python Basics
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUnderDevCourse(null)}
+                  className="py-2.5 px-4 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs transition cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -1358,6 +1547,43 @@ export const StudentDashboard: React.FC = () => {
   // =========================================================================
   // VIEW 2: TOPIC-BY-TOPIC LEARNING WORKSPACE (W3Schools / GeeksforGeeks)
   // =========================================================================
+  if (!isAdminOrTrainer && !isPythonTrack(currentCourse) && selectedCourseId !== '1' && selectedCourseId !== 'crs_py_101') {
+    return (
+      <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-6 font-sans">
+        <div className="max-w-md w-full bg-white rounded-2xl border border-gray-200 shadow-lg p-8 text-center space-y-4">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center">
+            <AlertCircle className="w-7 h-7 text-amber-600" />
+          </div>
+          <span className="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold uppercase tracking-wider">
+            Under Development
+          </span>
+          <h2 className="text-xl font-black text-gray-900">
+            {currentCourse?.title || 'This Course'} is Under Development
+          </h2>
+          <p className="text-sm text-gray-600 leading-relaxed">
+            This course is currently under development. Only <strong>Python Basics</strong> is open for student enrollment and learning right now.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => void handleEnterCourseLearning('1')}
+              className="flex-1 py-2.5 px-4 rounded-xl bg-[#E52320] hover:bg-[#C51D1A] text-white font-bold text-xs cursor-pointer"
+            >
+              Enroll &amp; Start Python Basics
+            </button>
+            <button
+              type="button"
+              onClick={handleBackToMainDashboard}
+              className="py-2.5 px-4 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs cursor-pointer"
+            >
+              Back to Dashboard
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#F8F9FA] text-[#20242B] flex flex-col font-sans">
       {/* Top Banner for Admin or Faculty Preview Mode */}
@@ -2085,7 +2311,7 @@ export const StudentDashboard: React.FC = () => {
                     </div>
                   </div>
                   <button
-                    onClick={handleEnrollCourse}
+                    onClick={() => void handleEnrollCourse()}
                     className="px-4 py-2 bg-[#E52320] hover:bg-[#C51D1A] text-white text-xs font-bold rounded-lg shadow-xs transition flex items-center gap-1.5 shrink-0 cursor-pointer"
                   >
                     <BookOpen className="w-3.5 h-3.5" />

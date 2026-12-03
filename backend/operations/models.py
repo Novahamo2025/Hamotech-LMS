@@ -146,3 +146,31 @@ class InstituteProfile(models.Model):
 
     def __str__(self):
         return f"{self.company_name} - Settings"
+
+
+class EventEnrollment(models.Model):
+    EVENT_TYPE_CHOICES = (
+        ('webinar', 'Webinar / Masterclass'),
+        ('workshop', 'Workshop / Bootcamp'),
+    )
+    student = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='event_enrollments',
+        null=True,
+        blank=True,
+    )
+    event_type = models.CharField(max_length=20, choices=EVENT_TYPE_CHOICES)
+    event_id = models.CharField(max_length=100, db_index=True)
+    event_title = models.CharField(max_length=255)
+    full_name = models.CharField(max_length=150)
+    email = models.EmailField(db_index=True)
+    phone = models.CharField(max_length=30, blank=True, default='')
+    enrolled_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('email', 'event_type', 'event_id')
+        ordering = ['-enrolled_at']
+
+    def __str__(self):
+        return f"{self.full_name} -> [{self.event_type}] {self.event_title}"

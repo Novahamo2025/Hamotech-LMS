@@ -80,7 +80,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode; initialUser?: U
     setIsLoading(true);
     try {
       const { user: registeredUser } = await authService.register(payload);
-      setUser(registeredUser);
       return registeredUser;
     } finally {
       setIsLoading(false);

@@ -72,4 +72,16 @@ describe('Authentication UI & Validation Tests', () => {
       expect(screen.getByText(/Passwords do not match/i)).toBeInTheDocument();
     });
   });
+
+  it('renders gender options and education qualification dropdown on registration', () => {
+    renderWithProviders(<RegisterPage />);
+    expect(screen.getByRole('radio', { name: /^Male$/i })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /^Female$/i })).toBeInTheDocument();
+    const eduSelect = screen.getByLabelText(/Education Qualification/i) as HTMLSelectElement;
+    expect(eduSelect).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Schooling/i })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /B\.Tech \/ B\.E\./i })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /M\.Tech \/ M\.E\./i })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Others/i })).toBeInTheDocument();
+  });
 });

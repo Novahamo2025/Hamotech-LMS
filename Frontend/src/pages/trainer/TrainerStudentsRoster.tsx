@@ -12,9 +12,12 @@ interface StudentRosterItem {
   email?: string;
   courseTitle?: string;
   batchName?: string;
+  gender?: string;
+  educationLevel?: string;
   completedTopics: number;
   totalTopics: number;
-  mockScore: number;
+  progressPercentage?: number;
+  mockScore: number | null;
   projectStatus: string;
   attendance: number;
 }
@@ -38,24 +41,24 @@ export const TrainerStudentsRoster: React.FC = () => {
         setLoading(true);
         const res = await adminService.getInstructorAssignedCourses();
         const liveStudents: EnrolledStudentInCourse[] = res.all_enrolled_students || [];
-        if (liveStudents.length > 0) {
-          const mapped: StudentRosterItem[] = liveStudents.map((st, idx) => ({
-            id: `db-${st.id}`,
-            name: st.name,
-            studentId: st.student_id_code || `HAMO-STD-2026-${st.id}`,
-            college: st.college || 'Engineering College',
-            email: st.email,
-            courseTitle: st.course_title || 'Python Basics',
-            batchName: st.batch_name || 'Morning',
-            completedTopics: st.completed_topics ?? 1,
-            totalTopics: st.total_topics ?? 10,
-            mockScore: 88 + (idx * 4) % 10,
-            projectStatus: 'ACTIVE',
-            attendance: 98,
-          }));
-          // Prepend real DB students before mock list
-          setRosterData([...mapped, ...DEFAULT_ROSTER]);
-        }
+        const mapped: StudentRosterItem[] = liveStudents.map((st) => ({
+          id: `db-${st.id}`,
+          name: st.name,
+          studentId: st.student_id_code || `HAMO-STD-2026-${st.id}`,
+          college: st.college || 'Institute Student',
+          email: st.email,
+          gender: st.gender || '',
+          educationLevel: st.education_level || '',
+          courseTitle: st.course_title || 'Python Basics',
+          batchName: st.batch_name || 'Morning',
+          completedTopics: st.completed_topics ?? 0,
+          totalTopics: st.total_topics ?? 0,
+          progressPercentage: st.progress_percentage ?? 0,
+          mockScore: st.quiz_best_score ?? null,
+          projectStatus: st.status ? st.status.toUpperCase() : 'ACTIVE',
+          attendance: 100,
+        }));
+        setRosterData(mapped);
       } catch (e) {
         console.error('Error fetching live student roster:', e);
       } finally {
@@ -118,7 +121,13 @@ export const TrainerStudentsRoster: React.FC = () => {
                 <tr key={s.id} className="hover:bg-gray-50/70 transition-colors">
                   <td className="p-3.5 pl-6">
                     <p className="font-bold text-[#20242B]">{s.name}</p>
-                    <p className="text-[11px] text-gray-400">{s.college}</p>
+                    {s.email && <p className="text-[11px] text-gray-500">{s.email}</p>}
+                    {(s.gender || s.educationLevel) && (
+                      <p className="text-[10px] text-blue-700 font-semibold">
+                        {[s.gender, s.educationLevel].filter(Boolean).join(' · ')}
+                      </p>
+                    )}
+                    <p className="text-[10px] text-gray-400">{s.college}</p>
                   </td>
                   <td className="p-3.5 font-mono font-semibold text-gray-600">
                     {s.studentId}
@@ -129,15 +138,24 @@ export const TrainerStudentsRoster: React.FC = () => {
                   </td>
                   <td className="p-3.5 font-bold text-[#20242B]">
                     {s.completedTopics} / {s.totalTopics}
+                    {typeof s.progressPercentage === 'number' && (
+                      <span className="ml-1.5 text-[11px] font-extrabold text-emerald-600">
+                        ({s.progressPercentage}%)
+                      </span>
+                    )}
                   </td>
                   <td className="p-3.5">
-                    <span
-                      className={`font-black px-2 py-0.5 rounded text-xs ${
-                        s.mockScore >= 70 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
-                      }`}
-                    >
-                      {s.mockScore} / 100
-                    </span>
+                    {s.mockScore !== null ? (
+                      <span
+                        className={`font-black px-2 py-0.5 rounded text-xs ${
+                          s.mockScore >= 70 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+                        }`}
+                      >
+                        {s.mockScore}%
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-gray-400">No Quiz Yet</span>
+                    )}
                   </td>
                   <td className="p-3.5">
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-gray-100 text-gray-700">

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion, useInView, useReducedMotion } from 'framer-motion';
 import {
   Clock,
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { PopularCourseItem } from '../../services/publicService';
+import { EnrollAuthModal } from './EnrollAuthModal';
 
 interface CourseFlipCardProps {
   course: PopularCourseItem;
@@ -31,21 +32,29 @@ export const CourseFlipCard: React.FC<CourseFlipCardProps> = ({
   fallbackImage,
 }) => {
   const { isAuthenticated, role } = useAuth();
+  const navigate = useNavigate();
   const stageRef = useRef<HTMLDivElement | null>(null);
   const isInView = useInView(stageRef, { once: false, amount: 0.12 });
   const prefersReducedMotion = useReducedMotion();
 
   const [isManualFlipped, setIsManualFlipped] = useState(false);
   const [entranceCompleted, setEntranceCompleted] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
 
-  // Role-aware destination for syllabus links
-  const syllabusPath = !isAuthenticated
-    ? '/login'
-    : role === 'lms_admin' || role === 'content_admin'
-    ? '/admin/courses'
-    : role === 'trainer'
-    ? '/trainer/dashboard'
-    : '/dashboard';
+  // Public cards link to public course details unless already signed in as a student
+  const syllabusPath =
+    isAuthenticated && role === 'student'
+      ? '/dashboard'
+      : `/courses/${course.slug || course.id}`;
+
+  const handleEnrollClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (!isAuthenticated || role !== 'student') {
+      setShowAuthModal(true);
+      return;
+    }
+    navigate('/dashboard');
+  };
 
   // Reset flip state cleanly when scrolled completely out of viewport so scrolling back replays the reveal
   useEffect(() => {
@@ -227,10 +236,19 @@ export const CourseFlipCard: React.FC<CourseFlipCardProps> = ({
 
               <Link
                 to={syllabusPath}
-                className="text-xs font-bold text-[#E52320] group-hover:text-[#C51D1A] flex items-center gap-1 hover:underline"
+                className="text-[11px] font-bold text-gray-600 hover:text-[#E52320] hover:underline"
               >
                 <span>Syllabus &rarr;</span>
               </Link>
+
+              <button
+                type="button"
+                onClick={handleEnrollClick}
+                className="text-xs font-bold bg-[#E52320] hover:bg-[#C51D1A] text-white px-2.5 py-1.5 rounded-lg shadow-xs flex items-center gap-1 transition cursor-pointer"
+              >
+                <span>Enroll Now</span>
+                <ArrowRight className="w-3 h-3" />
+              </button>
             </div>
           </div>
         </div>
@@ -309,21 +327,29 @@ export const CourseFlipCard: React.FC<CourseFlipCardProps> = ({
 
           <div className="relative z-10 pt-3 border-t border-white/15 flex items-center justify-between gap-2">
             <Link
-              to="/contact"
+              to={syllabusPath}
               className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold transition"
             >
-              Free Demo
+              Full Syllabus
             </Link>
-            <Link
-              to={syllabusPath}
-              className="flex-1 justify-center px-3 py-2 rounded-lg bg-[#E52320] hover:bg-[#C51D1A] text-white text-xs font-bold shadow-md transition flex items-center gap-1"
+            <button
+              type="button"
+              onClick={handleEnrollClick}
+              className="flex-1 justify-center px-3 py-2 rounded-lg bg-[#E52320] hover:bg-[#C51D1A] text-white text-xs font-bold shadow-md transition flex items-center gap-1 cursor-pointer"
             >
-              <span>Full Syllabus</span>
+              <span>Enroll Now</span>
               <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+            </button>
           </div>
         </div>
       </motion.div>
+
+      <EnrollAuthModal
+        isOpen={showAuthModal}
+        onClose={() => setShowAuthModal(false)}
+        courseTitle={course.title}
+        courseSlug={course.slug}
+      />
     </div>
   );
 };

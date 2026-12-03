@@ -657,6 +657,11 @@ export const TrainerDashboard: React.FC = () => {
                         <td className="py-3.5 px-4">
                           <p className="font-bold text-gray-900">{st.name}</p>
                           <p className="text-[11px] text-gray-500">{st.email}</p>
+                          {(st.gender || st.education_level) && (
+                            <p className="text-[10px] text-blue-700 font-semibold mt-0.5">
+                              {[st.gender, st.education_level].filter(Boolean).join(' · ')}
+                            </p>
+                          )}
                           <p className="text-[10px] text-gray-400">{st.college || 'Institute Student'}</p>
                         </td>
                         <td className="py-3.5 px-4 font-mono font-semibold text-gray-700">
@@ -667,21 +672,26 @@ export const TrainerDashboard: React.FC = () => {
                           <p className="text-[11px] text-gray-500">{st.batch_timing || '09:00 AM - 11:00 AM'}</p>
                         </td>
                         <td className="py-3.5 px-4">
-                          <div className="space-y-1 max-w-[140px]">
+                          <div className="space-y-1 max-w-[160px]">
                             <div className="flex items-center justify-between text-[11px]">
                               <span className="font-bold text-gray-700">
-                                {st.completed_topics ?? 1} / {st.total_topics ?? 10} topics
+                                {st.completed_topics ?? 0} / {st.total_topics ?? 0} topics
                               </span>
                               <span className="font-extrabold text-emerald-600">
-                                {st.progress_percentage ?? 10}%
+                                {st.progress_percentage ?? 0}%
                               </span>
                             </div>
                             <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
                               <div
                                 className="h-full bg-emerald-500 rounded-full"
-                                style={{ width: `${st.progress_percentage ?? 10}%` }}
+                                style={{ width: `${st.progress_percentage ?? 0}%` }}
                               />
                             </div>
+                            {st.quiz_best_score !== null && st.quiz_best_score !== undefined && (
+                              <p className="text-[10px] font-semibold text-indigo-700">
+                                Best Quiz: {st.quiz_best_score}%
+                              </p>
+                            )}
                           </div>
                         </td>
                         <td className="py-3.5 px-4 text-gray-500">{st.enrolled_at || '2026-02-15'}</td>

@@ -21,6 +21,7 @@ import {
   TrendingUp,
   UserCheck,
   Users,
+  Video,
 } from 'lucide-react';
 import { AdminCoursesTab } from './components/AdminCoursesTab';
 import { AdminStudentsEnrollmentsTab } from './components/AdminStudentsEnrollmentsTab';
@@ -35,6 +36,7 @@ export type AdminTabKey =
   | 'enquiries'
   | 'trainers'
   | 'batches'
+  | 'events'
   | 'site-cms';
 
 interface AdminDashboardProps {
@@ -49,6 +51,7 @@ const TAB_ROUTE_MAP: Record<AdminTabKey, string> = {
   enquiries: '/admin/enquiries',
   trainers: '/admin/trainers',
   batches: '/admin/batches',
+  events: '/admin/events',
   'site-cms': '/admin/site-cms',
 };
 
@@ -229,6 +232,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'ov
               },
               { key: 'trainers' as AdminTabKey, label: `Trainers (${trainers.length})`, icon: GraduationCap },
               { key: 'batches' as AdminTabKey, label: `Batches (${batches.length})`, icon: Calendar },
+              { key: 'events' as AdminTabKey, label: 'Webinars & Workshops', icon: Video },
               { key: 'site-cms' as AdminTabKey, label: 'Main Site & CMS', icon: Globe },
             ].map((tab) => {
               const Icon = tab.icon;
@@ -447,8 +451,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'ov
         />
       )}
 
-      {/* TAB: DEMO REQUESTS / ENQUIRIES & SITE CMS */}
-      {(activeTab === 'enquiries' || activeTab === 'site-cms') && (
+      {/* TAB: DEMO REQUESTS / ENQUIRIES, EVENTS & SITE CMS */}
+      {(activeTab === 'enquiries' || activeTab === 'events' || activeTab === 'site-cms') && (
         <AdminEnquiriesCMSTab
           mode={activeTab}
           enquiries={enquiries}

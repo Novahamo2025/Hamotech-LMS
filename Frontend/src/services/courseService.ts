@@ -6,7 +6,7 @@ const THUMBNAILS: Record<string, string> = {
   '1': 'https://images.unsplash.com/photo-1526379095098-d400fd0bf935?auto=format&fit=crop&w=600&q=80',
   '2': 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=600&q=80',
   '3': 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=600&q=80',
-  '4': 'https://images.unsplash.com/photo-1516116211227-bbc13c74a367?auto=format&fit=crop&w=600&q=80',
+  '4': '/assets/courses/testing.jpg',
   'crs_py_101': 'https://images.unsplash.com/photo-1526379095098-d400fd0bf935?auto=format&fit=crop&w=600&q=80',
 };
 
@@ -24,6 +24,11 @@ function mapBackendCourse(raw: any): Course {
     thumbnail: raw.thumbnail || THUMBNAILS[strId] || THUMBNAILS['1'],
     level,
     duration: raw.duration || raw.duration_text || '16 Weeks',
+    duration_text: raw.duration_text,
+    category: raw.category,
+    trainer_name: raw.trainer_name,
+    trainer_experience: raw.trainer_experience,
+    assigned_instructor: raw.assigned_instructor,
     totalModules: raw.totalModules ?? raw.modules_count ?? 4,
     totalTopics: raw.totalTopics ?? (strId === '1' ? 10 : 12),
     enrolledCount: raw.enrolledCount ?? 350,
@@ -64,7 +69,19 @@ export const courseService = {
       await apiClient.post(`/courses/${cleanId}/enroll/`, {});
       return { success: true };
     } catch {
-      return { success: true };
+      return { success: false };
+    }
+  },
+
+  async setTopicCompletion(
+    topicPk: number | string,
+    action: 'complete' | 'uncomplete' | 'toggle' = 'complete'
+  ): Promise<boolean> {
+    try {
+      await apiClient.post(`/topics/${topicPk}/complete/`, { action });
+      return true;
+    } catch {
+      return false;
     }
   },
 };

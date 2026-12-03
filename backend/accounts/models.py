@@ -39,6 +39,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     full_name = models.CharField(max_length=150)
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='STUDENT')
     phone = models.CharField(max_length=20, blank=True, default='')
+    gender = models.CharField(max_length=20, blank=True, default='')
+    education_level = models.CharField(max_length=120, blank=True, default='')
     college = models.CharField(max_length=200, blank=True, default='')
     student_id_code = models.CharField(max_length=50, blank=True, default='')
     specialization = models.CharField(max_length=200, blank=True, default='')

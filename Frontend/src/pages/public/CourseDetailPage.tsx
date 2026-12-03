@@ -4,13 +4,15 @@ import { useAuth } from '../../context/AuthContext';
 import { publicService, CourseDetailData } from '../../services/publicService';
 import { ChevronDown, ChevronUp, BookOpen, Lock } from 'lucide-react';
 import { TopicContentReaderModal } from '../../components/common/TopicContentReaderModal';
+import { EnrollAuthModal } from '../../components/common/EnrollAuthModal';
 
 export const CourseDetailPage: React.FC = () => {
   const { courseSlug } = useParams<{ courseSlug: string }>();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, role } = useAuth();
   const navigate = useNavigate();
   const [course, setCourse] = useState<CourseDetailData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [showEnrollAuthModal, setShowEnrollAuthModal] = useState(false);
   const [expandedModules, setExpandedModules] = useState<Record<number, boolean>>({});
   const [readingTopic, setReadingTopic] = useState<{
     topicId: number | string;
@@ -223,12 +225,19 @@ export const CourseDetailPage: React.FC = () => {
             )}
 
             <div className="pt-2 flex flex-col gap-3">
-              <Link
-                to="/register"
-                className="w-full text-center py-3 bg-[#E52320] hover:bg-[#C51D1A] text-white font-semibold text-sm rounded-xl shadow-sm transition"
+              <button
+                type="button"
+                onClick={() => {
+                  if (!isAuthenticated || role !== 'student') {
+                    setShowEnrollAuthModal(true);
+                  } else {
+                    navigate('/dashboard');
+                  }
+                }}
+                className="w-full text-center py-3 bg-[#E52320] hover:bg-[#C51D1A] text-white font-semibold text-sm rounded-xl shadow-sm transition cursor-pointer"
               >
                 Enroll now
-              </Link>
+              </button>
               <a
                 href={course?.brochure_file || "#"}
                 download
@@ -287,6 +296,13 @@ export const CourseDetailPage: React.FC = () => {
           }
         />
       )}
+
+      <EnrollAuthModal
+        isOpen={showEnrollAuthModal}
+        onClose={() => setShowEnrollAuthModal(false)}
+        courseTitle={course?.title || 'this course'}
+        courseSlug={course?.slug}
+      />
     </div>
   );
 };

@@ -19,7 +19,8 @@ from .views import (
     InstructorModuleQuizView,
     PublicWebsiteDataView, PublicContactEnquiryView,
     PublicPlacementsPageView, PublicContactPageView,
-    PublicStudentEventsView
+    PublicStudentEventsView, StudentEventEnrollView,
+    AdminEventEnrollmentsView, AdminEventEnrollmentDetailView
 )
 
 urlpatterns = [
@@ -74,4 +75,7 @@ urlpatterns = [
     path('public/contact/', PublicContactPageView.as_view(), name='public-contact-page'),
     path('public/contact-enquiry/', PublicContactEnquiryView.as_view(), name='public-contact-enquiry'),
     path('public/student-events/', PublicStudentEventsView.as_view(), name='public-student-events'),
+    path('events/enroll/', StudentEventEnrollView.as_view(), name='student-event-enroll'),
+    path('admin/event-enrollments/', AdminEventEnrollmentsView.as_view(), name='admin-event-enrollments'),
+    path('admin/event-enrollments/<int:enrollment_id>/', AdminEventEnrollmentDetailView.as_view(), name='admin-event-enrollment-detail'),
 ]

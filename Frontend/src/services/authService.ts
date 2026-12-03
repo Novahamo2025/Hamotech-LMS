@@ -11,7 +11,10 @@ export interface RegisterPayload {
   fullName: string;
   email: string;
   mobile: string;
-  college: string;
+  gender?: string;
+  educationLevel?: string;
+  customEducation?: string;
+  college?: string;
   studentId?: string;
   password: string;
   confirmPassword: string;
@@ -77,6 +80,8 @@ export function mapBackendUser(raw: any): User {
     fullName: raw.fullName || raw.full_name || (raw.email ? raw.email.split('@')[0] : 'Test Student'),
     email: raw.email || '',
     mobile: raw.mobile || raw.phone || '+91 98841 66198',
+    gender: raw.gender || '',
+    educationLevel: raw.educationLevel || raw.education_level || '',
     college: raw.college || defaultCollege,
     studentId: defaultIdCode,
     role,
@@ -211,20 +216,22 @@ export const authService = {
 
   async register(payload: RegisterPayload): Promise<AuthResponse> {
     try {
+      const resolvedEducation =
+        payload.educationLevel === 'Others' && payload.customEducation?.trim()
+          ? `Others (${payload.customEducation.trim()})`
+          : payload.educationLevel || '';
       const res = await apiClient.post<any>('/auth/register/', {
         full_name: payload.fullName.trim(),
         email: payload.email.trim(),
         phone: payload.mobile.trim(),
-        college: payload.college.trim(),
+        gender: (payload.gender || '').trim(),
+        education_level: resolvedEducation.trim(),
+        college: (payload.college || '').trim(),
         student_id_code: payload.studentId?.trim() || '',
         password: payload.password,
       });
       const token: string = res.data?.token || '';
       const user = mapBackendUser(res.data?.user || {});
-      if (token) {
-        localStorage.setItem(TOKEN_KEY, token);
-        localStorage.setItem(USER_KEY, JSON.stringify(user));
-      }
       return { token, user };
     } catch (err: any) {
       const data = err?.response?.data;

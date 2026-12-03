@@ -202,9 +202,6 @@ class CourseListSerializer(serializers.ModelSerializer):
     def get_is_enrolled(self, obj):
         request = self.context.get('request')
         student = getattr(request, 'user', None) if request and request.user.is_authenticated else None
-        if not student:
-            from accounts.models import User
-            student = User.objects.filter(role='STUDENT').first()
         if student:
             return CourseEnrollment.objects.filter(student=student, course=obj, status='active').exists()
         return False
@@ -269,13 +266,10 @@ class CourseDetailSerializer(serializers.ModelSerializer):
         # Calculate percentage of completed topics
         request = self.context.get('request')
         student = getattr(request, 'user', None) if request and request.user.is_authenticated else None
-        if not student:
-            from accounts.models import User
-            student = User.objects.filter(role='STUDENT').first()
         if student:
             from learning.models import TopicProgress
             total = Topic.objects.filter(module__course=obj, is_mandatory=True).count()
             if total > 0:
                 done = TopicProgress.objects.filter(student=student, topic__module__course=obj, is_completed=True).count()
                 return int((done / total) * 100)
-        return 18
+        return 0

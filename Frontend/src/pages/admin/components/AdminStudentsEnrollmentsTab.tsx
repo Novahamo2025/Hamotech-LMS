@@ -279,8 +279,9 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
                 <thead className="bg-[#F9FAFB] border-b border-[#E5E7EB] text-[#6B7280] uppercase text-[10px] tracking-wider font-bold">
                   <tr>
                     <th className="py-3 px-4">Student</th>
-                    <th className="py-3 px-4">Phone &amp; College</th>
+                    <th className="py-3 px-4">Phone, Gender &amp; Education</th>
                     <th className="py-3 px-4">Enrolled Course &amp; Instructor</th>
+                    <th className="py-3 px-4">Learning Progress</th>
                     <th className="py-3 px-4">Registered</th>
                     <th className="py-3 px-4">Status</th>
                     <th className="py-3 px-4 text-right">Actions</th>
@@ -305,7 +306,23 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
                       </td>
                       <td className="py-3.5 px-4">
                         <p className="font-medium text-[#374151]">{st.phone || '—'}</p>
-                        <p className="text-[11px] text-[#6B7280]">{st.college || '—'}</p>
+                        {(st.gender || st.education_level) && (
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {st.gender && (
+                              <span className="px-1.5 py-0.5 rounded bg-gray-100 text-gray-700 text-[10px] font-semibold">
+                                {st.gender}
+                              </span>
+                            )}
+                            {st.education_level && (
+                              <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-semibold">
+                                {st.education_level}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                        {st.college && (
+                          <p className="text-[11px] text-[#6B7280] mt-0.5">{st.college}</p>
+                        )}
                       </td>
                       <td className="py-3.5 px-4">
                         <div className="space-y-1">
@@ -323,10 +340,39 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
                           <div className="flex items-center gap-1.5 text-[11px] bg-red-50 text-gray-800 px-2 py-0.5 rounded-md border border-red-100 w-fit">
                             <GraduationCap className="w-3.5 h-3.5 text-[#E52320]" />
                             <span className="font-semibold">
-                              {st.assigned_instructor_name || 'Mr. Arun Kumar'}
+                              {st.assigned_instructor_name || 'Not Assigned'}
                             </span>
                           </div>
                         </div>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        {(st.enrollments_count ?? 0) === 0 ? (
+                          <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                            Registered · Not Enrolled
+                          </span>
+                        ) : (
+                          <div className="space-y-1 min-w-[130px]">
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="font-semibold text-gray-700">
+                                {st.completed_topics ?? 0} / {st.total_topics ?? 0} topics
+                              </span>
+                              <span className="font-extrabold text-emerald-600">
+                                {st.progress_percentage ?? 0}%
+                              </span>
+                            </div>
+                            <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                              <div
+                                className="h-full bg-emerald-500 rounded-full"
+                                style={{ width: `${st.progress_percentage ?? 0}%` }}
+                              />
+                            </div>
+                            {st.quiz_best_score !== null && st.quiz_best_score !== undefined && (
+                              <p className="text-[10px] font-semibold text-indigo-700">
+                                Best Quiz: {st.quiz_best_score}%
+                              </p>
+                            )}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 text-[#6B7280]">{st.created_at || '—'}</td>
                       <td className="py-3.5 px-4">
@@ -424,6 +470,7 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
                   <tr>
                     <th className="py-3 px-4">Student</th>
                     <th className="py-3 px-4">Course</th>
+                    <th className="py-3 px-4">Progress</th>
                     <th className="py-3 px-4">Assigned Instructor</th>
                     <th className="py-3 px-4">Batch</th>
                     <th className="py-3 px-4">Enrolled Date</th>
@@ -437,11 +484,39 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
                       <td className="py-3.5 px-4">
                         <p className="font-bold text-[#111827]">{enr.student_name}</p>
                         <p className="text-[11px] text-[#6B7280]">{enr.student_email}</p>
+                        {(enr.student_gender || enr.student_education) && (
+                          <p className="text-[10px] text-blue-700 font-medium mt-0.5">
+                            {[enr.student_gender, enr.student_education].filter(Boolean).join(' · ')}
+                          </p>
+                        )}
                         {enr.student_id_code && (
                           <p className="text-[10px] text-gray-400 font-mono">{enr.student_id_code}</p>
                         )}
                       </td>
                       <td className="py-3.5 px-4 font-semibold text-[#111827]">{enr.course_title}</td>
+                      <td className="py-3.5 px-4">
+                        <div className="space-y-1 min-w-[120px]">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="font-semibold text-gray-700">
+                              {enr.completed_topics ?? 0} / {enr.total_topics ?? 0}
+                            </span>
+                            <span className="font-extrabold text-emerald-600">
+                              {enr.progress_percentage ?? 0}%
+                            </span>
+                          </div>
+                          <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-emerald-500 rounded-full"
+                              style={{ width: `${enr.progress_percentage ?? 0}%` }}
+                            />
+                          </div>
+                          {enr.quiz_best_score !== null && enr.quiz_best_score !== undefined && (
+                            <p className="text-[10px] text-indigo-700 font-semibold">
+                              Quiz: {enr.quiz_best_score}%
+                            </p>
+                          )}
+                        </div>
+                      </td>
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-1.5 text-xs">
                           <GraduationCap className="w-3.5 h-3.5 text-[#E52320]" />

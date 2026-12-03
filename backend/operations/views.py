@@ -6,7 +6,7 @@ from django.utils import timezone
 import datetime
 from .models import (
     FeeRecord, FeeInstalment, Certificate, Assignment,
-    PlacementRecord, ContactEnquiry, InstituteProfile
+    PlacementRecord, ContactEnquiry, InstituteProfile, EventEnrollment
 )
 from .serializers import (
     FeeRecordSerializer, CertificateSerializer, AssignmentSerializer,
@@ -16,8 +16,8 @@ from .serializers import (
 from accounts.models import User
 from accounts.permissions import IsLMSAdmin, IsTrainerOrAdmin
 from courses.models import Course, Batch, Module, Topic, CourseEnrollment, LocalizedLesson, RealUseCase
-from learning.models import PracticeExercise, GameChallenge, ModuleProgress
-from assessments.models import MCQSet, Question
+from learning.models import PracticeExercise, GameChallenge, ModuleProgress, TopicProgress
+from assessments.models import MCQSet, Question, PracticeAttempt
 
 def get_current_user(request):
     if request.user.is_authenticated:
@@ -339,6 +339,23 @@ class AdminDashboardView(views.APIView):
             "recent_enquiries": recent_enquiries,
         })
 
+def _get_student_course_progress(student, course):
+    total_topics = Topic.objects.filter(module__course=course).count()
+    completed_topics = TopicProgress.objects.filter(
+        student=student, topic__module__course=course, is_completed=True
+    ).count()
+    progress_pct = int((completed_topics / total_topics) * 100) if total_topics > 0 else 0
+    best_attempt = PracticeAttempt.objects.filter(
+        student=student, mcq_set__module__course=course
+    ).order_by('-score').first()
+    return {
+        "completed_topics": completed_topics,
+        "total_topics": total_topics,
+        "progress_percentage": progress_pct,
+        "quiz_best_score": best_attempt.score if best_attempt else None,
+    }
+
+
 def _serialize_admin_student(s):
     enrollments = CourseEnrollment.objects.filter(student=s).select_related(
         'course', 'batch', 'course__assigned_instructor', 'batch__trainer'
@@ -349,6 +366,10 @@ def _serialize_admin_student(s):
     batch_timing = first_enr.batch.timing if first_enr and first_enr.batch else ""
 
     enrolled_courses = []
+    total_completed_sum = 0
+    total_topics_sum = 0
+    best_quiz_overall = None
+
     for enr in enrollments:
         c = enr.course
         instructor = c.assigned_instructor or (enr.batch.trainer if enr.batch else None)
@@ -356,6 +377,12 @@ def _serialize_admin_student(s):
         inst_email = instructor.email if instructor else "trainer@hamotech.com"
         inst_phone = getattr(instructor, 'phone', '') if instructor else ""
         inst_spec = getattr(instructor, 'specialization', 'Software Development') if instructor else "Software Development"
+        prog = _get_student_course_progress(s, c)
+        total_completed_sum += prog["completed_topics"]
+        total_topics_sum += prog["total_topics"]
+        if prog["quiz_best_score"] is not None:
+            if best_quiz_overall is None or prog["quiz_best_score"] > best_quiz_overall:
+                best_quiz_overall = prog["quiz_best_score"]
 
         enrolled_courses.append({
             "id": c.id,
@@ -367,6 +394,10 @@ def _serialize_admin_student(s):
             "batch_timing": enr.batch.timing if enr.batch else "",
             "status": enr.status,
             "enrolled_at": enr.enrolled_at.strftime("%Y-%m-%d %H:%M") if enr.enrolled_at else "",
+            "completed_topics": prog["completed_topics"],
+            "total_topics": prog["total_topics"],
+            "progress_percentage": prog["progress_percentage"],
+            "quiz_best_score": prog["quiz_best_score"],
             "assigned_instructor": {
                 "id": instructor.id if instructor else None,
                 "name": inst_name,
@@ -395,12 +426,16 @@ def _serialize_admin_student(s):
     name_parts = s.full_name.split()
     initials = "".join([p[0].upper() for p in name_parts[:2]]) if name_parts else "ST"
 
+    overall_progress_pct = int((total_completed_sum / total_topics_sum) * 100) if total_topics_sum > 0 else 0
+
     return {
         "id": s.id,
         "initials": initials,
         "name": s.full_name,
         "email": s.email,
         "phone": s.phone or "",
+        "gender": getattr(s, 'gender', '') or "",
+        "education_level": getattr(s, 'education_level', '') or "",
         "college": s.college or "",
         "student_id_code": s.student_id_code or "",
         "course": course_title,
@@ -408,6 +443,10 @@ def _serialize_admin_student(s):
         "batch": batch_name,
         "batch_id": first_enr.batch.id if first_enr and first_enr.batch else None,
         "batch_timing": batch_timing,
+        "completed_topics": total_completed_sum,
+        "total_topics": total_topics_sum,
+        "progress_percentage": overall_progress_pct,
+        "quiz_best_score": best_quiz_overall,
         "assigned_instructor_name": primary_inst_name,
         "assigned_instructor_email": primary_inst_email,
         "assigned_instructor": {
@@ -595,12 +634,15 @@ class AdminEnrollmentsView(views.APIView):
             inst = enr.course.assigned_instructor or (enr.batch.trainer if enr.batch else None)
             inst_name = inst.full_name if inst else (enr.course.trainer_name or "Mr. Arun Kumar")
             inst_email = inst.email if inst else "trainer@hamotech.com"
+            prog = _get_student_course_progress(enr.student, enr.course)
             items.append({
                 "id": enr.id,
                 "student_id": enr.student.id,
                 "student_name": enr.student.full_name,
                 "student_email": enr.student.email,
                 "student_phone": enr.student.phone or "",
+                "student_gender": getattr(enr.student, 'gender', '') or "",
+                "student_education": getattr(enr.student, 'education_level', '') or "",
                 "student_college": enr.student.college or "",
                 "student_id_code": enr.student.student_id_code or f"HAMO-STD-2026-{enr.student.id:03d}",
                 "course_id": enr.course.id,
@@ -610,6 +652,10 @@ class AdminEnrollmentsView(views.APIView):
                 "batch_timing": enr.batch.timing if enr.batch else "",
                 "assigned_instructor_name": inst_name,
                 "assigned_instructor_email": inst_email,
+                "completed_topics": prog["completed_topics"],
+                "total_topics": prog["total_topics"],
+                "progress_percentage": prog["progress_percentage"],
+                "quiz_best_score": prog["quiz_best_score"],
                 "status": enr.status,
                 "enrolled_at": enr.enrolled_at.strftime("%Y-%m-%d %H:%M") if enr.enrolled_at else "",
             })
@@ -1128,17 +1174,146 @@ class PublicContactEnquiryView(views.APIView):
 class PublicStudentEventsView(views.APIView):
     """
     Publicly accessible endpoint returning dynamic webinars and workshops for the Student Portal.
-    Allows students and previewers to see live events scheduled and edited by LMS administrators.
+    Also returns the authenticated student's enrolled event keys when Bearer token is provided.
     """
-    authentication_classes = []
     permission_classes = []
 
     def get(self, request):
         profile, _ = InstituteProfile.objects.get_or_create(id=1)
+        enrolled_events = []
+        if request.user and request.user.is_authenticated:
+            enrolled_events = [
+                f"{e.event_type}:{e.event_id}"
+                for e in EventEnrollment.objects.filter(student=request.user)
+            ]
         return Response({
             "webinars": profile.webinars_list or [],
             "workshops": profile.workshops_list or [],
+            "enrolled_events": enrolled_events,
         })
+
+
+class StudentEventEnrollView(views.APIView):
+    """
+    Enroll a student into a Live Webinar / Masterclass or Hands-on Workshop / Bootcamp
+    after verifying their account password.
+    """
+    permission_classes = []
+
+    def post(self, request):
+        event_type = (request.data.get('event_type') or '').strip().lower()
+        event_id = str(request.data.get('event_id') or '').strip()
+        event_title = (request.data.get('event_title') or '').strip()
+        full_name = (request.data.get('full_name') or '').strip()
+        phone = (request.data.get('phone') or '').strip()
+        email = (request.data.get('email') or '').strip()
+        password = request.data.get('password') or ''
+
+        if event_type not in ('webinar', 'workshop') or not event_id or not event_title:
+            return Response(
+                {"error": "event_type ('webinar' or 'workshop'), event_id, and event_title are required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not email or not password:
+            return Response(
+                {"error": "Email and account password are required to enroll."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user = None
+        if request.user and request.user.is_authenticated and request.user.email.lower() == email.lower():
+            user = request.user
+        else:
+            user = User.objects.filter(email__iexact=email).first()
+
+        if not user or not user.check_password(password):
+            return Response(
+                {"error": "Invalid password. Please enter your valid account password to enroll."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        enr, created = EventEnrollment.objects.update_or_create(
+            email=user.email,
+            event_type=event_type,
+            event_id=event_id,
+            defaults={
+                "student": user,
+                "event_title": event_title,
+                "full_name": full_name or user.full_name,
+                "phone": phone or user.phone or "",
+            },
+        )
+
+        return Response(
+            {
+                "message": f"Successfully enrolled in {event_title}!",
+                "enrollment": {
+                    "id": enr.id,
+                    "event_type": enr.event_type,
+                    "event_id": enr.event_id,
+                    "event_title": enr.event_title,
+                    "full_name": enr.full_name,
+                    "email": enr.email,
+                    "phone": enr.phone,
+                    "event_key": f"{enr.event_type}:{enr.event_id}",
+                    "enrolled_at": enr.enrolled_at.strftime("%Y-%m-%d %H:%M") if enr.enrolled_at else "",
+                },
+            },
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+
+def _serialize_event_enrollment(enr):
+    return {
+        "id": enr.id,
+        "student_id": enr.student_id,
+        "event_type": enr.event_type,
+        "event_id": enr.event_id,
+        "event_title": enr.event_title,
+        "full_name": enr.full_name,
+        "email": enr.email,
+        "phone": enr.phone or "",
+        "enrolled_at": enr.enrolled_at.strftime("%Y-%m-%d %H:%M") if enr.enrolled_at else "",
+    }
+
+
+class AdminEventEnrollmentsView(views.APIView):
+    """Super Admin endpoint returning enrolled students for Webinars & Workshops."""
+    permission_classes = [IsLMSAdmin]
+
+    def get(self, request):
+        event_type = request.query_params.get('event_type')
+        event_id = request.query_params.get('event_id')
+        qs = EventEnrollment.objects.select_related('student').order_by('-enrolled_at')
+        if event_type:
+            qs = qs.filter(event_type=event_type)
+        if event_id:
+            qs = qs.filter(event_id=event_id)
+
+        all_items = [_serialize_event_enrollment(e) for e in qs]
+        webinar_enrollments = [item for item in all_items if item['event_type'] == 'webinar']
+        workshop_enrollments = [item for item in all_items if item['event_type'] == 'workshop']
+
+        counts = {}
+        for item in EventEnrollment.objects.all():
+            key = f"{item.event_type}:{item.event_id}"
+            counts[key] = counts.get(key, 0) + 1
+
+        return Response({
+            "total_count": len(all_items),
+            "webinar_enrollments": webinar_enrollments,
+            "workshop_enrollments": workshop_enrollments,
+            "counts": counts,
+        })
+
+
+class AdminEventEnrollmentDetailView(views.APIView):
+    permission_classes = [IsLMSAdmin]
+
+    def delete(self, request, enrollment_id):
+        enr = get_object_or_404(EventEnrollment, id=enrollment_id)
+        enr.delete()
+        return Response({"message": "Event enrollment removed."})
 
 def _serialize_admin_course(c):
     total_topics = Topic.objects.filter(module__course=c).count()
@@ -1775,13 +1950,14 @@ class InstructorAssignedCoursesView(views.APIView):
             enrolled_students = []
             for enr in enrollments:
                 st = enr.student
-                done_topics = TopicProgress.objects.filter(student=st, topic__module__course=c, is_completed=True).count()
-                progress_pct = int((done_topics / total_top) * 100) if total_top > 0 else 0
+                prog = _get_student_course_progress(st, c)
                 enrolled_students.append({
                     "id": st.id,
                     "name": st.full_name,
                     "email": st.email,
                     "phone": st.phone or "",
+                    "gender": getattr(st, 'gender', '') or "",
+                    "education_level": getattr(st, 'education_level', '') or "",
                     "college": st.college or "Institute Student",
                     "student_id_code": st.student_id_code or f"HAMO-STD-2026-{st.id:03d}",
                     "batch_id": enr.batch.id if enr.batch else None,
@@ -1789,9 +1965,10 @@ class InstructorAssignedCoursesView(views.APIView):
                     "batch_timing": enr.batch.timing if enr.batch else "09:00 AM - 11:00 AM",
                     "status": enr.status,
                     "enrolled_at": enr.enrolled_at.strftime("%Y-%m-%d") if enr.enrolled_at else "",
-                    "completed_topics": done_topics,
-                    "total_topics": total_top,
-                    "progress_percentage": progress_pct,
+                    "completed_topics": prog["completed_topics"],
+                    "total_topics": prog["total_topics"],
+                    "progress_percentage": prog["progress_percentage"],
+                    "quiz_best_score": prog["quiz_best_score"],
                 })
 
             data.append({

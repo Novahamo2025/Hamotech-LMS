@@ -76,7 +76,7 @@ export const MOCK_COURSES: Course[] = [
     code: 'HT-QA-401',
     title: 'Software Testing',
     description: 'Manual testing, automation with Selenium, TestNG, Cucumber BDD, and CI/CD quality engineering.',
-    thumbnail: 'https://images.unsplash.com/photo-1516116211227-bbc13c74a367?auto=format&fit=crop&w=600&q=80',
+    thumbnail: '/assets/courses/testing.jpg',
     level: 'Beginner',
     duration: '12 Weeks',
     totalModules: 0,

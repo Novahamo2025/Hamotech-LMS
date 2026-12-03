@@ -568,4 +568,69 @@ class PublicWebsiteAPITests(TestCase):
         self.assertTrue(new_top.localized_lessons.filter(language_code="en").exists())
 
 
+class EventEnrollmentTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.admin_user = User.objects.create_superuser(
+            email="admin_events@hamotechlms.in",
+            full_name="Events Admin",
+            password="AdminEventPass@2026",
+        )
+        self.student_user = User.objects.create_user(
+            email="student_events@hamotechlms.in",
+            full_name="Karthik Student",
+            phone="+91 9876511122",
+            password="StudentPass@2026",
+            role="STUDENT",
+        )
+
+    def test_student_password_verified_event_enrollment_and_admin_list(self):
+        # Wrong password must fail
+        bad_res = self.client.post('/api/v1/operations/events/enroll/', {
+            'event_type': 'webinar',
+            'event_id': 'web_101',
+            'event_title': 'Python Concurrency Live Masterclass',
+            'full_name': 'Karthik Student',
+            'phone': '+91 9876511122',
+            'email': 'student_events@hamotechlms.in',
+            'password': 'WrongPassword',
+        }, format='json')
+        self.assertEqual(bad_res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        # Valid password succeeds for webinar and workshop
+        ok_web = self.client.post('/api/v1/operations/events/enroll/', {
+            'event_type': 'webinar',
+            'event_id': 'web_101',
+            'event_title': 'Python Concurrency Live Masterclass',
+            'full_name': 'Karthik Student',
+            'phone': '+91 9876511122',
+            'email': 'student_events@hamotechlms.in',
+            'password': 'StudentPass@2026',
+        }, format='json')
+        self.assertEqual(ok_web.status_code, status.HTTP_201_CREATED)
+
+        ok_ws = self.client.post('/api/v1/operations/events/enroll/', {
+            'event_type': 'workshop',
+            'event_id': 'ws_202',
+            'event_title': 'FastAPI & Docker Bootcamp',
+            'full_name': 'Karthik Student',
+            'phone': '+91 9876511122',
+            'email': 'student_events@hamotechlms.in',
+            'password': 'StudentPass@2026',
+        }, format='json')
+        self.assertEqual(ok_ws.status_code, status.HTTP_201_CREATED)
+
+        # Admin sees both enrolled records under respective lists
+        self.client.force_authenticate(user=self.admin_user)
+        admin_res = self.client.get('/api/v1/operations/admin/event-enrollments/')
+        self.assertEqual(admin_res.status_code, status.HTTP_200_OK)
+        data = admin_res.json()
+        self.assertEqual(len(data['webinar_enrollments']), 1)
+        self.assertEqual(len(data['workshop_enrollments']), 1)
+        self.assertEqual(data['webinar_enrollments'][0]['full_name'], 'Karthik Student')
+        self.assertEqual(data['workshop_enrollments'][0]['event_title'], 'FastAPI & Docker Bootcamp')
+        self.assertEqual(data['counts']['webinar:web_101'], 1)
+
+
+
 

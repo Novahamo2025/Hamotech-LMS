@@ -14,6 +14,7 @@ import {
   MessageSquareMore,
   Globe,
   ExternalLink,
+  Video,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 
@@ -36,6 +37,7 @@ export const AdminLayout: React.FC = () => {
     { to: '/admin/enquiries', label: 'Demo Requests', icon: MessageSquareMore },
     { to: '/admin/trainers', label: 'Trainers', icon: GraduationCap },
     { to: '/admin/batches', label: 'Batches', icon: Calendar },
+    { to: '/admin/events', label: 'Webinars & Workshops', icon: Video },
     { to: '/admin/site-cms', label: 'Main Site & CMS', icon: Globe },
   ];
 

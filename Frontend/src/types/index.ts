@@ -11,6 +11,8 @@ export interface User {
   fullName: string;
   email: string;
   mobile: string;
+  gender?: string;
+  educationLevel?: string;
   college: string;
   studentId?: string;
   role: UserRole;
