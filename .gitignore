@@ -58,5 +58,6 @@ wheels/
 env/
 venv/
 ENV/
+.firebase/
 env.bak/
 venv.bak/

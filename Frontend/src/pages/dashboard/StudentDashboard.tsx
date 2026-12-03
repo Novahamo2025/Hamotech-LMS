@@ -145,7 +145,7 @@ const DEFAULT_COURSES: Course[] = [
 ];
 
 export const StudentDashboard: React.FC = () => {
-  const { user, logout, login } = useAuth();
+  const { user, logout } = useAuth();
   const {
     enrolledCourseIds,
     enrollInCourse,
@@ -181,15 +181,6 @@ export const StudentDashboard: React.FC = () => {
       setViewMode('dashboard');
     }
   }, [location.pathname, routeCourseId]);
-
-  const handleQuickStudentLogin = async () => {
-    try {
-      await login({ email: 'student@hamotech.com', password: 'Test1@1234' });
-      confetti({ particleCount: 60, spread: 60, origin: { y: 0.7 } });
-    } catch {
-      // Fallback
-    }
-  };
 
   // State
   const [courses, setCourses] = useState<Course[]>(DEFAULT_COURSES);
@@ -774,7 +765,7 @@ export const StudentDashboard: React.FC = () => {
                 </div>
               ) : (
                 <button
-                  onClick={handleQuickStudentLogin}
+                  onClick={() => navigate('/login')}
                   className="px-3 py-1.5 bg-[#E52320] hover:bg-[#C51D1A] text-white text-xs font-bold rounded-lg shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   <span>{t.signInStudent}</span>
@@ -1794,7 +1785,7 @@ export const StudentDashboard: React.FC = () => {
               </div>
             ) : (
               <button
-                onClick={handleQuickStudentLogin}
+                onClick={() => navigate('/login')}
                 className="px-3 py-1.5 bg-[#E52320] hover:bg-[#C51D1A] text-white text-xs font-bold rounded-lg shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
                 title={t.signInStudent}
               >

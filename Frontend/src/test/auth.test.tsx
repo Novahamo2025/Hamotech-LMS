@@ -21,11 +21,17 @@ describe('Authentication UI & Validation Tests', () => {
     expect(screen.getByLabelText(/Email Address/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Sign In$/i })).toBeInTheDocument();
 
-    // Admin and Trainer login selectors must remain hidden
+    // Admin, Trainer & Student test/auto-fill selectors must remain absent
     expect(screen.queryByText(/Quick Demo Account Selector/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/LMS Admin/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Content Admin/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Trainer/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Test Student Credentials/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Auto-Fill Student Login/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Auto-Fill Faculty Login/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Auto-Fill Admin Login/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Faculty Instructor Login/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Administrator Login/i)).not.toBeInTheDocument();
   });
 
   it('toggles password visibility with interactive eye button', async () => {
