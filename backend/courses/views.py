@@ -382,7 +382,9 @@ def build_blocks_from_localized_lesson(topic, lang='en'):
             return True
         if prev_code and (raw_line.startswith('    ') or raw_line.startswith('\t')):
             return True
-        if _re.match(r'^(?:print|input|len|type|int|float|str|bool|list|dict|set|tuple|range|sum)\s*\(', t):
+        if _re.search(r'[\u0B80-\u0BFF\u0C00-\u0C7F]', t):
+            return False
+        if _re.match(r'^(?:print|input|len|type|int|float|str|bool|list|dict|set|tuple|range|sum)\s*\(.*\)\s*(?:#.*)?$', t) and not _re.search(r'\)\s+[a-zA-Z]{2,}', t):
             return True
         if _re.match(r'^(?:[a-zA-Z_][a-zA-Z0-9_]*|\d+[a-zA-Z_][a-zA-Z0-9_]*)\s*(?:\+|-|\*|\/|%|\/\/|\*\*)?=\s*.+$', t) and 'http' not in t.lower():
             return True

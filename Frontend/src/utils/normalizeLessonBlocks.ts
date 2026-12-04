@@ -63,10 +63,12 @@ export function isPythonCodeLine(rawLine: string, prevWasCode = false): boolean 
 
   // Function call like print(...), input(...), obj.method(...)
   if (
-    /^(?:print|input|len|type|int|float|str|bool|list|dict|set|tuple|range|sum|max|min|sorted|abs|round)\s*\(.*\)\s*(?:#.*)?$/.test(
+    !/[\u0B80-\u0BFF\u0C00-\u0C7F]/.test(trimmed) &&
+    !/\)\s+[a-zA-Z]{2,}/.test(trimmed) &&
+    (/^(?:print|input|len|type|int|float|str|bool|list|dict|set|tuple|range|sum|max|min|sorted|abs|round)\s*\(.*\)\s*(?:#.*)?$/.test(
       trimmed
     ) ||
-    /^[a-zA-Z_][a-zA-Z0-9_]*\.[a-zA-Z_][a-zA-Z0-9_]*\s*\(.*\)\s*(?:#.*)?$/.test(trimmed)
+      /^[a-zA-Z_][a-zA-Z0-9_]*\.[a-zA-Z_][a-zA-Z0-9_]*\s*\(.*\)\s*(?:#.*)?$/.test(trimmed))
   ) {
     return true;
   }
