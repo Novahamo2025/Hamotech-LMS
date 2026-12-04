@@ -67,6 +67,7 @@ export interface Module {
   courseId: string;
   order: number;
   title: string;
+  localized_names?: Partial<Record<LanguageCode, string>>;
   description: string;
   state: ModuleState;
   completionPercentage: number;

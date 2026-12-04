@@ -245,3 +245,58 @@ class HamotechLMSAPITests(TestCase):
         self.assertIn("Updated: Variables dynamically store", update_res.data['content']['simpleExplanation'])
         self.assertEqual(update_res.data['defaultCode'], update_payload['syntax_sample'])
         self.assertEqual(update_res.data['real_use_case']['feature_name'], "Dynamic Session Config")
+
+    def test_multilingual_block_translation_and_caching(self):
+        """Ensure is_poor_translation catches legacy glossary text and lesson endpoint caches translated blocks."""
+        from unittest.mock import patch
+        from courses.models import LocalizedLesson
+        from courses.translation_service import is_poor_translation, translate_blocks
+
+        self.assertTrue(is_poor_translation("Creating and Assigning மாறிகள் (Variables)", "ta"))
+        self.assertTrue(is_poor_translation("Before learning Python, imagine a situation.", "ta"))
+        self.assertFalse(is_poor_translation("மாறிகளை உருவாக்குதல் மற்றும் ஒதுக்குதல்", "ta"))
+        self.assertTrue(is_poor_translation("Before learning Python, you are going to understand how variables work in this module.", "ms"))
+        self.assertFalse(is_poor_translation("Cara mencipta pemboleh ubah dalam Python", "ms"))
+
+        sample_blocks = [
+            {"id": "h1", "type": "heading", "level": 1, "text": "Start Your Programming Journey"},
+            {"id": "p1", "type": "paragraph", "text": "Variables store values in memory."},
+            {"id": "c1", "type": "code", "language": "python", "title": "Interactive Python Example", "code": "x = 10\nprint(x)"},
+            {"id": "pr1", "type": "practice", "title": "Practice", "prompt": "Print x", "starter_code": "x = 1", "solution_code": "print(1)"},
+        ]
+        self.t1.content_blocks = sample_blocks
+        self.t1.lesson_title = "What is Python?"
+        self.t1.save()
+
+        # Legacy mixed glossary record should trigger clean regeneration
+        LocalizedLesson.objects.update_or_create(
+            topic=self.t1,
+            language_code="ta",
+            defaults={
+                "title": "அறிமுகம் (Introduction) to மாறிகள் (Variables)",
+                "what_and_why": "Old glossary text about மாறிகள் (Variables)",
+            },
+        )
+
+        def fake_translate(text, target_lang="ta"):
+            if not text:
+                return text
+            return f"[TA:{target_lang}] {text}"
+
+        with patch("courses.translation_service.translate_text", side_effect=fake_translate), \
+             patch("courses.translation_service.is_poor_translation", side_effect=lambda txt, lang: "(Variables)" in (txt or "") or "Old glossary" in (txt or "")):
+            translated = translate_blocks(sample_blocks, "ta")
+            self.assertEqual(translated[0]["text"], "[TA:ta] Start Your Programming Journey")
+            self.assertEqual(translated[1]["text"], "[TA:ta] Variables store values in memory.")
+            self.assertEqual(translated[2]["code"], "x = 10\nprint(x)")
+            self.assertEqual(translated[3]["starter_code"], "x = 1")
+            self.assertEqual(translated[3]["solution_code"], "print(1)")
+
+            res = self.client.get(f"/api/v1/topics/{self.t1.id}/lesson/?lang=ta")
+            self.assertEqual(res.status_code, 200)
+            self.assertEqual(res.data["lesson_title"], "[TA:ta] What is Python?")
+            self.assertEqual(res.data["content_blocks"][0]["text"], "[TA:ta] Start Your Programming Journey")
+            self.assertEqual(res.data["content_blocks"][2]["code"], "x = 10\nprint(x)")
+
+        cached = LocalizedLesson.objects.get(topic=self.t1, language_code="ta")
+        self.assertTrue(isinstance(cached.content_blocks, list) and len(cached.content_blocks) == 4)

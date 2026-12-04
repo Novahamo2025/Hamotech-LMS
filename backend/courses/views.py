@@ -211,12 +211,21 @@ class CourseModulesListView(views.APIView):
             elif mod_completed == len(topics) and len(topics) > 0:
                 mod_state = "PASSED"
 
+            from courses.translation_service import translate_text
+            mod_localized_names = {
+                "en": mod.name,
+                "te": translate_text(mod.name, "te") or mod.name,
+                "ta": translate_text(mod.name, "ta") or mod.name,
+                "ms": translate_text(mod.name, "ms") or mod.name,
+            }
+
             modules_data.append({
                 "id": f"mod_{str(mod.sequence_number).zfill(2)}",
                 "module_id": mod.id,
                 "courseId": str(course.id),
                 "order": mod.sequence_number,
                 "title": mod.name,
+                "localized_names": mod_localized_names,
                 "description": mod.description,
                 "state": mod_state,
                 "completionPercentage": pct,
@@ -322,12 +331,17 @@ class TopicCompleteToggleView(views.APIView):
 def build_blocks_from_localized_lesson(topic, lang='en'):
     """
     Builds rich W3Schools / GeeksforGeeks blocks directly from instructor-authored
-    LocalizedLesson, RealUseCase, and PracticeExercise data.
+    LocalizedLesson, RealUseCase, and PracticeExercise data with localized UI labels.
     """
+    from courses.translation_service import BLOCK_LABELS_I18N
+
+    lang_key = lang if lang in BLOCK_LABELS_I18N else 'en'
+    lbl_i18n = BLOCK_LABELS_I18N[lang_key]
+
     lesson = None
     if hasattr(topic, 'localized_lessons'):
-        lesson = topic.localized_lessons.filter(language_code=lang).first()
-        if not lesson and lang != 'en':
+        lesson = topic.localized_lessons.filter(language_code=lang_key).first()
+        if not lesson and lang_key != 'en':
             lesson = topic.localized_lessons.filter(language_code='en').first()
         if not lesson:
             lesson = topic.localized_lessons.first()
@@ -408,7 +422,7 @@ def build_blocks_from_localized_lesson(topic, lang='en'):
                         blocks.append({
                             "id": f"blk_code_snippet_{topic.id}_{idx}_{seg_idx}",
                             "type": "code",
-                            "title": "Interactive Python Example",
+                            "title": lbl_i18n["example_title"],
                             "language": "python",
                             "code": joined,
                             "expected_output": "3000" if "price * quantity" in joined else ("15" if "score" in joined else "")
@@ -437,13 +451,13 @@ def build_blocks_from_localized_lesson(topic, lang='en'):
             "id": f"blk_h2_syntax_{topic.id}",
             "type": "heading",
             "level": 2,
-            "text": "Code Implementation & Syntax Demonstration"
+            "text": lbl_i18n["syntax_heading"]
         })
-        expected_output = "Ravi 20 85.5" if "student_name" in syntax else "Code executed successfully."
+        expected_output = "Ravi 20 85.5" if "student_name" in syntax else lbl_i18n["executed_ok"]
         blocks.append({
             "id": f"blk_code_main_{topic.id}",
             "type": "code",
-            "title": f"{lesson_title} - Code Syntax",
+            "title": f"{lesson_title} - {lbl_i18n['code_syntax_suffix']}",
             "language": "python",
             "code": syntax,
             "expected_output": expected_output
@@ -460,13 +474,13 @@ def build_blocks_from_localized_lesson(topic, lang='en'):
                     parts = line.split('stores')
                     rows.append([parts[0].strip(), "Stores " + parts[1].strip()])
                 else:
-                    rows.append([f"Item {idx}", line])
+                    rows.append([f"{idx}", line])
             if rows:
                 blocks.append({
                     "id": f"blk_tbl_lbl_{topic.id}",
                     "type": "table",
-                    "title": "Variable Assignment & Storage Breakdown",
-                    "headers": ["Variable Identifier", "Memory Storage & Value"],
+                    "title": lbl_i18n["table_title"],
+                    "headers": [lbl_i18n["table_col_1"], lbl_i18n["table_col_2"]],
                     "rows": rows
                 })
 
@@ -477,7 +491,7 @@ def build_blocks_from_localized_lesson(topic, lang='en'):
             "id": f"blk_note_mistakes_{topic.id}",
             "type": "note",
             "variant": "warning",
-            "title": "Common Pitfalls & Best Practices to Avoid Errors",
+            "title": lbl_i18n["mistakes_title"],
             "text": mistakes
         })
 
@@ -492,18 +506,105 @@ def build_blocks_from_localized_lesson(topic, lang='en'):
             sol = sol.replace('total_fee = 0', 'total_fee = 50000')
             sol = sol.replace('paid_amount = 0', 'paid_amount = 20000')
 
+        ex_title = ex.title or lesson_title
+        ex_prompt = ex.prompt or "Write a Python program applying the concepts from this lesson."
+        ex_hint = ex.hint or "Check variable assignments and mathematical operations."
+        if lang_key != 'en':
+            from courses.translation_service import translate_text
+            ex_title = translate_text(ex_title, lang_key) or ex_title
+            ex_prompt = translate_text(ex_prompt, lang_key) or ex_prompt
+            ex_hint = translate_text(ex_hint, lang_key) or ex_hint
+
         blocks.append({
             "id": f"blk_practice_{topic.id}",
             "type": "practice",
-            "title": ex.title or f"Hands-on Exercise: {lesson_title}",
-            "prompt": ex.prompt or "Write a Python program applying the concepts from this lesson.",
+            "title": (
+                ex_title
+                if ex_title.lower().startswith((lbl_i18n["practice_prefix"].lower(), "hands-on"))
+                else f"{lbl_i18n['practice_prefix']}: {ex_title}"
+            ),
+            "prompt": ex_prompt,
             "starter_code": starter,
             "solution_code": sol,
-            "hint": ex.hint or "Check variable assignments and mathematical operations.",
-            "explanation": f"Solving {ex.title} confirms mastery of {lesson_title}."
+            "hint": ex_hint,
+            "explanation": ex_prompt
         })
 
     return blocks
+
+
+def resolve_localized_lesson_and_blocks(topic, lang='en'):
+    """
+    Returns (lesson_obj, content_blocks, lesson_title) for the requested language.
+    Translates & caches full modular content_blocks and prose in LocalizedLesson when lang != 'en'.
+    """
+    from courses.translation_service import (
+        auto_generate_multilingual_lessons_for_topic,
+        is_poor_translation,
+        translate_blocks,
+        translate_text,
+    )
+
+    lang = (lang or 'en').lower().strip()
+    if lang not in ('en', 'te', 'ta', 'ms'):
+        lang = 'en'
+
+    en_lesson = topic.localized_lessons.filter(language_code='en').first()
+    base_blocks = topic.content_blocks if (isinstance(topic.content_blocks, list) and len(topic.content_blocks) > 0) else []
+
+    if lang == 'en':
+        blocks = base_blocks or build_blocks_from_localized_lesson(topic, 'en') or get_default_blocks_for_topic(topic, 'en')
+        title = topic.lesson_title or (en_lesson.title if en_lesson else topic.name)
+        return en_lesson, blocks, title
+
+    lesson = topic.localized_lessons.filter(language_code=lang).first()
+    needs_regen = (
+        not lesson
+        or is_poor_translation(lesson.title, lang)
+        or (lesson.what_and_why and is_poor_translation(lesson.what_and_why, lang))
+    )
+    if needs_regen:
+        try:
+            auto_generate_multilingual_lessons_for_topic(topic)
+            lesson = topic.localized_lessons.filter(language_code=lang).first()
+        except Exception:
+            pass
+
+    if base_blocks:
+        cached_blocks = lesson.content_blocks if (lesson and isinstance(lesson.content_blocks, list)) else []
+        cache_valid = len(cached_blocks) == len(base_blocks) and len(cached_blocks) > 0
+        if cache_valid:
+            first_prose = next(
+                (b.get('text', '') for b in cached_blocks if isinstance(b, dict) and b.get('type') in ('paragraph', 'heading', 'subheading') and b.get('text')),
+                ''
+            )
+            if first_prose and is_poor_translation(first_prose, lang):
+                cache_valid = False
+
+        if not cache_valid:
+            translated_blocks = translate_blocks(base_blocks, lang)
+            if lesson:
+                lesson.content_blocks = translated_blocks
+                lesson.save(update_fields=['content_blocks'])
+            else:
+                src_title = topic.lesson_title or topic.name
+                trans_title = (translate_text(src_title, lang) or src_title)[:200]
+                lesson = LocalizedLesson.objects.create(
+                    topic=topic,
+                    language_code=lang,
+                    title=trans_title,
+                    what_and_why=topic.notes_text or topic.summary or src_title,
+                    syntax_sample='',
+                    content_blocks=translated_blocks,
+                )
+            content_blocks = translated_blocks
+        else:
+            content_blocks = cached_blocks
+    else:
+        content_blocks = build_blocks_from_localized_lesson(topic, lang) or get_default_blocks_for_topic(topic, lang)
+
+    topic_lesson_title = (lesson.title if lesson and lesson.title else None) or translate_text(topic.lesson_title or topic.name, lang) or topic.lesson_title or topic.name
+    return lesson, content_blocks, topic_lesson_title
 
 
 def resolve_topic_helper(pk, request=None):
@@ -959,8 +1060,9 @@ class TopicTutorialReaderView(views.APIView):
         guided_done = prog.guided_programs_done if prog else 0
 
         # Structured response combining both TypeScript frontend contract & backend keys
-        content_blocks = (build_blocks_from_localized_lesson(topic, lang) if lang != 'en' else None) or (topic.content_blocks if (topic.content_blocks and len(topic.content_blocks) > 0) else get_default_blocks_for_topic(topic, lang))
-        topic_lesson_title = (lesson.title if lesson and lang != 'en' else None) or topic.lesson_title or (lesson.title if lesson else topic.name)
+        lesson_resolved, content_blocks, topic_lesson_title = resolve_localized_lesson_and_blocks(topic, lang)
+        if lesson_resolved:
+            lesson = lesson_resolved
         return Response({
             # Frontend TopicTutorial interface fields:
             "id": topic_str_id,
@@ -1148,10 +1250,7 @@ class TopicLessonManageView(views.APIView):
         lang = request.query_params.get('lang', 'en').lower()
         if lang not in ['en', 'te', 'ta', 'ms']:
             lang = 'en'
-        lesson = topic.localized_lessons.filter(language_code=lang).first() or topic.localized_lessons.filter(language_code='en').first() or topic.localized_lessons.first()
-
-        content_blocks = (build_blocks_from_localized_lesson(topic, lang) if lang != 'en' else None) or (topic.content_blocks if (topic.content_blocks and len(topic.content_blocks) > 0) else get_default_blocks_for_topic(topic, lang))
-        topic_lesson_title = (lesson.title if lesson and lang != 'en' else None) or topic.lesson_title or (lesson.title if lesson else topic.name)
+        _, content_blocks, topic_lesson_title = resolve_localized_lesson_and_blocks(topic, lang)
 
         return Response({
             "id": topic.id,
@@ -1206,13 +1305,29 @@ class TopicLessonManageView(views.APIView):
 
         topic.save()
 
-        # Automatically generate multilingual explanations (Telugu, Tamil, Melayu)
-        try:
-            from courses.translation_service import auto_generate_multilingual_lessons_for_topic
-            auto_generate_multilingual_lessons_for_topic(topic)
-        except Exception as e:
-            import logging
-            logging.getLogger(__name__).warning(f"Auto translation generation error: {e}")
+        # Optionally store pre-translated content_blocks if explicitly supplied, otherwise auto-generate
+        localized_blocks_map = data.get("localized_content_blocks")
+        if isinstance(localized_blocks_map, dict):
+            for lcode, lblocks in localized_blocks_map.items():
+                if lcode in ('te', 'ta', 'ms') and isinstance(lblocks, list):
+                    LocalizedLesson.objects.update_or_create(
+                        topic=topic,
+                        language_code=lcode,
+                        defaults={
+                            "title": topic.lesson_title or topic.name,
+                            "what_and_why": topic.notes_text or topic.summary or topic.name,
+                            "syntax_sample": "",
+                            "content_blocks": lblocks,
+                        }
+                    )
+        else:
+            # Automatically generate multilingual explanations (Telugu, Tamil, Melayu)
+            try:
+                from courses.translation_service import auto_generate_multilingual_lessons_for_topic
+                auto_generate_multilingual_lessons_for_topic(topic)
+            except Exception as e:
+                import logging
+                logging.getLogger(__name__).warning(f"Auto translation generation error: {e}")
 
         return self.get(request, pk)
 

@@ -69,6 +69,36 @@ export interface LocalizedUIStrings {
   emailUs: string;
   callUs: string;
   trainingCenters: string;
+  facultyLabel: string;
+  moduleQuizTitle: (num: number) => string;
+  takeQuiz: string;
+  readyForQuizBanner: (num: number) => string;
+  takeModuleQuizCta: (num: number) => string;
+  interactivePythonExample: string;
+  consoleOutputLabel: string;
+  importantNoteLabel: string;
+  practiceExerciseLabel: string;
+  handsOnLabLabel: string;
+  starterCodeLabel: string;
+  loadIntoSandbox: string;
+  showHint: string;
+  hideHint: string;
+  hintLabel: string;
+  revealSolution: string;
+  hideSolution: string;
+  solutionCodeLabel: string;
+  explanationLabel: string;
+  editableSandbox: string;
+  runAndTest: string;
+  sandboxOutputLabel: string;
+  matchesExpected: string;
+  runtimeErrorLabel: string;
+  expectedOutputLabel: string;
+  testInputStdin: string;
+  enterInputPlaceholder: string;
+  topicsPreviewMode: (count: number) => string;
+  manageCurriculumAdmin: string;
+  manageFacultyPortal: string;
 }
 
 export const UI_I18N: Record<LanguageCode, LocalizedUIStrings> = {
@@ -139,6 +169,36 @@ export const UI_I18N: Record<LanguageCode, LocalizedUIStrings> = {
     emailUs: 'Email Support Desk',
     callUs: 'Call Helpline',
     trainingCenters: 'Classroom & Online Training Centers',
+    facultyLabel: 'Faculty:',
+    moduleQuizTitle: (num) => `Module ${num} Quiz`,
+    takeQuiz: 'Take Quiz',
+    readyForQuizBanner: (num) => `End of Module ${num} — Ready for Your Quiz?`,
+    takeModuleQuizCta: (num) => `Take Module ${num} Quiz ▶`,
+    interactivePythonExample: 'Interactive Python Example',
+    consoleOutputLabel: 'Console Output',
+    importantNoteLabel: 'Important Note',
+    practiceExerciseLabel: 'Practice Exercise',
+    handsOnLabLabel: 'Hands-on Lab',
+    starterCodeLabel: 'Starter Code:',
+    loadIntoSandbox: 'Load into Sandbox',
+    showHint: '💡 Show Hint',
+    hideHint: 'Hide Hint',
+    hintLabel: 'Hint:',
+    revealSolution: '✓ Reveal Solution',
+    hideSolution: 'Hide Solution',
+    solutionCodeLabel: 'Solution Code:',
+    explanationLabel: 'Explanation:',
+    editableSandbox: 'Editable Sandbox',
+    runAndTest: 'Run & Test',
+    sandboxOutputLabel: 'Sandbox Output',
+    matchesExpected: 'Matches Expected',
+    runtimeErrorLabel: 'Runtime / Syntax Error',
+    expectedOutputLabel: 'Expected Output:',
+    testInputStdin: 'Test Input (stdin):',
+    enterInputPlaceholder: 'Enter sample input value(s)...',
+    topicsPreviewMode: (count) => `${count} Curriculum Topics • Preview Mode`,
+    manageCurriculumAdmin: 'Manage Curriculum in Admin →',
+    manageFacultyPortal: 'Manage in Faculty Portal →',
   },
   te: {
     portalTitle: 'స్టూడెంట్ లెర్నింగ్ పోర్టల్',
@@ -207,6 +267,36 @@ export const UI_I18N: Record<LanguageCode, LocalizedUIStrings> = {
     emailUs: 'ఈమెయిల్ సపోర్ట్ డెస్క్',
     callUs: 'హెల్ప్‌లైన్‌కి కాల్ చేయండి',
     trainingCenters: 'క్లాస్‌రూమ్ మరియు ఆన్‌లైన్ ట్రైనింగ్ సెంటర్లు',
+    facultyLabel: 'ఫ్యాకల్టీ:',
+    moduleQuizTitle: (num) => `మాడ్యూల్ ${num} క్విజ్`,
+    takeQuiz: 'క్విజ్ రాయండి',
+    readyForQuizBanner: (num) => `మాడ్యూల్ ${num} ముగింపు — క్విజ్‌కు సిద్ధమా?`,
+    takeModuleQuizCta: (num) => `మాడ్యూల్ ${num} క్విజ్ రాయండి ▶`,
+    interactivePythonExample: 'ఇంటరాక్టివ్ పైథాన్ ఉదాహరణ',
+    consoleOutputLabel: 'కన్సోల్ అవుట్‌పుట్',
+    importantNoteLabel: 'ముఖ్యమైన గమనిక',
+    practiceExerciseLabel: 'ప్రాక్టీస్ అభ్యాసం',
+    handsOnLabLabel: 'హ్యాండ్స్-ఆన్ ల్యాబ్',
+    starterCodeLabel: 'ప్రారంభ కోడ్:',
+    loadIntoSandbox: 'శాండ్‌బాక్స్‌లో లోడ్ చేయండి',
+    showHint: '💡 సూచన చూపించు',
+    hideHint: 'సూచన దాచు',
+    hintLabel: 'సూచన:',
+    revealSolution: '✓ సమాధానం చూపించు',
+    hideSolution: 'సమాధానం దాచు',
+    solutionCodeLabel: 'సమాధాన కోడ్:',
+    explanationLabel: 'వివరణ:',
+    editableSandbox: 'ఎడిటబుల్ శాండ్‌బాక్స్',
+    runAndTest: 'రన్ & టెస్ట్',
+    sandboxOutputLabel: 'శాండ్‌బాక్స్ అవుట్‌పుట్',
+    matchesExpected: 'అంచనా అవుట్‌పుట్‌కు సరిపోలింది',
+    runtimeErrorLabel: 'రన్‌టైమ్ / సింటాక్స్ లోపం',
+    expectedOutputLabel: 'ఆశించిన అవుట్‌పుట్:',
+    testInputStdin: 'టెస్ట్ ఇన్‌పుట్ (stdin):',
+    enterInputPlaceholder: 'నమూనా ఇన్‌పుట్ విలువ(లు) నమోదు చేయండి...',
+    topicsPreviewMode: (count) => `${count} పాఠ్యాంశ టాపిక్స్ • ప్రివ్యూ మోడ్`,
+    manageCurriculumAdmin: 'అడ్మిన్‌లో పాఠ్యాంశాన్ని నిర్వహించండి →',
+    manageFacultyPortal: 'ఫ్యాకల్టీ పోర్టల్‌లో నిర్వహించండి →',
   },
   ta: {
     portalTitle: 'மாணவர் கற்றல் தளம்',
@@ -275,6 +365,36 @@ export const UI_I18N: Record<LanguageCode, LocalizedUIStrings> = {
     emailUs: 'மின்னஞ்சல் ஆதரவு மையம்',
     callUs: 'உதவிக்கு அழைக்கவும்',
     trainingCenters: 'வகுப்பறை மற்றும் இணையவழி பயிற்சி மையங்கள்',
+    facultyLabel: 'ஆசிரியர்:',
+    moduleQuizTitle: (num) => `தொகுதி ${num} வினாடி வினா`,
+    takeQuiz: 'தேர்வு எழுதுக',
+    readyForQuizBanner: (num) => `தொகுதி ${num} நிறைவு — வினாடி வினாவுக்குத் தயாரா?`,
+    takeModuleQuizCta: (num) => `தொகுதி ${num} வினாடி வினா எழுதுக ▶`,
+    interactivePythonExample: 'செயல்முறை பைதான் எடுத்துக்காட்டு',
+    consoleOutputLabel: 'கன்சோல் வெளியீடு',
+    importantNoteLabel: 'முக்கிய குறிப்பு',
+    practiceExerciseLabel: 'பயிற்சிப் பணி',
+    handsOnLabLabel: 'நேரடி பயிற்சி ஆய்வகம்',
+    starterCodeLabel: 'தொடக்கக் குறியீடு:',
+    loadIntoSandbox: 'பயிற்சி அரங்கில் ஏற்றுக',
+    showHint: '💡 குறிப்பைக் காட்டு',
+    hideHint: 'குறிப்பை மறை',
+    hintLabel: 'குறிப்பு:',
+    revealSolution: '✓ தீர்வைக் காட்டு',
+    hideSolution: 'தீர்வை மறை',
+    solutionCodeLabel: 'தீர்வுக் குறியீடு:',
+    explanationLabel: 'விளக்கம்:',
+    editableSandbox: 'திருத்தக்கூடிய பயிற்சி அரங்கம்',
+    runAndTest: 'இயக்கி சோதிக்கவும்',
+    sandboxOutputLabel: 'பயிற்சி அரங்க வெளியீடு',
+    matchesExpected: 'எதிர்பார்த்த வெளியீட்டுடன் பொருந்துகிறது',
+    runtimeErrorLabel: 'இயக்க / தொடரியல் பிழை',
+    expectedOutputLabel: 'எதிர்பார்க்கப்படும் வெளியீடு:',
+    testInputStdin: 'சோதனை உள்ளீடு (stdin):',
+    enterInputPlaceholder: 'மாதிரி உள்ளீட்டு மதிப்பை உள்ளிடவும்...',
+    topicsPreviewMode: (count) => `${count} பாடத்திட்ட தலைப்புகள் • முன்னோட்ட முறை`,
+    manageCurriculumAdmin: 'நிர்வாகத்தில் பாடத்திட்டத்தை நிர்வகி →',
+    manageFacultyPortal: 'ஆசிரியர் தளத்தில் நிர்வகி →',
   },
   ms: {
     portalTitle: 'Portal Pembelajaran Pelajar',
@@ -343,6 +463,36 @@ export const UI_I18N: Record<LanguageCode, LocalizedUIStrings> = {
     emailUs: 'Meja Bantuan Emel',
     callUs: 'Hubungi Talian Bantuan',
     trainingCenters: 'Pusat Latihan Bilik Darjah & Dalam Talian',
+    facultyLabel: 'Pengajar:',
+    moduleQuizTitle: (num) => `Kuiz Modul ${num}`,
+    takeQuiz: 'Ambil Kuiz',
+    readyForQuizBanner: (num) => `Akhir Modul ${num} — Bersedia untuk Kuiz Anda?`,
+    takeModuleQuizCta: (num) => `Ambil Kuiz Modul ${num} ▶`,
+    interactivePythonExample: 'Contoh Python Interaktif',
+    consoleOutputLabel: 'Output Konsol',
+    importantNoteLabel: 'Nota Penting',
+    practiceExerciseLabel: 'Latihan Praktikal',
+    handsOnLabLabel: 'Makmal Praktikal',
+    starterCodeLabel: 'Kod Permulaan:',
+    loadIntoSandbox: 'Muat ke Kotak Pasir',
+    showHint: '💡 Tunjuk Petunjuk',
+    hideHint: 'Sembunyi Petunjuk',
+    hintLabel: 'Petunjuk:',
+    revealSolution: '✓ Dedah Penyelesaian',
+    hideSolution: 'Sembunyi Penyelesaian',
+    solutionCodeLabel: 'Kod Penyelesaian:',
+    explanationLabel: 'Penjelasan:',
+    editableSandbox: 'Kotak Pasir Boleh Disunting',
+    runAndTest: 'Jalankan & Uji',
+    sandboxOutputLabel: 'Output Kotak Pasir',
+    matchesExpected: 'Sepadan dengan Jangkaan',
+    runtimeErrorLabel: 'Ralat Masa Larian / Sintaks',
+    expectedOutputLabel: 'Output Dijangka:',
+    testInputStdin: 'Input Ujian (stdin):',
+    enterInputPlaceholder: 'Masukkan nilai input sampel...',
+    topicsPreviewMode: (count) => `${count} Topik Kurikulum • Mod Pratonton`,
+    manageCurriculumAdmin: 'Urus Kurikulum di Admin →',
+    manageFacultyPortal: 'Urus di Portal Pengajar →',
   },
 };
 
@@ -1323,34 +1473,29 @@ export function getLocalizedTopic(
     }
     if (byKey && byKey.en) {
       const en = byKey.en;
+      const localizedStaticTitle = SIDEBAR_TOPICS_I18N[topicKey]?.[lang] || en.title;
       if (lang === 'te') {
         return {
           ...en,
           moduleName: `మాడ్యూల్ · పైథాన్ బేసిక్స్`,
-          title: `${en.title} (తెలుగు వివరణ)`,
-          overview: `${en.overview}\n\n[తెలుగు వివరణ]: ఈ పాఠం ద్వారా ప్రోగ్రామింగ్ సూత్రాలను మరియు రియల్-వరల్డ్ ప్రాక్టీస్‌ను క్షుణ్ణంగా నేర్చుకుంటారు.`,
-          keyPoints: en.keyPoints.map((p) => `[కీలక అంశం]: ${p}`),
-          bestPractices: en.bestPractices.map((b) => `[ఉత్తమ పద్ధతి]: ${b}`),
+          title: localizedStaticTitle,
+          overview: `${localizedStaticTitle} గురించి సమగ్ర వివరణ మరియు ప్రత్యక్ష కోడ్ ఉదాహరణలు క్రింద ఉన్నాయి.`,
         };
       }
       if (lang === 'ta') {
         return {
           ...en,
           moduleName: `தொகுதி · பைதான் அடிப்படைகள்`,
-          title: `${en.title} (தமிழ் விளக்கம்)`,
-          overview: `${en.overview}\n\n[தமிழ் விளக்கம்]: இந்த பாடத்தின் மூலம் பைதான் நிரலாக்க கோட்பாடுகளையும் நிறுவன பயன்பாடுகளையும் தெளிவாகக் கற்கலாம்.`,
-          keyPoints: en.keyPoints.map((p) => `[முக்கிய கருத்து]: ${p}`),
-          bestPractices: en.bestPractices.map((b) => `[சிறந்த நடைமுறை]: ${b}`),
+          title: localizedStaticTitle,
+          overview: `${localizedStaticTitle} குறித்த விரிவான விளக்கம் மற்றும் நேரடி குறியீட்டுப் பயிற்சி கீழே கொடுக்கப்பட்டுள்ளது.`,
         };
       }
       if (lang === 'ms') {
         return {
           ...en,
           moduleName: `Modul · Asas Python`,
-          title: `${en.title} (Penerangan Bahasa Melayu)`,
-          overview: `${en.overview}\n\n[Penerangan Melayu]: Melalui topik ini, anda akan menguasai konsep pengaturcaraan teras dan amalan pembangunan perisian dunia sebenar.`,
-          keyPoints: en.keyPoints.map((p) => `[Prinsip Utama]: ${p}`),
-          bestPractices: en.bestPractices.map((b) => `[Amalan Terbaik]: ${b}`),
+          title: localizedStaticTitle,
+          overview: `Penerangan terperinci dan contoh kod interaktif bagi topik ${localizedStaticTitle} disediakan di bawah.`,
         };
       }
       return en;
@@ -1380,11 +1525,14 @@ export function getLocalizedTopic(
   }
 
   if (lang === 'te') {
+    const safeSummary =
+      topicMeta?.summary && /[\u0C00-\u0C7F]/.test(topicMeta.summary) ? topicMeta.summary : '';
+    const safeTitle = SIDEBAR_TOPICS_I18N[topicKey]?.te || effectiveTitle;
     return {
-      title: `${effectiveTitle}`,
+      title: safeTitle,
       moduleName: `మాడ్యూల్ · ${effectiveCourse}`,
       order: topicKey,
-      overview: `${topicMeta?.summary || `${effectiveCourse} లోని ${effectiveTitle} పాఠం కోసం సమగ్ర అధ్యయనం మరియు ప్రత్యక్ష కోడ్ శిక్షణ.`}`,
+      overview: safeSummary || `${safeTitle} కోసం సమగ్ర అధ్యయనం మరియు ప్రత్యక్ష కోడ్ శిక్షణ.`,
       keyPoints: [
         `${effectiveTitle} యొక్క ప్రాథమిక సూత్రాలు మరియు వాడకాన్ని అర్థం చేసుకోండి.`,
         `రియల్-టైమ్ వెబ్ మరియు సాఫ్ట్‌వేర్ అభివృద్ధిలో దీని పాత్రను తెలుసుకోండి.`,
@@ -1409,11 +1557,14 @@ export function getLocalizedTopic(
   }
 
   if (lang === 'ta') {
+    const safeSummary =
+      topicMeta?.summary && /[\u0B80-\u0BFF]/.test(topicMeta.summary) ? topicMeta.summary : '';
+    const safeTitle = SIDEBAR_TOPICS_I18N[topicKey]?.ta || effectiveTitle;
     return {
-      title: `${effectiveTitle}`,
+      title: safeTitle,
       moduleName: `தொகுதி · ${effectiveCourse}`,
       order: topicKey,
-      overview: `${topicMeta?.summary || `${effectiveCourse} இன் ${effectiveTitle} தலைப்பிற்கான விரிவான விளக்கம் மற்றும் நேரடி குறியீட்டு பயிற்சி.`}`,
+      overview: safeSummary || `${safeTitle} தலைப்பிற்கான விரிவான விளக்கம் மற்றும் நேரடி குறியீட்டு பயிற்சி.`,
       keyPoints: [
         `${effectiveTitle} இன் அடிப்படைக் கருத்துக்கள் மற்றும் தொடரியல் விதிகளை அறியவும்.`,
         `நிறுவன மென்பொருள் மற்றும் இணைய பயன்பாட்டில் இதன் தேவையை உணரவும்.`,
@@ -1438,11 +1589,16 @@ export function getLocalizedTopic(
   }
 
   if (lang === 'ms') {
+    const looksEnglish =
+      topicMeta?.summary &&
+      /\b(the|and|with|learn|before|objectives|module|variables|how|you)\b/i.test(topicMeta.summary);
+    const safeSummary = topicMeta?.summary && !looksEnglish ? topicMeta.summary : '';
+    const safeTitle = SIDEBAR_TOPICS_I18N[topicKey]?.ms || effectiveTitle;
     return {
-      title: `${effectiveTitle}`,
+      title: safeTitle,
       moduleName: `Modul · ${effectiveCourse}`,
       order: topicKey,
-      overview: `${topicMeta?.summary || `Konsep pembelajaran terperinci, kod langsung dan bimbingan praktikal untuk ${effectiveTitle} dalam ${effectiveCourse}.`}`,
+      overview: safeSummary || `Konsep pembelajaran terperinci, kod langsung dan bimbingan praktikal untuk ${safeTitle} dalam ${effectiveCourse}.`,
       keyPoints: [
         `Kuasai konsep teras dan prinsip asas bagi ${effectiveTitle}.`,
         `Fahami seni bina dan corak reka bentuk perisian moden yang digunakan dalam pengeluaran industri.`,

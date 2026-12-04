@@ -205,7 +205,14 @@ export const StudentDashboard: React.FC = () => {
 
   // Modular Lesson Content State (W3Schools & GeeksforGeeks Blocks)
   const [lessonBlocks, setLessonBlocks] = useState<ContentBlock[]>([]);
-  const normalizedLessonBlocks = useMemo(() => normalizeLessonBlocks(lessonBlocks), [lessonBlocks]);
+  const normalizedLessonBlocks = useMemo(
+    () =>
+      normalizeLessonBlocks(lessonBlocks, {
+        codeTitle: t.interactivePythonExample,
+        outputTitle: t.consoleOutputLabel,
+      }),
+    [lessonBlocks, t]
+  );
   const [lessonTitle, setLessonTitle] = useState<string>('');
   const [revealedSolutions, setRevealedSolutions] = useState<Record<string, boolean>>({});
   const [revealedHints, setRevealedHints] = useState<Record<string, boolean>>({});
@@ -942,7 +949,7 @@ export const StudentDashboard: React.FC = () => {
                         {/* Assigned Faculty Badge */}
                         <div className="flex items-center gap-1.5 text-xs text-gray-800 bg-red-50/80 px-2.5 py-1.5 rounded-xl border border-red-100">
                           <GraduationCap className="w-3.5 h-3.5 text-[#E52320] shrink-0" />
-                          <span className="text-gray-500 font-medium">Faculty:</span>
+                          <span className="text-gray-500 font-medium">{t.facultyLabel}</span>
                           <span className="font-bold text-gray-900 truncate">
                             {course.trainer_name || (course as any).assigned_instructor?.name || 'Mr. Arun Kumar'}
                           </span>
@@ -1809,7 +1816,7 @@ export const StudentDashboard: React.FC = () => {
                 </h2>
                 <p className="text-[11px] text-gray-500">
                   {isAdminOrTrainer
-                    ? `${totalTopicsCount} Curriculum Topics • Preview Mode`
+                    ? t.topicsPreviewMode(totalTopicsCount)
                     : modules.length > 0
                     ? t.progressText(completedCount, totalTopicsCount, progressPercent)
                     : t.curriculumPending}
@@ -1820,7 +1827,7 @@ export const StudentDashboard: React.FC = () => {
             {/* Assigned Faculty Pill */}
             <div className="flex items-center gap-1.5 text-[11px] bg-red-50 text-gray-800 px-2 py-0.5 rounded-md border border-red-100 w-fit">
               <GraduationCap className="w-3.5 h-3.5 text-[#E52320]" />
-              <span className="text-gray-500 font-medium">Faculty:</span>
+              <span className="text-gray-500 font-medium">{t.facultyLabel}</span>
               <span className="font-bold text-gray-900">
                 {currentCourse?.trainer_name || (currentCourse as any)?.assigned_instructor?.name || 'Mr. Arun Kumar'}
               </span>
@@ -1875,14 +1882,16 @@ export const StudentDashboard: React.FC = () => {
             ) : (
               modules.map((mod, modIdx) => {
                 const modOrder = mod.order || modIdx + 1;
-                const isPy = selectedCourseId === '1';
+                const isPy = isPythonTrack(currentCourse) || selectedCourseId === '1';
                 const stdModName = (SIDEBAR_MODULES_I18N as any).en?.[`mod${modOrder}`];
+                const dbModLocalized = mod.localized_names?.[currentLanguage];
                 const localizedModName =
                   currentLanguage === 'en'
                     ? mod.title || stdModName || `Module ${modOrder}`
-                    : isPy && (!mod.title || mod.title === stdModName)
-                    ? (SIDEBAR_MODULES_I18N as any)[currentLanguage]?.[`mod${modOrder}`] || mod.title || `Module ${modOrder}`
-                    : mod.title || `Module ${modOrder}`;
+                    : dbModLocalized ||
+                      (isPy ? (SIDEBAR_MODULES_I18N as any)[currentLanguage]?.[`mod${modOrder}`] : undefined) ||
+                      mod.title ||
+                      `Module ${modOrder}`;
 
                 const resolveTopicLabel = (item: any) => {
                   const topicKey = `${modOrder}.${item.order || 1}`;
@@ -1897,7 +1906,7 @@ export const StudentDashboard: React.FC = () => {
                     return cleanTitle || `Topic ${topicKey}`;
                   }
                   const preset = (SIDEBAR_TOPICS_I18N as any)[topicKey];
-                  if (isPy && preset?.[currentLanguage] && (!cleanTitle || cleanTitle === preset.en)) {
+                  if (isPy && preset?.[currentLanguage]) {
                     return preset[currentLanguage];
                   }
                   return cleanTitle || `Topic ${topicKey}`;
@@ -1987,7 +1996,7 @@ export const StudentDashboard: React.FC = () => {
                           <div className="flex items-center gap-2 min-w-0">
                             <ClipboardCheck className="w-3.5 h-3.5 text-[#E52320] shrink-0" />
                             <span className="truncate font-bold text-xs">
-                              Module {modOrder} Quiz
+                              {t.moduleQuizTitle(modOrder)}
                             </span>
                           </div>
                           <span
@@ -1998,7 +2007,7 @@ export const StudentDashboard: React.FC = () => {
                                 : 'bg-[#E52320] text-white shadow-2xs'
                             )}
                           >
-                            {mod.quizBestScore != null ? `${mod.quizBestScore}%` : 'Take Quiz'}
+                            {mod.quizBestScore != null ? `${mod.quizBestScore}%` : t.takeQuiz}
                           </span>
                         </button>
                       )}
@@ -2335,7 +2344,7 @@ export const StudentDashboard: React.FC = () => {
                       title="Manage course curriculum in Admin Console"
                     >
                       <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                      <span>Manage Curriculum in Admin &rarr;</span>
+                      <span>{t.manageCurriculumAdmin}</span>
                     </Link>
                   ) : isTrainer ? (
                     <Link
@@ -2344,7 +2353,7 @@ export const StudentDashboard: React.FC = () => {
                       title="Manage course modules and notes in Faculty Portal"
                     >
                       <Sparkles className="w-3.5 h-3.5 text-blue-400" />
-                      <span>Manage in Faculty Portal &rarr;</span>
+                      <span>{t.manageFacultyPortal}</span>
                     </Link>
                   ) : (
                     <button
@@ -2381,7 +2390,7 @@ export const StudentDashboard: React.FC = () => {
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-4">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[#E52320] bg-red-50 px-2.5 py-1 rounded-md">
-                    {tutorialData?.moduleName}
+                    {currentActiveModule?.localized_names?.[currentLanguage] || tutorialData?.moduleName}
                   </span>
 
                   {/* Inline Topic Language Switcher */}
@@ -2459,8 +2468,9 @@ export const StudentDashboard: React.FC = () => {
                           <InlineCodeSandbox
                             key={block.id}
                             initialCode={block.code}
-                            title={block.title || 'Interactive Python Example'}
+                            title={block.title || t.interactivePythonExample}
                             expectedOutput={block.expected_output}
+                            lang={currentLanguage}
                             language={
                               selectedCourseId === '1' ||
                               currentCourse?.title.toLowerCase().includes('python') ||
@@ -2478,7 +2488,7 @@ export const StudentDashboard: React.FC = () => {
                             className="rounded-xl bg-[#0D1117] border border-gray-800 p-4 font-mono text-xs text-emerald-400 space-y-1"
                           >
                             <span className="text-[10px] font-bold uppercase text-gray-400 tracking-wider">
-                              {block.title || 'Console Output'}
+                              {block.title || t.consoleOutputLabel}
                             </span>
                             <pre className="whitespace-pre-wrap leading-relaxed">{block.output}</pre>
                           </div>
@@ -2545,7 +2555,7 @@ export const StudentDashboard: React.FC = () => {
                           >
                             <div className="flex items-center gap-2 font-black text-xs uppercase tracking-wider">
                               <AlertCircle className="w-4 h-4 shrink-0" />
-                              <span>{block.title || 'Important Note'}</span>
+                              <span>{block.title || t.importantNoteLabel}</span>
                             </div>
                             <RichLessonText
                               text={block.text}
@@ -2564,10 +2574,10 @@ export const StudentDashboard: React.FC = () => {
                             <div className="flex items-center justify-between">
                               <h4 className="text-sm font-black text-emerald-900 flex items-center gap-2">
                                 <Sparkles className="w-4 h-4 text-emerald-600" />
-                                {block.title || 'Practice Exercise'}
+                                {block.title || t.practiceExerciseLabel}
                               </h4>
                               <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                                Hands-on Lab
+                                {t.handsOnLabLabel}
                               </span>
                             </div>
 
@@ -2578,7 +2588,7 @@ export const StudentDashboard: React.FC = () => {
                             {block.starter_code && (
                               <div className="rounded-xl overflow-hidden bg-[#1E1E1E] p-3 text-xs font-mono text-gray-100 border border-gray-700 space-y-2">
                                 <div className="flex items-center justify-between">
-                                  <span className="text-[10px] uppercase font-bold text-gray-400">Starter Code:</span>
+                                  <span className="text-[10px] uppercase font-bold text-gray-400">{t.starterCodeLabel}</span>
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -2588,7 +2598,7 @@ export const StudentDashboard: React.FC = () => {
                                     }}
                                     className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer transition"
                                   >
-                                    Load into Sandbox
+                                    {t.loadIntoSandbox}
                                   </button>
                                 </div>
                                 <pre>{block.starter_code}</pre>
@@ -2604,7 +2614,7 @@ export const StudentDashboard: React.FC = () => {
                                   }
                                   className="text-xs font-bold text-amber-800 bg-amber-100 hover:bg-amber-200 px-3 py-1.5 rounded-lg transition cursor-pointer"
                                 >
-                                  {revealedHints[block.id] ? 'Hide Hint' : '💡 Show Hint'}
+                                  {revealedHints[block.id] ? t.hideHint : t.showHint}
                                 </button>
                               )}
 
@@ -2616,26 +2626,26 @@ export const StudentDashboard: React.FC = () => {
                                   }
                                   className="text-xs font-bold text-emerald-800 bg-emerald-100 hover:bg-emerald-200 px-3 py-1.5 rounded-lg transition cursor-pointer"
                                 >
-                                  {revealedSolutions[block.id] ? 'Hide Solution' : '✓ Reveal Solution'}
+                                  {revealedSolutions[block.id] ? t.hideSolution : t.revealSolution}
                                 </button>
                               )}
                             </div>
 
                             {revealedHints[block.id] && block.hint && (
                               <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 leading-relaxed">
-                                <strong>Hint:</strong> {block.hint}
+                                <strong>{t.hintLabel}</strong> {block.hint}
                               </div>
                             )}
 
                             {revealedSolutions[block.id] && block.solution_code && (
                               <div className="space-y-2 p-3 bg-white border border-emerald-300 rounded-xl shadow-xs">
-                                <div className="text-xs font-bold text-emerald-800">Solution Code:</div>
+                                <div className="text-xs font-bold text-emerald-800">{t.solutionCodeLabel}</div>
                                 <pre className="p-3 bg-[#1E1E1E] text-emerald-300 text-xs font-mono rounded-lg overflow-x-auto">
                                   {block.solution_code}
                                 </pre>
                                 {block.explanation && (
                                   <p className="text-xs text-gray-600 pt-1 leading-relaxed">
-                                    <strong>Explanation:</strong> {block.explanation}
+                                    <strong>{t.explanationLabel}</strong> {block.explanation}
                                   </p>
                                 )}
                               </div>
@@ -2741,6 +2751,7 @@ export const StudentDashboard: React.FC = () => {
                       <InlineCodeSandbox
                         initialCode={tutorialData.syntaxCode}
                         title={t.syntaxSnippet}
+                        lang={currentLanguage}
                         language={
                           selectedCourseId === '1' || currentCourse?.title.toLowerCase().includes('python')
                             ? 'python'
@@ -2847,7 +2858,8 @@ export const StudentDashboard: React.FC = () => {
                       />
                       <InlineCodeSandbox
                         initialCode={tutorialData.useCase.code}
-                        title={tutorialData.useCase.title || 'Production Use Case'}
+                        title={tutorialData.useCase.title || t.useCaseTitle}
+                        lang={currentLanguage}
                         language={
                           selectedCourseId === '1' || currentCourse?.title.toLowerCase().includes('python')
                             ? 'python'
@@ -2885,10 +2897,10 @@ export const StudentDashboard: React.FC = () => {
                     </div>
                     <div>
                       <h3 className="text-sm font-black text-gray-900">
-                        End of Module {currentActiveModule.order || 1} — Ready for Your Quiz?
+                        {t.readyForQuizBanner(currentActiveModule.order || 1)}
                       </h3>
                       <p className="text-xs text-gray-600 mt-0.5">
-                        Test your understanding of {currentActiveModule.title} with trainer-prepared questions and get your instant score!
+                        {currentActiveModule.localized_names?.[currentLanguage] || currentActiveModule.title}
                       </p>
                     </div>
                   </div>
@@ -2897,13 +2909,13 @@ export const StudentDashboard: React.FC = () => {
                       handleOpenModuleQuiz(
                         currentActiveModule,
                         currentActiveModule.order || 1,
-                        currentActiveModule.title
+                        currentActiveModule.localized_names?.[currentLanguage] || currentActiveModule.title
                       )
                     }
                     className="px-5 py-2.5 rounded-xl bg-[#E52320] hover:bg-[#C51D1A] text-white text-xs font-black shadow-sm transition flex items-center gap-2 shrink-0 cursor-pointer"
                   >
                     <ClipboardCheck className="w-4 h-4" />
-                    <span>Take Module {currentActiveModule.order || 1} Quiz ▶</span>
+                    <span>{t.takeModuleQuizCta(currentActiveModule.order || 1)}</span>
                   </button>
                 </div>
               )}

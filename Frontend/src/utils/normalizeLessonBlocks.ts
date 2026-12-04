@@ -6,6 +6,11 @@ const PROSE_LABELS = new Set([
   'here:',
   'output:',
   'expected output:',
+  'வெளியீடு:',
+  'எதிர்பார்க்கப்படும் வெளியீடு:',
+  'అవుట్‌పుట్:',
+  'ఆశించిన అవుట్‌పుట్:',
+  'output dijangka:',
   'correct:',
   'incorrect:',
   'poor naming:',
@@ -87,11 +92,15 @@ export function isPythonCodeLine(rawLine: string, prevWasCode = false): boolean 
  * stripping accidental prose labels (e.g. "Here:", "Real-world applications", "Output: ...")
  * from inside code blocks.
  */
+const OUTPUT_LABEL_RE =
+  /^(?:Output|Expected Output|வெளியீடு|எதிர்பார்க்கப்படும் வெளியீடு|అవుట్‌పుట్|ఆశించిన అవుట్‌పుట్|Output Dijangka)\s*:\s*$/i;
+
 function splitMixedLinesToBlocks(
   rawText: string,
   baseId: string,
   preferCodeDefaultTitle = 'Interactive Python Example',
-  isOriginallyCode = false
+  isOriginallyCode = false,
+  outputDefaultTitle = 'Expected Output'
 ): ContentBlock[] {
   const lines = rawText.split('\n');
   const results: ContentBlock[] = [];
@@ -116,7 +125,7 @@ function splitMixedLinesToBlocks(
         results.push({
           id: `${baseId}_out_${segIdx++}`,
           type: 'output',
-          title: 'Expected Output',
+          title: outputDefaultTitle,
           output: joined,
         });
       }
@@ -171,12 +180,12 @@ function splitMixedLinesToBlocks(
     }
 
     // Handle "Output:" inside a mixed block right after code
-    if (/^Output:\s*$/i.test(trimmed) && results[results.length - 1]?.type === 'code') {
+    if (OUTPUT_LABEL_RE.test(trimmed) && results[results.length - 1]?.type === 'code') {
       flush();
       bufferType = 'output';
       continue;
     }
-    if (/^Output:\s*$/i.test(trimmed) && bufferType === 'code') {
+    if (OUTPUT_LABEL_RE.test(trimmed) && bufferType === 'code') {
       flush();
       bufferType = 'output';
       continue;
@@ -223,21 +232,33 @@ function splitMixedLinesToBlocks(
  * code block, adjacent code lines from the same example are merged, and inline "Output:"
  * blocks are attached as expected outputs.
  */
-export function normalizeLessonBlocks(blocks: ContentBlock[]): ContentBlock[] {
+export function normalizeLessonBlocks(
+  blocks: ContentBlock[],
+  options?: { codeTitle?: string; outputTitle?: string }
+): ContentBlock[] {
   if (!Array.isArray(blocks) || blocks.length === 0) return [];
+  const defaultCodeTitle = options?.codeTitle || 'Interactive Python Example';
+  const defaultOutputTitle = options?.outputTitle || 'Expected Output';
 
   const expanded: ContentBlock[] = [];
 
   for (const block of blocks) {
     if (block.type === 'paragraph' && block.text) {
-      const splitBlocks = splitMixedLinesToBlocks(block.text, block.id);
+      const splitBlocks = splitMixedLinesToBlocks(
+        block.text,
+        block.id,
+        defaultCodeTitle,
+        false,
+        defaultOutputTitle
+      );
       expanded.push(...splitBlocks);
     } else if (block.type === 'code' && block.code) {
       const splitBlocks = splitMixedLinesToBlocks(
         block.code,
         block.id,
-        block.title || 'Interactive Python Example',
-        true
+        block.title || defaultCodeTitle,
+        true,
+        defaultOutputTitle
       );
       // Preserve explicit expected_output on the primary code block
       const firstCode = splitBlocks.find((b) => b.type === 'code') as any;
@@ -276,7 +297,7 @@ export function normalizeLessonBlocks(blocks: ContentBlock[]): ContentBlock[] {
     // Attach standalone "Output:" + output value paragraph right after a code block
     if (
       curr.type === 'paragraph' &&
-      /^Output:\s*$/i.test((curr.text || '').trim()) &&
+      OUTPUT_LABEL_RE.test((curr.text || '').trim()) &&
       prev?.type === 'code' &&
       expanded[i + 1]?.type === 'paragraph'
     ) {

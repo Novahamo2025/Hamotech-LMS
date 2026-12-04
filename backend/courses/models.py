@@ -110,6 +110,7 @@ class LocalizedLesson(models.Model):
     syntax_sample = models.TextField(help_text="Code snippet")
     line_by_line_explanation = models.TextField(blank=True, default='')
     common_mistakes = models.TextField(blank=True, default='')
+    content_blocks = models.JSONField(default=list, blank=True)
 
     class Meta:
         unique_together = ('topic', 'language_code')

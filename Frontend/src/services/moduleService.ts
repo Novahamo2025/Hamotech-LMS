@@ -8,6 +8,12 @@ export const DEFAULT_PYTHON_MODULES: Module[] = [
     courseId: '1',
     order: 1,
     title: 'Introduction to Python',
+    localized_names: {
+      en: 'Introduction to Python',
+      te: 'పైథాన్ పరిచయం',
+      ta: 'பைத்தானுக்கான அறிமுகம்',
+      ms: 'Pengenalan kepada Python',
+    },
     description: 'Python fundamentals, syntax, installation, and first steps.',
     state: 'AVAILABLE',
     completionPercentage: 10,
