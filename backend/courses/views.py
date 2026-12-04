@@ -1411,21 +1411,42 @@ class TopicAutoTranslateView(views.APIView):
         common_mistakes = (data.get('common_mistakes') or '').strip()
         syntax_sample = (data.get('syntax_sample') or data.get('code') or '').strip()
 
-        from courses.translation_service import get_multilingual_translations_payload, auto_generate_multilingual_lessons_for_topic
+        from courses.translation_service import (
+            get_multilingual_translations_payload,
+            schedule_multilingual_generation,
+        )
 
-        # Persist to database if persist=True (default True)
+        # Persist immediately for instant preview, and schedule full content_blocks translation asynchronously
         should_persist = data.get('persist', True)
+        translations = get_multilingual_translations_payload(
+            title, what_and_why, line_by_line, common_mistakes, syntax_sample
+        )
         if should_persist:
-            english_data = {
-                "title": title,
-                "what_and_why": what_and_why,
-                "line_by_line_explanation": line_by_line,
-                "common_mistakes": common_mistakes,
-                "syntax_sample": syntax_sample
-            }
-            translations = auto_generate_multilingual_lessons_for_topic(topic, english_data=english_data)
-        else:
-            translations = get_multilingual_translations_payload(title, what_and_why, line_by_line, common_mistakes, syntax_sample)
+            for lcode, tdata in translations.items():
+                LocalizedLesson.objects.update_or_create(
+                    topic=topic,
+                    language_code=lcode,
+                    defaults={
+                        "title": (tdata.get("title") or title)[:200],
+                        "what_and_why": tdata.get("what_and_why") or what_and_why,
+                        "line_by_line_explanation": tdata.get("line_by_line_explanation") or "",
+                        "common_mistakes": tdata.get("common_mistakes") or "",
+                        "syntax_sample": syntax_sample or "",
+                        "content_blocks": [],
+                    },
+                )
+            if topic.content_blocks:
+                schedule_multilingual_generation(
+                    topic,
+                    english_data={
+                        "title": title,
+                        "what_and_why": what_and_why,
+                        "line_by_line_explanation": line_by_line,
+                        "common_mistakes": common_mistakes,
+                        "syntax_sample": syntax_sample,
+                    },
+                    invalidate_cached_blocks=False,
+                )
 
         return Response({
             "message": "Multilingual explanations automatically generated for Telugu, Tamil, and Melayu.",

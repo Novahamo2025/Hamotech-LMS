@@ -2130,46 +2130,52 @@ class InstructorTopicContentView(views.APIView):
         # 3. Telugu Lesson
         lesson_te = data.get('lesson_te')
         if lesson_te:
+            existing_te = LocalizedLesson.objects.filter(topic=topic, language_code='te').first()
+            te_defaults = {
+                "title": (lesson_te.get('title') or (existing_te.title if existing_te else '') or topic.name)[:200],
+                "what_and_why": lesson_te.get('what_and_why', ''),
+                "syntax_sample": lesson_te.get('syntax_sample', ''),
+                "line_by_line_explanation": lesson_te.get('line_by_line_explanation', ''),
+                "common_mistakes": lesson_te.get('common_mistakes', '')
+            }
             LocalizedLesson.objects.update_or_create(
                 topic=topic,
                 language_code='te',
-                defaults={
-                    "title": lesson_te.get('title', topic.name),
-                    "what_and_why": lesson_te.get('what_and_why', ''),
-                    "syntax_sample": lesson_te.get('syntax_sample', ''),
-                    "line_by_line_explanation": lesson_te.get('line_by_line_explanation', ''),
-                    "common_mistakes": lesson_te.get('common_mistakes', '')
-                }
+                defaults=te_defaults,
             )
 
         # 4. Tamil Lesson
         lesson_ta = data.get('lesson_ta')
         if lesson_ta:
+            existing_ta = LocalizedLesson.objects.filter(topic=topic, language_code='ta').first()
+            ta_defaults = {
+                "title": (lesson_ta.get('title') or (existing_ta.title if existing_ta else '') or topic.name)[:200],
+                "what_and_why": lesson_ta.get('what_and_why', ''),
+                "syntax_sample": lesson_ta.get('syntax_sample', ''),
+                "line_by_line_explanation": lesson_ta.get('line_by_line_explanation', ''),
+                "common_mistakes": lesson_ta.get('common_mistakes', '')
+            }
             LocalizedLesson.objects.update_or_create(
                 topic=topic,
                 language_code='ta',
-                defaults={
-                    "title": lesson_ta.get('title', topic.name),
-                    "what_and_why": lesson_ta.get('what_and_why', ''),
-                    "syntax_sample": lesson_ta.get('syntax_sample', ''),
-                    "line_by_line_explanation": lesson_ta.get('line_by_line_explanation', ''),
-                    "common_mistakes": lesson_ta.get('common_mistakes', '')
-                }
+                defaults=ta_defaults,
             )
 
         # 4b. Melayu Lesson
         lesson_ms = data.get('lesson_ms')
         if lesson_ms:
+            existing_ms = LocalizedLesson.objects.filter(topic=topic, language_code='ms').first()
+            ms_defaults = {
+                "title": (lesson_ms.get('title') or (existing_ms.title if existing_ms else '') or topic.name)[:200],
+                "what_and_why": lesson_ms.get('what_and_why', ''),
+                "syntax_sample": lesson_ms.get('syntax_sample', ''),
+                "line_by_line_explanation": lesson_ms.get('line_by_line_explanation', ''),
+                "common_mistakes": lesson_ms.get('common_mistakes', '')
+            }
             LocalizedLesson.objects.update_or_create(
                 topic=topic,
                 language_code='ms',
-                defaults={
-                    "title": lesson_ms.get('title', topic.name),
-                    "what_and_why": lesson_ms.get('what_and_why', ''),
-                    "syntax_sample": lesson_ms.get('syntax_sample', ''),
-                    "line_by_line_explanation": lesson_ms.get('line_by_line_explanation', ''),
-                    "common_mistakes": lesson_ms.get('common_mistakes', '')
-                }
+                defaults=ms_defaults,
             )
 
         # 5. Real Use Case
@@ -2444,10 +2450,17 @@ class InstructorUploadMaterialView(views.APIView):
             }
         )
 
-        # Auto-generate multilingual explanations (Telugu, Tamil, Melayu)
+        # Rebuild English modular blocks from uploaded material and schedule multilingual generation
         try:
-            from courses.translation_service import auto_generate_multilingual_lessons_for_topic
-            auto_generate_multilingual_lessons_for_topic(topic)
+            from courses.views import build_blocks_from_localized_lesson
+            from courses.translation_service import schedule_multilingual_generation
+            built = build_blocks_from_localized_lesson(topic, 'en')
+            if built:
+                topic.content_blocks = built
+                topic.lesson_title = topic.name
+                topic.save()
+                LocalizedLesson.objects.filter(topic=topic, language_code='en').update(content_blocks=built)
+            schedule_multilingual_generation(topic)
         except Exception as e:
             import logging
             logging.getLogger(__name__).warning(f"Upload material auto-translate warning: {e}")
@@ -2504,19 +2517,40 @@ class InstructorTopicAutoTranslateView(views.APIView):
         common_mistakes = (data.get('common_mistakes') or '').strip()
         syntax_sample = (data.get('syntax_sample') or '').strip()
 
-        from courses.translation_service import auto_generate_multilingual_lessons_for_topic, get_multilingual_translations_payload
+        from courses.translation_service import (
+            get_multilingual_translations_payload,
+            schedule_multilingual_generation,
+        )
         should_persist = data.get('persist', True)
+        translations = get_multilingual_translations_payload(
+            title, what_and_why, line_by_line, common_mistakes, syntax_sample
+        )
         if should_persist:
-            english_data = {
-                "title": title,
-                "what_and_why": what_and_why,
-                "line_by_line_explanation": line_by_line,
-                "common_mistakes": common_mistakes,
-                "syntax_sample": syntax_sample
-            }
-            translations = auto_generate_multilingual_lessons_for_topic(topic, english_data=english_data)
-        else:
-            translations = get_multilingual_translations_payload(title, what_and_why, line_by_line, common_mistakes, syntax_sample)
+            for lcode, tdata in translations.items():
+                LocalizedLesson.objects.update_or_create(
+                    topic=topic,
+                    language_code=lcode,
+                    defaults={
+                        "title": (tdata.get("title") or title)[:200],
+                        "what_and_why": tdata.get("what_and_why") or what_and_why,
+                        "line_by_line_explanation": tdata.get("line_by_line_explanation") or "",
+                        "common_mistakes": tdata.get("common_mistakes") or "",
+                        "syntax_sample": syntax_sample or "",
+                        "content_blocks": [],
+                    },
+                )
+            if topic.content_blocks:
+                schedule_multilingual_generation(
+                    topic,
+                    english_data={
+                        "title": title,
+                        "what_and_why": what_and_why,
+                        "line_by_line_explanation": line_by_line,
+                        "common_mistakes": common_mistakes,
+                        "syntax_sample": syntax_sample,
+                    },
+                    invalidate_cached_blocks=False,
+                )
 
         return Response({
             "message": "Multilingual explanations successfully auto-generated for Telugu, Tamil, and Melayu.",

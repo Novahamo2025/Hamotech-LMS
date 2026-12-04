@@ -56,6 +56,9 @@ export const InstructorContentStudio: React.FC = () => {
   const [lessonEnMistakes, setLessonEnMistakes] = useState('');
 
   // Lesson Regional
+  const [lessonTeTitle, setLessonTeTitle] = useState('');
+  const [lessonTaTitle, setLessonTaTitle] = useState('');
+  const [lessonMsTitle, setLessonMsTitle] = useState('');
   const [lessonTeWhatWhy, setLessonTeWhatWhy] = useState('');
   const [lessonTaWhatWhy, setLessonTaWhatWhy] = useState('');
   const [lessonMsWhatWhy, setLessonMsWhatWhy] = useState('');
@@ -130,6 +133,9 @@ export const InstructorContentStudio: React.FC = () => {
         setLessonEnMistakes('');
       }
 
+      setLessonTeTitle(data.lessons?.te?.title || '');
+      setLessonTaTitle(data.lessons?.ta?.title || '');
+      setLessonMsTitle(data.lessons?.ms?.title || '');
       setLessonTeWhatWhy(data.lessons?.te?.what_and_why || '');
       setLessonTaWhatWhy(data.lessons?.ta?.what_and_why || '');
       setLessonMsWhatWhy(data.lessons?.ms?.what_and_why || '');
@@ -174,6 +180,9 @@ export const InstructorContentStudio: React.FC = () => {
         persist: true,
       });
       if (res && res.translations) {
+        if (res.translations.te?.title) setLessonTeTitle(res.translations.te.title);
+        if (res.translations.ta?.title) setLessonTaTitle(res.translations.ta.title);
+        if (res.translations.ms?.title) setLessonMsTitle(res.translations.ms.title);
         if (res.translations.te?.what_and_why) setLessonTeWhatWhy(res.translations.te.what_and_why);
         if (res.translations.ta?.what_and_why) setLessonTaWhatWhy(res.translations.ta.what_and_why);
         if (res.translations.ms?.what_and_why) setLessonMsWhatWhy(res.translations.ms.what_and_why);
@@ -201,9 +210,9 @@ export const InstructorContentStudio: React.FC = () => {
         line_by_line_explanation: lessonEnLineByLine,
         common_mistakes: lessonEnMistakes
       },
-      lesson_te: lessonTeWhatWhy ? { what_and_why: lessonTeWhatWhy } : undefined,
-      lesson_ta: lessonTaWhatWhy ? { what_and_why: lessonTaWhatWhy } : undefined,
-      ...(lessonMsWhatWhy ? { lesson_ms: { what_and_why: lessonMsWhatWhy } } : {}),
+      lesson_te: lessonTeWhatWhy ? { ...(lessonTeTitle ? { title: lessonTeTitle } : {}), what_and_why: lessonTeWhatWhy } : undefined,
+      lesson_ta: lessonTaWhatWhy ? { ...(lessonTaTitle ? { title: lessonTaTitle } : {}), what_and_why: lessonTaWhatWhy } : undefined,
+      ...(lessonMsWhatWhy ? { lesson_ms: { ...(lessonMsTitle ? { title: lessonMsTitle } : {}), what_and_why: lessonMsWhatWhy } } : {}),
       real_use_case: rucFeature ? {
         feature_name: rucFeature,
         project_context: rucContext,

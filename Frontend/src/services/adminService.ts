@@ -680,7 +680,9 @@ export const adminService = {
       ms: { title: string; what_and_why: string; line_by_line_explanation: string; common_mistakes: string };
     };
   }> {
-    const res = await apiClient.post(`/operations/instructor/topics/${topicId}/auto-translate/`, data || {});
+    const res = await apiClient.post(`/operations/instructor/topics/${topicId}/auto-translate/`, data || {}, {
+      timeout: 90000,
+    });
     return res.data;
   },
 
