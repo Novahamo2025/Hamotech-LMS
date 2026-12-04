@@ -253,15 +253,20 @@ export const TopicLessonEditorModal: React.FC<TopicLessonEditorModalProps> = ({
     setIsTranslating(true);
     setFeedbackMsg(null);
     try {
-      const firstParagraph = blocks.find((b) => b.type === 'paragraph') as any;
+      const proseParagraphs = blocks
+        .filter((b: any) => b.type === 'paragraph' && b.text)
+        .map((b: any) => String(b.text).trim())
+        .slice(0, 6);
       const firstCode = blocks.find((b) => b.type === 'code') as any;
       const firstNote = blocks.find((b) => b.type === 'note') as any;
 
       await lessonContentService.autoTranslateLesson(topicId, {
         title: lessonTitle || topicName,
-        what_and_why: firstParagraph?.text || lessonTitle || topicName,
+        lesson_title: lessonTitle || topicName,
+        what_and_why: proseParagraphs.join('\n\n') || lessonTitle || topicName,
         syntax_sample: firstCode?.code || '',
         common_mistakes: firstNote?.text || '',
+        content_blocks: blocks,
         persist: true,
       });
 

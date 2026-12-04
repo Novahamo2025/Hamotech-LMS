@@ -214,6 +214,7 @@ export const StudentDashboard: React.FC = () => {
     [lessonBlocks, t]
   );
   const [lessonTitle, setLessonTitle] = useState<string>('');
+  const [isLessonLoading, setIsLessonLoading] = useState<boolean>(true);
   const [revealedSolutions, setRevealedSolutions] = useState<Record<string, boolean>>({});
   const [revealedHints, setRevealedHints] = useState<Record<string, boolean>>({});
   const sandboxRef = useRef<HTMLDivElement>(null);
@@ -376,6 +377,7 @@ export const StudentDashboard: React.FC = () => {
   useEffect(() => {
     let isMounted = true;
     async function loadModularLesson() {
+      if (isMounted) setIsLessonLoading(true);
       try {
         const activeModule = (Array.isArray(modules) ? modules : []).find((m) =>
           (m.topics || []).some((t) => `${m.order || 1}.${t.order || 1}` === selectedTopicId)
@@ -393,7 +395,7 @@ export const StudentDashboard: React.FC = () => {
           if (firstCode?.code) {
             setEditorCode(firstCode.code);
           }
-        } else {
+        } else if (isMounted) {
           setLessonBlocks([]);
           setLessonTitle('');
         }
@@ -403,6 +405,8 @@ export const StudentDashboard: React.FC = () => {
           setLessonBlocks([]);
           setLessonTitle('');
         }
+      } finally {
+        if (isMounted) setIsLessonLoading(false);
       }
     }
     loadModularLesson();
@@ -2421,7 +2425,14 @@ export const StudentDashboard: React.FC = () => {
                 />
               </div>
 
-              {normalizedLessonBlocks && normalizedLessonBlocks.length > 0 ? (
+              {isLessonLoading && (!normalizedLessonBlocks || normalizedLessonBlocks.length === 0) ? (
+                <div className="space-y-4 py-6 animate-pulse">
+                  <div className="h-6 w-2/3 bg-gray-200 rounded-lg" />
+                  <div className="h-4 w-full bg-gray-100 rounded" />
+                  <div className="h-4 w-5/6 bg-gray-100 rounded" />
+                  <div className="h-32 w-full bg-gray-100 rounded-xl" />
+                </div>
+              ) : normalizedLessonBlocks && normalizedLessonBlocks.length > 0 ? (
                 /* W3Schools & GeeksforGeeks Interactive Content Blocks */
                 <div className="space-y-6">
                   {normalizedLessonBlocks.map((block) => {

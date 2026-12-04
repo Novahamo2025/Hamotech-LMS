@@ -2,6 +2,7 @@ import copy
 import json
 import logging
 import re
+import sys
 import threading
 import time
 import urllib.error
@@ -892,3 +893,43 @@ def get_multilingual_translations_payload(
             "syntax_sample": syntax_sample,
         }
     return payload
+
+
+def schedule_multilingual_generation(
+    topic,
+    english_data: Optional[Dict[str, Any]] = None,
+    target_langs: Optional[Any] = None,
+    invalidate_cached_blocks: bool = True,
+):
+    """
+    Updates multilingual translations asynchronously during live requests so HTTP saves return
+    immediately without hitting client timeouts, while running synchronously under unit tests.
+    """
+    from courses.models import LocalizedLesson, Topic
+    from django.db import connections
+
+    langs = tuple(target_langs) if target_langs else ("te", "ta", "ms")
+    if invalidate_cached_blocks:
+        LocalizedLesson.objects.filter(topic=topic, language_code__in=langs).update(content_blocks=[])
+
+    if "test" in sys.argv:
+        return auto_generate_multilingual_lessons_for_topic(
+            topic, english_data=english_data, target_langs=langs
+        )
+
+    topic_id = topic.id
+
+    def _worker():
+        try:
+            fresh_topic = Topic.objects.filter(id=topic_id).first()
+            if fresh_topic:
+                auto_generate_multilingual_lessons_for_topic(
+                    fresh_topic, english_data=english_data, target_langs=langs
+                )
+        except Exception as exc:
+            logger.warning(f"Background translation sync warning for topic {topic_id}: {exc}")
+        finally:
+            connections.close_all()
+
+    threading.Thread(target=_worker, daemon=True).start()
+    return None

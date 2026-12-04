@@ -873,6 +873,7 @@ def apply_topics_content_updates(course_id: int, updates: List[Dict[str, Any]], 
         raise ValueError(f"Course with ID {course_id} not found.")
 
     updated_count = 0
+    topics_to_translate = []
 
     with transaction.atomic():
         for item in updates:
@@ -908,13 +909,6 @@ def apply_topics_content_updates(course_id: int, updates: List[Dict[str, Any]], 
                     "common_mistakes": common_mistakes or f"Ensure proper syntax formatting and valid variable naming."
                 }
             )
-
-            # Auto-generate multilingual explanations (Telugu, Tamil, Melayu)
-            try:
-                from courses.translation_service import auto_generate_multilingual_lessons_for_topic
-                auto_generate_multilingual_lessons_for_topic(topic)
-            except Exception:
-                pass
 
             # 3. Update or Create RealUseCase
             RealUseCase.objects.update_or_create(
@@ -953,7 +947,29 @@ def apply_topics_content_updates(course_id: int, updates: List[Dict[str, Any]], 
                     }
                 )
 
+            # Rebuild structured modular content_blocks from updated notes & exercises
+            from courses.views import build_blocks_from_localized_lesson
+            built_blocks = build_blocks_from_localized_lesson(topic, 'en')
+            if built_blocks:
+                topic.content_blocks = built_blocks
+                topic.lesson_title = topic.name
+                topic.notes_text = what_and_why
+                topic.save()
+                LocalizedLesson.objects.filter(topic=topic, language_code='en').update(
+                    content_blocks=built_blocks
+                )
+            topics_to_translate.append(topic.id)
+
             updated_count += 1
+
+    try:
+        from courses.translation_service import schedule_multilingual_generation
+        for tid in topics_to_translate:
+            t_obj = Topic.objects.filter(id=tid).first()
+            if t_obj:
+                schedule_multilingual_generation(t_obj)
+    except Exception:
+        pass
 
     return {
         "message": f"Successfully updated content for {updated_count} topics in '{course.title}'.",
@@ -1255,6 +1271,7 @@ def apply_module_content_dump(module_id: int, updates: List[Dict[str, Any]], use
     course = module.course
     updated_count = 0
     created_count = 0
+    topics_to_translate = []
 
     with transaction.atomic():
         for item in updates:
@@ -1302,13 +1319,6 @@ def apply_module_content_dump(module_id: int, updates: List[Dict[str, Any]], use
                 }
             )
 
-            # Auto-generate multilingual explanations (Telugu, Tamil, Melayu)
-            try:
-                from courses.translation_service import auto_generate_multilingual_lessons_for_topic
-                auto_generate_multilingual_lessons_for_topic(topic)
-            except Exception:
-                pass
-
             # RealUseCase
             RealUseCase.objects.update_or_create(
                 topic=topic,
@@ -1345,6 +1355,28 @@ def apply_module_content_dump(module_id: int, updates: List[Dict[str, Any]], use
                         "difficulty": 'beginner' if ex_idx <= 2 else 'intermediate'
                     }
                 )
+
+            # Rebuild structured modular content_blocks from updated notes & exercises
+            from courses.views import build_blocks_from_localized_lesson
+            built_blocks = build_blocks_from_localized_lesson(topic, 'en')
+            if built_blocks:
+                topic.content_blocks = built_blocks
+                topic.lesson_title = topic.name
+                topic.notes_text = what_and_why
+                topic.save()
+                LocalizedLesson.objects.filter(topic=topic, language_code='en').update(
+                    content_blocks=built_blocks
+                )
+            topics_to_translate.append(topic.id)
+
+    try:
+        from courses.translation_service import schedule_multilingual_generation
+        for tid in topics_to_translate:
+            t_obj = Topic.objects.filter(id=tid).first()
+            if t_obj:
+                schedule_multilingual_generation(t_obj)
+    except Exception:
+        pass
 
     next_module = Module.objects.filter(course=course, sequence_number__gt=module.sequence_number).order_by('sequence_number').first()
 

@@ -300,3 +300,44 @@ class HamotechLMSAPITests(TestCase):
 
         cached = LocalizedLesson.objects.get(topic=self.t1, language_code="ta")
         self.assertTrue(isinstance(cached.content_blocks, list) and len(cached.content_blocks) == 4)
+
+    def test_posted_module_content_rebuilds_lesson_blocks(self):
+        """Ensure posting/ingesting module notes updates topic.content_blocks so students immediately see new content."""
+        from unittest.mock import patch
+        from courses.curriculum_parser import apply_module_content_dump
+
+        self.t1.content_blocks = [{"id": "old", "type": "paragraph", "text": "Old stale placeholder"}]
+        self.t1.save()
+
+        with patch("courses.translation_service.translate_text", side_effect=lambda txt, lang="ta": f"[{lang}] {txt}"):
+            apply_module_content_dump(
+                module_id=self.m1.id,
+                updates=[
+                    {
+                        "topic_id": self.t1.id,
+                        "topic_name": self.t1.name,
+                        "extracted_content": {
+                            "summary": "Freshly uploaded module notes",
+                            "what_and_why": "Start your programming journey with clear real-world examples.",
+                            "syntax_sample": "print('Fresh content!')",
+                        },
+                    }
+                ],
+            )
+
+            res_en = self.client.get(f"/api/v1/topics/{self.t1.id}/lesson/?lang=en")
+            self.assertEqual(res_en.status_code, 200)
+            blob = "\n".join((b.get("text") or b.get("code") or "") for b in res_en.data["content_blocks"])
+            self.assertIn("Start your programming journey", blob)
+            self.assertNotIn("Old stale placeholder", blob)
+
+            # Updating via TopicTutorialReaderView.put without content_blocks also rebuilds blocks
+            put_res = self.client.put(
+                f"/api/v1/courses/topics/{self.t1.id}/tutorial/",
+                data={"what_and_why": "Edited via tutorial reader modal."},
+                format="json",
+            )
+            self.assertEqual(put_res.status_code, 200)
+            res_after = self.client.get(f"/api/v1/topics/{self.t1.id}/lesson/?lang=en")
+            blob2 = "\n".join((b.get("text") or "") for b in res_after.data["content_blocks"])
+            self.assertIn("Edited via tutorial reader modal.", blob2)

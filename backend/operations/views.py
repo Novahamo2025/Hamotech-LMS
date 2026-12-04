@@ -2232,18 +2232,21 @@ class InstructorTopicContentView(views.APIView):
             topic.name = title_val
 
         from courses.views import build_blocks_from_localized_lesson
-        blocks = build_blocks_from_localized_lesson(topic, 'en')
-        if blocks:
-            topic.content_blocks = blocks
+        if not data.get('preserve_existing_blocks'):
+            blocks = build_blocks_from_localized_lesson(topic, 'en')
+            if blocks:
+                topic.content_blocks = blocks
+                LocalizedLesson.objects.filter(topic=topic, language_code='en').update(
+                    content_blocks=blocks
+                )
         topic.save()
 
         # 9. Auto-generate multilingual explanations & blocks for Telugu, Tamil, and Melayu
         # while preserving non-empty manual translations provided in the request.
         try:
             from courses.translation_service import (
-                auto_generate_multilingual_lessons_for_topic,
                 is_poor_translation,
-                translate_blocks,
+                schedule_multilingual_generation,
             )
             manual_langs = {
                 'te': lesson_te,
@@ -2258,8 +2261,11 @@ class InstructorTopicContentView(views.APIView):
                 )
             ]
             if missing_langs:
-                auto_generate_multilingual_lessons_for_topic(
-                    topic, english_data=lesson_en, target_langs=missing_langs
+                schedule_multilingual_generation(
+                    topic,
+                    english_data=lesson_en,
+                    target_langs=missing_langs,
+                    invalidate_cached_blocks=False,
                 )
             if topic.content_blocks:
                 for code in ('te', 'ta', 'ms'):
@@ -2270,7 +2276,7 @@ class InstructorTopicContentView(views.APIView):
                             for b in loc_obj.content_blocks
                             if isinstance(b, dict) and b.get('text')
                         )):
-                            loc_obj.content_blocks = translate_blocks(topic.content_blocks, code)
+                            loc_obj.content_blocks = []
                             loc_obj.save(update_fields=['content_blocks'])
         except Exception as e:
             import logging

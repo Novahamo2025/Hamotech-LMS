@@ -1220,7 +1220,32 @@ class TopicTutorialReaderView(views.APIView):
                 topic.content_status = st
         if 'content_blocks' in data and isinstance(data['content_blocks'], list):
             topic.content_blocks = data['content_blocks']
+        elif lang == 'en' or use_case_data or exercise_data:
+            # Keep modular blocks synchronized when English notes/use-case/exercise are saved
+            built_blocks = build_blocks_from_localized_lesson(topic, 'en')
+            if built_blocks:
+                topic.content_blocks = built_blocks
+                LocalizedLesson.objects.filter(topic=topic, language_code='en').update(
+                    content_blocks=built_blocks
+                )
         topic.save()
+
+        if lang == 'en':
+            try:
+                from courses.translation_service import schedule_multilingual_generation
+                schedule_multilingual_generation(
+                    topic,
+                    english_data={
+                        "title": topic.lesson_title or lesson.title or topic.name,
+                        "what_and_why": lesson.what_and_why or topic.summary or topic.name,
+                        "syntax_sample": lesson.syntax_sample or "",
+                        "line_by_line_explanation": lesson.line_by_line_explanation or "",
+                        "common_mistakes": lesson.common_mistakes or "",
+                    },
+                )
+            except Exception as e:
+                import logging
+                logging.getLogger(__name__).warning(f"Tutorial PUT translation sync warning: {e}")
 
         return self.get(request, pk)
 
@@ -1305,26 +1330,51 @@ class TopicLessonManageView(views.APIView):
 
         topic.save()
 
+        # Keep English LocalizedLesson synchronized with modular blocks
+        en_prose_parts = [
+            b.get("text", "").strip()
+            for b in (topic.content_blocks or [])
+            if isinstance(b, dict) and b.get("type") in ("paragraph", "note") and b.get("text")
+        ]
+        en_code_block = next(
+            (b.get("code", "") for b in (topic.content_blocks or []) if isinstance(b, dict) and b.get("type") == "code" and b.get("code")),
+            ""
+        )
+        en_defaults = {
+            "title": (topic.lesson_title or topic.name)[:200],
+            "content_blocks": topic.content_blocks or [],
+        }
+        if en_prose_parts:
+            en_defaults["what_and_why"] = "\n\n".join(en_prose_parts[:6])
+        if en_code_block:
+            en_defaults["syntax_sample"] = en_code_block
+        LocalizedLesson.objects.update_or_create(
+            topic=topic,
+            language_code="en",
+            defaults=en_defaults,
+        )
+
         # Optionally store pre-translated content_blocks if explicitly supplied, otherwise auto-generate
         localized_blocks_map = data.get("localized_content_blocks")
         if isinstance(localized_blocks_map, dict):
             for lcode, lblocks in localized_blocks_map.items():
                 if lcode in ('te', 'ta', 'ms') and isinstance(lblocks, list):
+                    existing_loc = LocalizedLesson.objects.filter(topic=topic, language_code=lcode).first()
                     LocalizedLesson.objects.update_or_create(
                         topic=topic,
                         language_code=lcode,
                         defaults={
-                            "title": topic.lesson_title or topic.name,
-                            "what_and_why": topic.notes_text or topic.summary or topic.name,
-                            "syntax_sample": "",
+                            "title": (existing_loc.title if existing_loc and existing_loc.title else (topic.lesson_title or topic.name))[:200],
+                            "what_and_why": (existing_loc.what_and_why if existing_loc and existing_loc.what_and_why else (topic.notes_text or topic.summary or topic.name)),
+                            "syntax_sample": existing_loc.syntax_sample if existing_loc else "",
                             "content_blocks": lblocks,
                         }
                     )
         else:
-            # Automatically generate multilingual explanations (Telugu, Tamil, Melayu)
+            # Schedule multilingual explanations & translated blocks cleanly without timing out the HTTP PUT
             try:
-                from courses.translation_service import auto_generate_multilingual_lessons_for_topic
-                auto_generate_multilingual_lessons_for_topic(topic)
+                from courses.translation_service import schedule_multilingual_generation
+                schedule_multilingual_generation(topic)
             except Exception as e:
                 import logging
                 logging.getLogger(__name__).warning(f"Auto translation generation error: {e}")
@@ -1350,6 +1400,10 @@ class TopicAutoTranslateView(views.APIView):
 
         data = request.data or {}
         title = (data.get('title') or data.get('lesson_title') or topic.lesson_title or topic.name).strip()
+        if isinstance(data.get('content_blocks'), list):
+            topic.content_blocks = data['content_blocks']
+            topic.lesson_title = title
+            topic.save()
         what_and_why = (data.get('what_and_why') or data.get('notes_text') or topic.notes_text or topic.summary or f"Overview for {title}").strip()
         line_by_line = (data.get('line_by_line_explanation') or '').strip()
         common_mistakes = (data.get('common_mistakes') or '').strip()

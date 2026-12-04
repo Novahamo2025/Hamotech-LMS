@@ -36,7 +36,7 @@ export const lessonContentService = {
   },
 
   async saveTopicLesson(topicId: number | string, data: Partial<TopicLesson>): Promise<TopicLesson> {
-    const res = await apiClient.put<TopicLesson>(`/topics/${topicId}/lesson/`, data);
+    const res = await apiClient.put<TopicLesson>(`/topics/${topicId}/lesson/`, data, { timeout: 60000 });
     return res.data;
   },
 
@@ -46,7 +46,7 @@ export const lessonContentService = {
     };
     if (lessonTitle) payload.lesson_title = lessonTitle;
     if (blocks) payload.content_blocks = blocks;
-    const res = await apiClient.put<TopicLesson>(`/topics/${topicId}/lesson/`, payload);
+    const res = await apiClient.put<TopicLesson>(`/topics/${topicId}/lesson/`, payload, { timeout: 60000 });
     return res.data;
   },
 
@@ -56,7 +56,7 @@ export const lessonContentService = {
     };
     if (lessonTitle) payload.lesson_title = lessonTitle;
     if (blocks) payload.content_blocks = blocks;
-    const res = await apiClient.put<TopicLesson>(`/topics/${topicId}/lesson/`, payload);
+    const res = await apiClient.put<TopicLesson>(`/topics/${topicId}/lesson/`, payload, { timeout: 60000 });
     return res.data;
   },
 
@@ -64,14 +64,16 @@ export const lessonContentService = {
     topicId: number | string,
     data?: {
       title?: string;
+      lesson_title?: string;
       what_and_why?: string;
       line_by_line_explanation?: string;
       common_mistakes?: string;
       syntax_sample?: string;
+      content_blocks?: any[];
       persist?: boolean;
     }
   ): Promise<any> {
-    const res = await apiClient.post(`/topics/${topicId}/auto-translate/`, data || {});
+    const res = await apiClient.post(`/topics/${topicId}/auto-translate/`, data || {}, { timeout: 90000 });
     return res.data;
   },
 };
