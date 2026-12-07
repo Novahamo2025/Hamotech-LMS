@@ -5,10 +5,14 @@ import { publicService, CourseDetailData } from '../../services/publicService';
 import { ChevronDown, ChevronUp, BookOpen, Lock } from 'lucide-react';
 import { TopicContentReaderModal } from '../../components/common/TopicContentReaderModal';
 import { EnrollAuthModal } from '../../components/common/EnrollAuthModal';
+import { useLanguage } from '../../context/LanguageContext';
+import { COURSE_DETAIL_I18N } from '../../data/publicI18n';
 
 export const CourseDetailPage: React.FC = () => {
   const { courseSlug } = useParams<{ courseSlug: string }>();
   const { isAuthenticated, role } = useAuth();
+  const { currentLanguage } = useLanguage();
+  const td = COURSE_DETAIL_I18N[currentLanguage] || COURSE_DETAIL_I18N.en;
   const navigate = useNavigate();
   const [course, setCourse] = useState<CourseDetailData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -62,11 +66,11 @@ export const CourseDetailPage: React.FC = () => {
     <div className="max-w-6xl mx-auto px-6 py-10 space-y-10">
       {/* Top Breadcrumb */}
       <nav className="text-xs text-[#6B7280] flex items-center gap-2">
-        <Link to="/" className="hover:text-[#E52320]">Home</Link>
+        <Link to="/" className="hover:text-[#E52320]">{td.home}</Link>
         <span>/</span>
-        <Link to="/#courses" className="hover:text-[#E52320]">Courses</Link>
+        <Link to="/#courses" className="hover:text-[#E52320]">{td.courses}</Link>
         <span>/</span>
-        <span className="text-[#111827] font-semibold">{course?.title || "Course Details"}</span>
+        <span className="text-[#111827] font-semibold">{course?.title || td.courseDetails}</span>
       </nav>
 
       {/* Main Grid: Left Column (Overview & Syllabus) + Right Column (Fee, Tools, Trainer) */}
@@ -76,7 +80,7 @@ export const CourseDetailPage: React.FC = () => {
           {/* Header Card */}
           <div className="bg-white rounded-3xl p-8 md:p-10 border border-[#E5E7EB] shadow-sm">
             <span className="inline-block px-3 py-1 bg-[#FFF1F1] text-[#E52320] text-xs font-bold rounded-full mb-4">
-              {course?.duration_text || "6 months"} · Live + recorded
+              {course?.duration_text || "6 months"} · {td.liveRecorded}
             </span>
             <h1 className="text-3xl md:text-5xl font-extrabold text-[#111827] tracking-tight mb-4">
               {course?.title || "Full Stack Development"}
@@ -88,11 +92,11 @@ export const CourseDetailPage: React.FC = () => {
 
           {/* Syllabus Card matching W2 */}
           <div className="bg-white rounded-3xl p-8 border border-[#E5E7EB] shadow-sm space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
               <div>
-                <h2 className="text-xl font-bold text-[#111827]">Syllabus &amp; Curriculum</h2>
+                <h2 className="text-xl font-bold text-[#111827]">{td.syllabusTitle}</h2>
                 <p className="text-xs text-[#6B7280]">
-                  Comprehensive module-by-module breakdown with hands-on topics.
+                  {td.syllabusSubtitle}
                 </p>
               </div>
               {course?.syllabus_summary && course.syllabus_summary.length > 0 && (
@@ -102,15 +106,15 @@ export const CourseDetailPage: React.FC = () => {
                   className="px-3 py-1 bg-[#FFF1F1] text-[#E52320] hover:bg-[#FEE2E2] rounded-xl text-xs font-bold transition"
                 >
                   {course.syllabus_summary.every((m) => expandedModules[m.module_id])
-                    ? 'Collapse All'
-                    : 'View All Topics'}
+                    ? td.collapseAll
+                    : td.viewAllTopics}
                 </button>
               )}
             </div>
 
             <div className="divide-y divide-[#F3F4F6]">
               {loading ? (
-                <p className="py-4 text-xs text-[#6B7280]">Loading syllabus...</p>
+                <p className="py-4 text-xs text-[#6B7280]">{td.loadingSyllabus}</p>
               ) : course?.syllabus_summary && course.syllabus_summary.length > 0 ? (
                 course.syllabus_summary.map((mod) => {
                   const isExpanded = expandedModules[mod.module_id];
@@ -183,13 +187,13 @@ export const CourseDetailPage: React.FC = () => {
                                   className="px-2 py-0.5 bg-[#FFF1F1] text-[#E52320] rounded-md font-bold text-[10px] opacity-0 group-hover:opacity-100 transition shrink-0 flex items-center gap-1 shadow-2xs"
                                 >
                                   <BookOpen className="w-3 h-3" />
-                                  <span>Read Lesson</span>
+                                  <span>{td.readLesson}</span>
                                 </button>
                               </div>
                             ))
                           ) : (
                             <p className="text-xs text-[#9CA3AF] italic py-1">
-                              Detailed topics outline updating soon.
+                              {td.topicsUpdatingSoon}
                             </p>
                           )}
                         </div>
@@ -199,7 +203,7 @@ export const CourseDetailPage: React.FC = () => {
                 })
               ) : (
                 <p className="py-4 text-xs text-[#6B7280]">
-                  Detailed syllabus modules will be published soon. Contact counseling for a live walkthrough.
+                  {td.syllabusComingSoon}
                 </p>
               )}
             </div>
@@ -211,7 +215,7 @@ export const CourseDetailPage: React.FC = () => {
           {/* Fee Card */}
           <div className="bg-white rounded-3xl p-8 border border-[#E5E7EB] shadow-sm space-y-4">
             <span className="text-xs font-semibold text-[#6B7280] uppercase tracking-wider block">
-              Course fee
+              {td.courseFee}
             </span>
             <div className="flex items-baseline gap-2">
               <span className="text-3xl font-extrabold text-[#111827]">
@@ -220,7 +224,7 @@ export const CourseDetailPage: React.FC = () => {
             </div>
             {course?.emi_available && (
               <span className="text-xs font-medium text-[#10B981] bg-[#ECFDF5] px-2 py-0.5 rounded block w-fit">
-                EMI available
+                {td.emiAvailable}
               </span>
             )}
 
@@ -236,14 +240,14 @@ export const CourseDetailPage: React.FC = () => {
                 }}
                 className="w-full text-center py-3 bg-[#E52320] hover:bg-[#C51D1A] text-white font-semibold text-sm rounded-xl shadow-sm transition cursor-pointer"
               >
-                Enroll now
+                {td.enrollNow}
               </button>
               <a
                 href={course?.brochure_file || "#"}
                 download
                 className="w-full text-center py-3 bg-white border border-[#D1D5DB] hover:border-[#9CA3AF] text-[#374151] font-semibold text-sm rounded-xl transition"
               >
-                Download brochure
+                {td.downloadBrochure}
               </a>
             </div>
           </div>
@@ -252,7 +256,7 @@ export const CourseDetailPage: React.FC = () => {
           <div className="bg-white rounded-3xl p-8 border border-[#E5E7EB] shadow-sm space-y-6">
             <div>
               <h3 className="text-sm font-bold text-[#111827] mb-3">
-                Tools you learn
+                {td.toolsYouLearn}
               </h3>
               <div className="flex flex-wrap gap-2">
                 {course?.tools_learned && course.tools_learned.length > 0 ? (
@@ -265,15 +269,15 @@ export const CourseDetailPage: React.FC = () => {
                     </span>
                   ))
                 ) : (
-                  <span className="text-xs text-[#6B7280]">Tools &amp; stack updated by instructor.</span>
+                  <span className="text-xs text-[#6B7280]">{td.toolsUpdatedBy}</span>
                 )}
               </div>
             </div>
 
             <div className="pt-4 border-t border-[#F3F4F6]">
-              <h3 className="text-sm font-bold text-[#111827] mb-1">Trainer</h3>
+              <h3 className="text-sm font-bold text-[#111827] mb-1">{td.trainer}</h3>
               <p className="text-xs text-[#4B5563]">
-                <span className="font-semibold">{course?.trainer_name || 'Instructor TBA'}</span>
+                <span className="font-semibold">{course?.trainer_name || td.instructorTba}</span>
                 {course?.trainer_experience ? ` · ${course.trainer_experience}` : ''}
               </p>
             </div>

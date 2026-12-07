@@ -99,6 +99,8 @@ export interface LocalizedUIStrings {
   topicsPreviewMode: (count: number) => string;
   manageCurriculumAdmin: string;
   manageFacultyPortal: string;
+  hideTopicsSidebar: string;
+  showTopicsSidebar: string;
 }
 
 export const UI_I18N: Record<LanguageCode, LocalizedUIStrings> = {
@@ -199,6 +201,8 @@ export const UI_I18N: Record<LanguageCode, LocalizedUIStrings> = {
     topicsPreviewMode: (count) => `${count} Curriculum Topics • Preview Mode`,
     manageCurriculumAdmin: 'Manage Curriculum in Admin →',
     manageFacultyPortal: 'Manage in Faculty Portal →',
+    hideTopicsSidebar: 'Collapse topics sidebar',
+    showTopicsSidebar: 'Expand topics sidebar',
   },
   te: {
     portalTitle: 'స్టూడెంట్ లెర్నింగ్ పోర్టల్',
@@ -297,6 +301,8 @@ export const UI_I18N: Record<LanguageCode, LocalizedUIStrings> = {
     topicsPreviewMode: (count) => `${count} పాఠ్యాంశ టాపిక్స్ • ప్రివ్యూ మోడ్`,
     manageCurriculumAdmin: 'అడ్మిన్‌లో పాఠ్యాంశాన్ని నిర్వహించండి →',
     manageFacultyPortal: 'ఫ్యాకల్టీ పోర్టల్‌లో నిర్వహించండి →',
+    hideTopicsSidebar: 'టాపిక్స్ జాబితాను మూసివేయండి',
+    showTopicsSidebar: 'టాపిక్స్ జాబితాను చూపండి',
   },
   ta: {
     portalTitle: 'மாணவர் கற்றல் தளம்',
@@ -395,6 +401,8 @@ export const UI_I18N: Record<LanguageCode, LocalizedUIStrings> = {
     topicsPreviewMode: (count) => `${count} பாடத்திட்ட தலைப்புகள் • முன்னோட்ட முறை`,
     manageCurriculumAdmin: 'நிர்வாகத்தில் பாடத்திட்டத்தை நிர்வகி →',
     manageFacultyPortal: 'ஆசிரியர் தளத்தில் நிர்வகி →',
+    hideTopicsSidebar: 'தலைப்புகள் பட்டியலை மூடு',
+    showTopicsSidebar: 'தலைப்புகள் பட்டியலைத் திற',
   },
   ms: {
     portalTitle: 'Portal Pembelajaran Pelajar',
@@ -493,6 +501,8 @@ export const UI_I18N: Record<LanguageCode, LocalizedUIStrings> = {
     topicsPreviewMode: (count) => `${count} Topik Kurikulum • Mod Pratonton`,
     manageCurriculumAdmin: 'Urus Kurikulum di Admin →',
     manageFacultyPortal: 'Urus di Portal Pengajar →',
+    hideTopicsSidebar: 'Tutup senarai topik',
+    showTopicsSidebar: 'Buka senarai topik',
   },
 };
 

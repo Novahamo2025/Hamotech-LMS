@@ -1,0 +1,64 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { AdminStudentsEnrollmentsTab } from '../pages/admin/components/AdminStudentsEnrollmentsTab';
+import { adminService } from '../services/adminService';
+
+describe('Admin Student Password Reset Modal', () => {
+  it('opens reset password modal, validates inputs, and verifies admin password on submit', async () => {
+    const resetSpy = vi.spyOn(adminService, 'resetStudentPassword').mockResolvedValue({
+      message: 'Password changed for Varma (varma@gmail.com).',
+      student_id: 18,
+    });
+    const onToast = vi.fn();
+
+    render(
+      <AdminStudentsEnrollmentsTab
+        mode="students"
+        students={[
+          {
+            id: 18,
+            name: 'Varma',
+            email: 'varma@gmail.com',
+            phone: '9876543210',
+            college: 'Hamotech',
+            course: 'Python Basics',
+            batch: 'Morning',
+            status: 'Active',
+            is_active: true,
+          },
+        ]}
+        enrollments={[]}
+        courses={[{ id: 1, title: 'Python Basics', slug: 'python-basics', fee_amount: '15000' } as any]}
+        batches={[]}
+        onRefresh={async () => {}}
+        onToast={onToast}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Reset Password/i }));
+
+    expect(screen.getByText(/Reset Student Password/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText(/min 6 characters/i), {
+      target: { value: 'StudentNew@2026' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Re-enter new password/i), {
+      target: { value: 'StudentNew@2026' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Enter your Admin password/i), {
+      target: { value: 'Hamotech@1234' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Change Password/i }));
+
+    await waitFor(() => {
+      expect(resetSpy).toHaveBeenCalledWith(18, {
+        new_password: 'StudentNew@2026',
+        admin_password: 'Hamotech@1234',
+      });
+      expect(onToast).toHaveBeenCalledWith('Password changed for Varma (varma@gmail.com).');
+    });
+
+    resetSpy.mockRestore();
+  });
+});

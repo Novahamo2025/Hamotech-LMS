@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import {
   Phone,
   Mail,
@@ -16,23 +17,53 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from '../components/navigation/BrandLogo';
 import { useLanguage } from '../context/LanguageContext';
+import { PUBLIC_LAYOUT_I18N } from '../data/publicI18n';
 import { LanguageCode } from '../types';
 
 export const PublicLayout: React.FC = () => {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { currentLanguage, setLanguage } = useLanguage();
+  const tLayout = PUBLIC_LAYOUT_I18N[currentLanguage] || PUBLIC_LAYOUT_I18N.en;
+  const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
-    if (location.hash) {
-      const el = document.querySelector(location.hash);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth' });
+    const timers: number[] = [];
+
+    const scrollToHash = () => {
+      if (!location.hash) return false;
+      const el = document.querySelector(location.hash) as HTMLElement | null;
+      if (!el) return false;
+      const rectTop = el.getBoundingClientRect().top;
+      // Clear sticky 80px header with 16px breathing room
+      const targetTop = Math.max(0, window.scrollY + rectTop - 96);
+      if (typeof window.scrollTo === 'function') {
+        try {
+          window.scrollTo({ top: targetTop, behavior: 'smooth' });
+        } catch {
+          el.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+        }
       }
-    } else {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return true;
+    };
+
+    if (location.hash) {
+      scrollToHash();
+      // Re-align after route transition (0.32s) & async Home data render settle
+      timers.push(window.setTimeout(scrollToHash, 140));
+      timers.push(window.setTimeout(scrollToHash, 360));
+    } else if (typeof window.scrollTo === 'function') {
+      try {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch {
+        // Fallback for non-browser test environments
+      }
     }
     setMobileMenuOpen(false);
+
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+    };
   }, [location.pathname, location.hash]);
 
   const tNav = {
@@ -95,47 +126,85 @@ export const PublicLayout: React.FC = () => {
     { label: tNav.contact, path: '/contact' },
   ];
 
+  const isNavLinkActive = (path: string) => {
+    const isHomeRoute = location.pathname === '/' || location.pathname === '/home';
+    if (path === '/') {
+      return isHomeRoute && (!location.hash || location.hash === '' || location.hash === '#');
+    }
+    if (path.startsWith('/#')) {
+      return (isHomeRoute && location.hash === path.substring(1)) || location.pathname.startsWith('/courses/');
+    }
+    if (path === '/placements') {
+      return location.pathname === '/placements' || location.pathname === '/success-stories';
+    }
+    if (path === '/contact') {
+      return location.pathname === '/contact' && location.hash !== '#book-demo';
+    }
+    return location.pathname === path;
+  };
+
+  const pageTransitionKey = location.pathname === '/home' ? '/' : location.pathname;
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F8FA] text-[#20242B] font-sans antialiased">
       {/* Top Utility Announcement Bar (NareshIT Style) */}
-      <div className="bg-[#111827] text-white text-xs border-b border-gray-800 hidden sm:block">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4">
+      <div className="bg-[#111827] text-white text-xs border-b border-gray-800 hidden md:block">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
           {/* Left Contact & Location */}
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-4 xl:gap-6 min-w-0">
             <a
               href="tel:+919884166198"
-              className="flex items-center gap-2 hover:text-[#FF6B6B] transition-colors"
+              className="flex items-center gap-2 hover:text-[#FF6B6B] transition-colors whitespace-nowrap"
             >
-              <Phone className="w-3.5 h-3.5 text-[#E52320]" />
+              <Phone className="w-3.5 h-3.5 text-[#E52320] shrink-0" />
               <span className="font-semibold">+91 9884166198</span>
             </a>
             <a
               href="mailto:hamotechitsolution@gmail.com"
-              className="flex items-center gap-2 hover:text-[#FF6B6B] transition-colors"
+              className="flex items-center gap-2 hover:text-[#FF6B6B] transition-colors whitespace-nowrap"
             >
-              <Mail className="w-3.5 h-3.5 text-[#E52320]" />
+              <Mail className="w-3.5 h-3.5 text-[#E52320] shrink-0" />
               <span>hamotechitsolution@gmail.com</span>
             </a>
-            <span className="text-gray-500">|</span>
-            <span className="text-gray-300 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="text-gray-500 hidden xl:inline">|</span>
+            <span className="text-gray-300 hidden xl:inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
               {tNav.batches}
             </span>
           </div>
 
-          {/* Right Highlights & Social Quick Connect */}
-          <div className="flex items-center gap-5">
-            <span className="text-gray-400 text-[11px] font-medium hidden md:inline-flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              Started in 2015 &bull; 1000+ Students Trained & Succeeded
+          {/* Right Highlights, Language Switcher & Social Quick Connect */}
+          <div className="flex items-center gap-3 xl:gap-4 shrink-0">
+            <span className="text-gray-400 text-[11px] font-medium hidden 2xl:inline-flex items-center gap-1.5 whitespace-nowrap">
+              <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              {tLayout.establishedNote}
             </span>
+
+            {/* Persistent Top-Bar Language Switcher (md+ tablet & desktop) */}
+            <div className="flex items-center bg-gray-800/90 rounded-lg p-0.5 border border-gray-700 text-[11px] font-bold shrink-0">
+              {(['en', 'te', 'ta', 'ms'] as LanguageCode[]).map((lang) => (
+                <button
+                  key={lang}
+                  type="button"
+                  onClick={() => setLanguage(lang)}
+                  className={`px-2 py-0.5 rounded-md transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                    currentLanguage === lang
+                      ? 'bg-[#E52320] text-white shadow-xs'
+                      : 'text-gray-300 hover:text-white hover:bg-gray-700/80'
+                  }`}
+                >
+                  {lang === 'en' ? 'EN' : lang === 'te' ? 'తెలుగు' : lang === 'ta' ? 'தமிழ்' : 'Melayu'}
+                </button>
+              ))}
+            </div>
+
             <a
               href="https://whatsapp.com/channel/0029Vb9J5H1DDmFcMa5YBh32"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-600 hover:text-white transition-all text-[11px] font-semibold"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-600 hover:text-white transition-all text-[11px] font-semibold whitespace-nowrap"
             >
-              <span>Join WhatsApp Channel</span>
+              <span>{tLayout.joinWhatsapp}</span>
               <ExternalLink className="w-3 h-3" />
             </a>
           </div>
@@ -144,76 +213,78 @@ export const PublicLayout: React.FC = () => {
 
       {/* Main Header / Sticky Navbar */}
       <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-[#E5E7EB] shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 min-h-20 py-2 flex items-center justify-between gap-2 xl:gap-5">
           {/* Logo */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             <BrandLogo to="/" size="md" />
           </div>
 
-          {/* Desktop Nav Links */}
-          <nav className="hidden lg:flex items-center gap-7 text-sm font-semibold text-[#4B5563]">
-            {navLinks.map((link) => {
-              const isActive =
-                link.path === '/'
-                  ? location.pathname === '/' && (!location.hash || location.hash === '' || location.hash === '#')
-                  : link.path.startsWith('/#')
-                  ? location.pathname === '/' && location.hash === link.path.substring(1)
-                  : location.pathname === link.path;
-              return (
-                <Link
-                  key={link.label}
-                  to={link.path}
-                  className={`transition-colors py-1.5 border-b-2 hover:text-[#E52320] ${
-                    isActive
-                      ? 'text-[#E52320] border-[#E52320]'
-                      : 'border-transparent hover:border-[#E52320]/30'
-                  }`}
-                >
-                  {link.label}
-                </Link>
-              );
-            })}
-          </nav>
+          {/* Desktop Nav Links with single unified sliding indicator */}
+          <LayoutGroup id="public-header-nav">
+            <nav className="hidden lg:flex items-center gap-2.5 xl:gap-5 2xl:gap-8 text-[12px] xl:text-[15px] 2xl:text-base font-semibold text-[#4B5563] shrink-0">
+              {navLinks.map((link, idx) => {
+                const isActive = isNavLinkActive(link.path);
+                return (
+                  <motion.div
+                    key={link.path}
+                    className="shrink-0"
+                    initial={prefersReducedMotion ? false : { opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.28,
+                      delay: idx * 0.04,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                  >
+                    <Link
+                      to={link.path}
+                      className={`relative inline-block whitespace-nowrap transition-colors py-1.5 hover:text-[#E52320] ${
+                        isActive ? 'text-[#E52320]' : 'text-[#4B5563]'
+                      }`}
+                    >
+                      {link.label}
+                      {isActive && (
+                        <motion.span
+                          layoutId="publicHeaderActiveUnderline"
+                          transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                          className="absolute left-0 right-0 -bottom-0.5 h-0.5 rounded-full bg-[#E52320]"
+                        />
+                      )}
+                    </Link>
+                  </motion.div>
+                );
+              })}
+            </nav>
+          </LayoutGroup>
 
-          {/* Action Buttons: Language Switcher, Demo, and Login */}
-          <div className="hidden sm:flex items-center gap-3">
-            <div className="flex items-center bg-gray-100 rounded-lg p-0.5 border border-gray-200 text-xs font-bold">
-              {(['en', 'te', 'ta', 'ms'] as LanguageCode[]).map((lang) => (
-                <button
-                  key={lang}
-                  onClick={() => setLanguage(lang)}
-                  className={`px-2 py-1 rounded-md transition-all cursor-pointer ${
-                    currentLanguage === lang
-                      ? 'bg-[#E52320] text-white shadow-xs'
-                      : 'text-gray-600 hover:text-black hover:bg-gray-200'
-                  }`}
-                >
-                  {lang === 'en' ? 'EN' : lang === 'te' ? 'తెలుగు' : lang === 'ta' ? 'தமிழ்' : 'Melayu'}
-                </button>
-              ))}
-            </div>
+          {/* Action Buttons: Demo & Login */}
+          <div className="hidden sm:flex items-center gap-2 shrink-0">
             <Link
-              to="/contact"
-              className="px-4 py-2 text-xs font-bold text-[#E52320] bg-red-50 hover:bg-red-100 rounded-lg transition border border-red-200"
+              to="/contact#book-demo"
+              className={`px-3 xl:px-3.5 py-2 text-[11px] xl:text-xs font-bold rounded-lg transition border whitespace-nowrap shrink-0 ${
+                location.pathname === '/contact' && location.hash === '#book-demo'
+                  ? 'bg-[#E52320] text-white border-[#E52320] shadow-xs'
+                  : 'text-[#E52320] bg-red-50 hover:bg-red-100 border-red-200'
+              }`}
             >
               {tNav.demo}
             </Link>
             <Link
               to="/login"
-              className="px-5 py-2 text-xs font-bold text-white bg-[#E52320] hover:bg-[#C51D1A] rounded-lg transition shadow-sm hover:shadow flex items-center gap-1.5"
+              className="px-3 xl:px-4 py-2 text-[11px] xl:text-xs font-bold text-white bg-[#E52320] hover:bg-[#C51D1A] rounded-lg transition shadow-sm hover:shadow flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <span>{tNav.login}</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-3.5 h-3.5 shrink-0 hidden xl:block" />
             </Link>
           </div>
 
           {/* Mobile Menu Button */}
-          <div className="flex items-center gap-2 lg:hidden">
+          <div className="flex items-center gap-1.5 lg:hidden shrink-0">
             <Link
-              to="/contact"
-              className="px-3 py-1.5 text-xs font-bold text-white bg-[#E52320] rounded-lg sm:hidden"
+              to="/contact#book-demo"
+              className="px-2.5 py-1.5 text-[10.5px] font-bold text-white bg-[#E52320] rounded-lg sm:hidden whitespace-nowrap"
             >
-              Demo
+              {tNav.demo}
             </Link>
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -226,30 +297,32 @@ export const PublicLayout: React.FC = () => {
         </div>
 
         {/* Mobile Dropdown Menu */}
-        {mobileMenuOpen && (
-          <div className="lg:hidden bg-white border-b border-gray-200 px-6 py-5 shadow-xl space-y-4">
-            <div className="flex flex-col space-y-3">
-              {navLinks.map((link) => {
-                const isActive =
-                  link.path === '/'
-                    ? location.pathname === '/' && (!location.hash || location.hash === '' || location.hash === '#')
-                    : link.path.startsWith('/#')
-                    ? location.pathname === '/' && location.hash === link.path.substring(1)
-                    : location.pathname === link.path;
-                return (
-                  <Link
-                    key={link.label}
-                    to={link.path}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={`text-base font-semibold py-1 border-b border-gray-100 transition-colors ${
-                      isActive ? 'text-[#E52320] font-bold' : 'text-gray-700 hover:text-[#E52320]'
-                    }`}
-                  >
-                    {link.label}
-                  </Link>
-                );
-              })}
-            </div>
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <motion.div
+              initial={prefersReducedMotion ? false : { opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="lg:hidden bg-white border-b border-gray-200 px-6 py-5 shadow-xl space-y-4"
+            >
+              <div className="flex flex-col space-y-3">
+                {navLinks.map((link) => {
+                  const isActive = isNavLinkActive(link.path);
+                  return (
+                    <Link
+                      key={link.path}
+                      to={link.path}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={`text-base font-semibold py-1 border-b border-gray-100 transition-colors ${
+                        isActive ? 'text-[#E52320] font-bold' : 'text-gray-700 hover:text-[#E52320]'
+                      }`}
+                    >
+                      {link.label}
+                    </Link>
+                  );
+                })}
+              </div>
 
             <div className="flex items-center bg-gray-100 rounded-lg p-0.5 border border-gray-200 text-xs font-bold justify-around">
               {(['en', 'te', 'ta', 'ms'] as LanguageCode[]).map((lang) => (
@@ -276,32 +349,41 @@ export const PublicLayout: React.FC = () => {
                 className="flex items-center gap-2 text-xs font-semibold text-gray-700 bg-gray-50 p-2.5 rounded-lg border border-gray-200"
               >
                 <Phone className="w-4 h-4 text-[#E52320]" />
-                <span>Call: +91 9884166198</span>
+                <span>{tLayout.callPrefix}: +91 9884166198</span>
               </a>
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <Link
-                  to="/contact"
+                  to="/contact#book-demo"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="w-full text-center py-2.5 text-xs font-semibold text-gray-700 border border-gray-300 rounded-lg"
+                  className="w-full text-center px-2 py-2.5 text-xs font-semibold text-gray-700 border border-gray-300 rounded-lg flex items-center justify-center"
                 >
-                  Book Demo
+                  {tNav.demo}
                 </Link>
                 <Link
                   to="/login"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="w-full text-center py-2.5 text-xs font-bold text-white bg-[#E52320] rounded-lg"
+                  className="w-full text-center px-2 py-2.5 text-xs font-bold text-white bg-[#E52320] rounded-lg flex items-center justify-center"
                 >
-                  Login
+                  {tNav.login}
                 </Link>
               </div>
             </div>
-          </div>
+          </motion.div>
         )}
+        </AnimatePresence>
       </header>
 
-      {/* Main Page Content */}
-      <main className="flex-1">
-        <Outlet />
+      {/* Main Page Content with single unified entrance animation */}
+      <main className="flex-1 overflow-x-clip">
+        <motion.div
+          key={pageTransitionKey}
+          data-testid="public-page-transition"
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <Outlet />
+        </motion.div>
       </main>
 
       {/* Comprehensive NareshIT-Style Footer */}
@@ -327,20 +409,18 @@ export const PublicLayout: React.FC = () => {
               </div>
 
               <p className="text-sm text-gray-400 leading-relaxed max-w-md">
-                Started in <strong>2015</strong>, Hamotech IT Solutions has been delivering premier software
-                training and placement coaching. We specialize in empowering fresh graduates,
-                working professionals, and non-tech students looking to switch into high-demand IT careers.
+                {tLayout.footerBio}
               </p>
 
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gray-800/80 border border-gray-700 text-xs text-amber-400 font-semibold">
                 <Award className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>1000+ Students Trained & Successfully Placed Since 2015</span>
+                <span>{tLayout.footerLegacyBadge}</span>
               </div>
 
               {/* Social Media Links with Official Brand SVGs */}
               <div className="pt-2">
                 <p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">
-                  Connect With Us On Social Media
+                  {tLayout.socialHeading}
                 </p>
                 <div className="flex flex-wrap items-center gap-3">
                   {/* Instagram */}
@@ -414,42 +494,42 @@ export const PublicLayout: React.FC = () => {
             {/* Col 2: Popular Courses */}
             <div className="space-y-4">
               <h4 className="text-sm font-bold text-white tracking-wider uppercase border-l-2 border-[#E52320] pl-3">
-                Job-Oriented Courses
+                {tLayout.popularCoursesTitle}
               </h4>
               <ul className="space-y-2.5 text-xs text-gray-400">
                 <li>
                   <Link to="/courses/full-stack-development" className="hover:text-white transition">
-                    Full Stack Web (MERN Stack)
+                    {tLayout.popularCourseLinks.mern}
                   </Link>
                 </li>
                 <li>
                   <Link to="/courses/python-programming" className="hover:text-white transition">
-                    Full Stack Python & Django
+                    {tLayout.popularCourseLinks.python}
                   </Link>
                 </li>
                 <li>
                   <Link to="/courses/java-programming" className="hover:text-white transition">
-                    Full Stack Java & Spring Boot
+                    {tLayout.popularCourseLinks.java}
                   </Link>
                 </li>
                 <li>
                   <Link to="/courses/software-testing" className="hover:text-white transition">
-                    Software Testing & Selenium QA
+                    {tLayout.popularCourseLinks.testing}
                   </Link>
                 </li>
                 <li>
                   <Link to="/#courses" className="hover:text-white transition">
-                    Cloud Computing & DevOps (AWS/Azure)
+                    {tLayout.popularCourseLinks.cloud}
                   </Link>
                 </li>
                 <li>
                   <Link to="/#courses" className="hover:text-white transition">
-                    Data Science & AI Analytics
+                    {tLayout.popularCourseLinks.dataAi}
                   </Link>
                 </li>
                 <li>
                   <Link to="/#courses" className="hover:text-white transition">
-                    Non-Tech to IT Transition Track
+                    {tLayout.popularCourseLinks.nonTech}
                   </Link>
                 </li>
               </ul>
@@ -458,42 +538,42 @@ export const PublicLayout: React.FC = () => {
             {/* Col 3: Quick Links */}
             <div className="space-y-4">
               <h4 className="text-sm font-bold text-white tracking-wider uppercase border-l-2 border-[#E52320] pl-3">
-                Quick Navigation
+                {tLayout.quickNavTitle}
               </h4>
               <ul className="space-y-2.5 text-xs text-gray-400">
                 <li>
                   <Link to="/" className="hover:text-white transition">
-                    Home
+                    {tLayout.quickNavLinks.home}
                   </Link>
                 </li>
                 <li>
                   <Link to="/about" className="hover:text-white transition font-medium text-gray-300">
-                    About Us (Our 2015 Story)
+                    {tLayout.quickNavLinks.aboutStory}
                   </Link>
                 </li>
                 <li>
                   <Link to="/#courses" className="hover:text-white transition">
-                    Explore All Courses
+                    {tLayout.quickNavLinks.exploreAll}
                   </Link>
                 </li>
                 <li>
                   <Link to="/placements" className="hover:text-white transition">
-                    Placement Cell & Companies
+                    {tLayout.quickNavLinks.placementCell}
                   </Link>
                 </li>
                 <li>
                   <Link to="/success-stories" className="hover:text-white transition">
-                    Student Success Stories
+                    {tLayout.quickNavLinks.successStories}
                   </Link>
                 </li>
                 <li>
                   <Link to="/contact" className="hover:text-white transition">
-                    Contact & Counseling Desk
+                    {tLayout.quickNavLinks.counselingDesk}
                   </Link>
                 </li>
                 <li>
                   <Link to="/login" className="hover:text-white transition">
-                    Student LMS Portal
+                    {tLayout.quickNavLinks.studentPortal}
                   </Link>
                 </li>
               </ul>
@@ -502,13 +582,13 @@ export const PublicLayout: React.FC = () => {
             {/* Col 4: Contact & Location Details */}
             <div className="space-y-4">
               <h4 className="text-sm font-bold text-white tracking-wider uppercase border-l-2 border-[#E52320] pl-3">
-                Contact & Location
+                {tLayout.contactLocationTitle}
               </h4>
               <ul className="space-y-3.5 text-xs text-gray-400">
                 <li className="flex items-start gap-3">
                   <Phone className="w-4 h-4 text-[#E52320] shrink-0 mt-0.5" />
                   <div>
-                    <span className="block text-gray-400 text-[10px] uppercase font-bold">Call / Counseling</span>
+                    <span className="block text-gray-400 text-[10px] uppercase font-bold">{tLayout.callCounseling}</span>
                     <a href="tel:+919884166198" className="text-white hover:text-[#FF6B6B] font-semibold text-sm">
                       +91 9884166198
                     </a>
@@ -517,7 +597,7 @@ export const PublicLayout: React.FC = () => {
                 <li className="flex items-start gap-3">
                   <Mail className="w-4 h-4 text-[#E52320] shrink-0 mt-0.5" />
                   <div>
-                    <span className="block text-gray-400 text-[10px] uppercase font-bold">Admissions Email</span>
+                    <span className="block text-gray-400 text-[10px] uppercase font-bold">{tLayout.admissionsEmail}</span>
                     <a href="mailto:hamotechitsolution@gmail.com" className="text-white hover:text-[#FF6B6B] break-all">
                       hamotechitsolution@gmail.com
                     </a>
@@ -526,9 +606,9 @@ export const PublicLayout: React.FC = () => {
                 <li className="flex items-start gap-3">
                   <MapPin className="w-4 h-4 text-[#E52320] shrink-0 mt-0.5" />
                   <div>
-                    <span className="block text-gray-400 text-[10px] uppercase font-bold">Training Center</span>
+                    <span className="block text-gray-400 text-[10px] uppercase font-bold">{tLayout.trainingCenter}</span>
                     <p className="text-gray-300 leading-relaxed">
-                      Guduvanchery, Chennai, Tamil Nadu – 603202
+                      {tLayout.centerAddress}
                     </p>
                     <a
                       href="https://maps.app.goo.gl/gFyQ6qD1h1Egod1N6"
@@ -536,7 +616,7 @@ export const PublicLayout: React.FC = () => {
                       rel="noopener noreferrer"
                       className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-[#E52320] hover:text-[#FF6B6B]"
                     >
-                      <span>View on Google Maps</span>
+                      <span>{tLayout.viewGoogleMaps}</span>
                       <ExternalLink className="w-3.5 h-3.5" />
                     </a>
                   </div>
@@ -545,9 +625,9 @@ export const PublicLayout: React.FC = () => {
                   <Clock className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                   <div>
                     <span className="text-[11px] text-gray-300 font-medium block">
-                      Mon – Sat: 8:00 AM – 8:30 PM
+                      {tLayout.hoursMain}
                     </span>
-                    <span className="text-[10px] text-gray-500">Sunday: 9:00 AM – 2:00 PM</span>
+                    <span className="text-[10px] text-gray-500">{tLayout.hoursSun}</span>
                   </div>
                 </li>
               </ul>
@@ -558,21 +638,21 @@ export const PublicLayout: React.FC = () => {
           <div className="pt-8 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-gray-500">
             <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 text-center sm:text-left">
               <p>
-                &copy; 2015 – {new Date().getFullYear()} <strong>Hamotech IT Solutions</strong>. All rights reserved.
+                &copy; 2015 – {new Date().getFullYear()} <strong>Hamotech IT Solutions</strong>. {tLayout.allRightsReserved}
               </p>
               <span className="hidden sm:inline">&bull;</span>
-              <p>Empowering Graduates, Working Professionals & Non-Tech Career Switchers to IT.</p>
+              <p>{tLayout.footerBottomTagline}</p>
             </div>
             <div className="flex items-center gap-6">
-              <Link to="/about" className="hover:text-gray-400 transition">About</Link>
-              <Link to="/contact" className="hover:text-gray-400 transition">Contact</Link>
+              <Link to="/about" className="hover:text-gray-400 transition">{tLayout.footerAbout}</Link>
+              <Link to="/contact" className="hover:text-gray-400 transition">{tLayout.footerContact}</Link>
               <a
                 href="https://maps.app.goo.gl/gFyQ6qD1h1Egod1N6"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hover:text-gray-400 transition"
               >
-                Map
+                {tLayout.footerMap}
               </a>
             </div>
           </div>

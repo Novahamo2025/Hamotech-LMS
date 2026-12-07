@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   TrendingUp,
@@ -11,6 +11,8 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import { publicService, PlacementsPageData } from '../../services/publicService';
+import { useLanguage } from '../../context/LanguageContext';
+import { PLACEMENTS_I18N } from '../../data/publicI18n';
 
 // Mapping of student names to local profile pictures
 const STUDENT_IMAGES: Record<string, string> = {
@@ -39,6 +41,8 @@ const COMPANY_LOGOS: Record<string, { logo: string; name: string }> = {
 };
 
 export const PlacementsPage: React.FC = () => {
+  const { currentLanguage } = useLanguage();
+  const tp = PLACEMENTS_I18N[currentLanguage] || PLACEMENTS_I18N.en;
   const [data, setData] = useState<PlacementsPageData | null>(null);
   const [, setLoading] = useState(true);
   const location = useLocation();
@@ -61,23 +65,18 @@ export const PlacementsPage: React.FC = () => {
   return (
     <div className="max-w-6xl mx-auto px-6 py-10 space-y-12">
       {/* Page Header */}
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45 }}
-        className="space-y-2"
-      >
+      <div className="space-y-2">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF1F1] border border-[#FEE2E2] text-[#E52320] text-xs font-bold uppercase tracking-wider">
           <Sparkles className="w-3.5 h-3.5" />
-          Verified Career Transformations
+          {tp.verifiedBadge}
         </div>
         <h1 className="text-3xl md:text-5xl font-black text-[#111827] tracking-tight">
-          {data?.title || "Placements that change careers"}
+          {currentLanguage === 'en' && data?.title ? data.title : tp.pageTitle}
         </h1>
         <p className="text-base text-[#4B5563] max-w-2xl">
-          Real students, real offers. Discover our recently placed software engineers and our premier hiring partner network.
+          {tp.pageSubtitle}
         </p>
-      </motion.div>
+      </div>
 
       {/* 3 Metric Cards matching Screen W3 with upgraded visuals */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -87,18 +86,18 @@ export const PlacementsPage: React.FC = () => {
           animate={{ opacity: 1, y: 0 }}
           whileHover={{ y: -3 }}
           transition={{ duration: 0.45, delay: 0 }}
-          className="bg-white rounded-3xl p-8 border border-[#E5E7EB] shadow-sm hover:shadow-md transition flex items-center justify-between"
+          className="bg-white rounded-3xl p-6 sm:p-8 border border-[#E5E7EB] shadow-sm hover:shadow-md transition flex items-center justify-between gap-4"
         >
           <div>
             <span className="text-xs font-bold text-[#6B7280] uppercase tracking-wider block mb-2">
-              Placement rate
+              {tp.placementRateLabel}
             </span>
             <span className="text-4xl font-black text-[#111827]">
               {data?.stats.placement_rate || "90%"}
             </span>
             <p className="text-xs font-medium text-emerald-600 mt-2 flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5" />
-              Consistent track record
+              {tp.consistentTrack}
             </p>
           </div>
           {/* Circular red progress indicator */}
@@ -136,17 +135,17 @@ export const PlacementsPage: React.FC = () => {
           animate={{ opacity: 1, y: 0 }}
           whileHover={{ y: -3 }}
           transition={{ duration: 0.45, delay: 0.08 }}
-          className="bg-white rounded-3xl p-8 border border-[#E5E7EB] shadow-sm hover:shadow-md transition flex items-center justify-between"
+          className="bg-white rounded-3xl p-6 sm:p-8 border border-[#E5E7EB] shadow-sm hover:shadow-md transition flex items-center justify-between gap-4"
         >
           <div>
             <span className="text-xs font-bold text-[#6B7280] uppercase tracking-wider block mb-2">
-              Highest package
+              {tp.highestPackageLabel}
             </span>
             <span className="text-4xl font-black text-[#111827]">
               {data?.stats.highest_package || "Rs. 12 LPA"}
             </span>
             <p className="text-xs text-gray-500 mt-2">
-              Average offer: <span className="font-bold text-gray-800">Rs. 6.8 LPA</span>
+              {tp.avgOfferPrefix} <span className="font-bold text-gray-800">Rs. 6.8 LPA</span>
             </p>
           </div>
           <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center border border-amber-100 shrink-0">
@@ -160,17 +159,17 @@ export const PlacementsPage: React.FC = () => {
           animate={{ opacity: 1, y: 0 }}
           whileHover={{ y: -3 }}
           transition={{ duration: 0.45, delay: 0.16 }}
-          className="bg-white rounded-3xl p-8 border border-[#E5E7EB] shadow-sm hover:shadow-md transition flex items-center justify-between"
+          className="bg-white rounded-3xl p-6 sm:p-8 border border-[#E5E7EB] shadow-sm hover:shadow-md transition flex items-center justify-between gap-4"
         >
           <div>
             <span className="text-xs font-bold text-[#6B7280] uppercase tracking-wider block mb-2">
-              Companies visited
+              {tp.companiesVisitedLabel}
             </span>
             <span className="text-4xl font-black text-[#111827]">
               {data?.stats.companies_visited || "50+"}
             </span>
             <p className="text-xs text-gray-500 mt-2">
-              Tier-1 MNCs & Product Startups
+              {tp.tierMncs}
             </p>
           </div>
           <div className="w-14 h-14 rounded-2xl bg-[#FFF1F1] text-[#E52320] flex items-center justify-center border border-[#FEE2E2] shrink-0">
@@ -184,14 +183,14 @@ export const PlacementsPage: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-[#E52320] block mb-1">
-              Hall of Fame
+              {tp.hallOfFame}
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-[#111827]">
-              Recently placed students
+              {tp.recentTitle}
             </h2>
           </div>
           <p className="text-xs font-medium text-gray-500">
-            Profiles verified by Hamotech Training & Placement Cell
+            {tp.verifiedBy}
           </p>
         </div>
 
@@ -239,10 +238,10 @@ export const PlacementsPage: React.FC = () => {
                         {alumnus.name}
                       </h3>
                       <p className="text-xs text-gray-500 font-medium truncate mt-0.5">
-                        {alumnus.role || "Software Engineer"}
+                        {alumnus.role || tp.defaultRole}
                       </p>
                       <span className="inline-block mt-1 text-[10px] font-semibold text-gray-400 uppercase tracking-wider">
-                        {alumnus.batch || "Cohort 2025"}
+                        {alumnus.batch || tp.defaultBatch}
                       </span>
                     </div>
                   </div>
@@ -280,10 +279,10 @@ export const PlacementsPage: React.FC = () => {
                 <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-400 font-medium">
                   <span className="flex items-center gap-1 text-gray-500">
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                    Offer Letter Verified
+                    {tp.offerVerified}
                   </span>
                   <span className="text-[#E52320] font-semibold group-hover:underline flex items-center gap-0.5">
-                    Success Story <ArrowUpRight className="w-3 h-3" />
+                    {tp.successStory} <ArrowUpRight className="w-3 h-3" />
                   </span>
                 </div>
               </motion.div>
@@ -297,14 +296,14 @@ export const PlacementsPage: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-[#E52320] block mb-1">
-              Top Recruiters
+              {tp.topRecruiters}
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-[#111827]">
-              Our hiring partners
+              {tp.hiringPartnersTitle}
             </h2>
           </div>
           <p className="text-xs font-medium text-gray-500">
-            50+ companies regularly hire our students through dedicated campus placement drives
+            {tp.hiringPartnersSubtitle}
           </p>
         </div>
 
@@ -352,14 +351,14 @@ export const PlacementsPage: React.FC = () => {
           <div className="mt-8 pt-6 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-gray-500">
             <div className="flex items-center gap-2">
               <Briefcase className="w-4 h-4 text-[#E52320]" />
-              <span>Are you a recruiter? Hire our job-ready students directly with zero placement fees.</span>
+              <span>{tp.recruiterBanner}</span>
             </div>
-            <a
-              href="/contact"
+            <Link
+              to="/contact"
               className="text-[#E52320] font-bold hover:underline shrink-0"
             >
-              Partner with Hamotech →
-            </a>
+              {tp.partnerCta}
+            </Link>
           </div>
         </div>
       </div>

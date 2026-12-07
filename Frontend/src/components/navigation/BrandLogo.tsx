@@ -19,20 +19,20 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
 }) => {
   const imgSizes = {
     sm: 'w-7 h-7',
-    md: 'w-9 h-9',
-    lg: 'w-12 h-12',
+    md: 'w-7 h-7 sm:w-9 sm:h-9',
+    lg: 'w-10 h-10 sm:w-12 sm:h-12',
   };
 
   const textSizes = {
-    sm: 'text-base',
-    md: 'text-lg',
-    lg: 'text-2xl',
+    sm: 'text-sm sm:text-base',
+    md: 'text-sm sm:text-lg',
+    lg: 'text-xl sm:text-2xl',
   };
 
   return (
-    <Link to={to} className={cn('flex items-center gap-2.5 group select-none', className)}>
+    <Link to={to} className={cn('flex items-center gap-1.5 sm:gap-2.5 group select-none', className)}>
       <div className={cn(
-        'relative flex items-center justify-center p-1 rounded-lg transition-transform group-hover:scale-105',
+        'relative flex items-center justify-center p-0.5 sm:p-1 rounded-lg transition-transform group-hover:scale-105',
         dark ? 'bg-white shadow-xs border border-white/20' : 'bg-transparent'
       )}>
         <img
@@ -51,7 +51,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
           </span>
         </div>
         {showTagline && (
-          <span className={cn('text-[10px] font-semibold tracking-wider uppercase mt-0.5', dark ? 'text-gray-400' : 'text-[#737B88]')}>
+          <span className={cn('hidden sm:block lg:hidden xl:block text-[9px] font-semibold tracking-wide uppercase mt-0.5 whitespace-nowrap', dark ? 'text-gray-400' : 'text-[#737B88]')}>
             IT Solutions &bull; Training &bull; Coaching
           </span>
         )}

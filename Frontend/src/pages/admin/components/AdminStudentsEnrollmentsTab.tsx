@@ -6,7 +6,7 @@ import {
   BatchItem,
   CourseManageItem,
 } from '../../../services/adminService';
-import { Edit3, GraduationCap, Plus, Search, Trash2, UserCheck, Users, X } from 'lucide-react';
+import { Edit3, Eye, EyeOff, GraduationCap, KeyRound, Plus, Search, ShieldCheck, Trash2, UserCheck, Users, X } from 'lucide-react';
 
 interface AdminStudentsEnrollmentsTabProps {
   mode: 'students' | 'enrollments';
@@ -45,10 +45,23 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
     college: '',
     student_id_code: '',
     password: '',
+    admin_password: '',
     course_id: '' as string | number,
     batch_id: '' as string | number,
     is_active: true,
   });
+
+  // Reset Password Modal State
+  const [resetPwdStudent, setResetPwdStudent] = useState<AdminStudentRecord | null>(null);
+  const [resetPwdForm, setResetPwdForm] = useState({
+    newPassword: '',
+    confirmPassword: '',
+    adminPassword: '',
+  });
+  const [showNewPwd, setShowNewPwd] = useState(false);
+  const [showAdminPwd, setShowAdminPwd] = useState(false);
+  const [resetPwdError, setResetPwdError] = useState<string | null>(null);
+  const [isResettingPwd, setIsResettingPwd] = useState(false);
 
   // Enrollment Modal
   const [showEnrollModal, setShowEnrollModal] = useState(false);
@@ -73,6 +86,7 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
         college: '',
         student_id_code: '',
         password: '',
+        admin_password: '',
         course_id: matchedCourse?.id || '',
         batch_id: '',
         is_active: true,
@@ -91,6 +105,7 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
       college: '',
       student_id_code: '',
       password: '',
+      admin_password: '',
       course_id: courses[0]?.id || '',
       batch_id: '',
       is_active: true,
@@ -107,6 +122,7 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
       college: st.college,
       student_id_code: st.student_id_code || '',
       password: '',
+      admin_password: '',
       course_id: st.course_id || '',
       batch_id: st.batch_id || '',
       is_active: st.is_active ?? true,
@@ -114,10 +130,61 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
     setShowStudentModal(true);
   };
 
+  const openResetPasswordModal = (st: AdminStudentRecord) => {
+    setResetPwdStudent(st);
+    setResetPwdForm({ newPassword: '', confirmPassword: '', adminPassword: '' });
+    setResetPwdError(null);
+    setShowNewPwd(false);
+    setShowAdminPwd(false);
+  };
+
+  const handleConfirmResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetPwdStudent) return;
+    setResetPwdError(null);
+
+    if (resetPwdForm.newPassword.length < 6) {
+      setResetPwdError('New password must be at least 6 characters.');
+      return;
+    }
+    if (resetPwdForm.newPassword !== resetPwdForm.confirmPassword) {
+      setResetPwdError('New password and confirm password do not match.');
+      return;
+    }
+    if (!resetPwdForm.adminPassword) {
+      setResetPwdError('Please enter your admin password to authorize this reset.');
+      return;
+    }
+
+    setIsResettingPwd(true);
+    try {
+      const res = await adminService.resetStudentPassword(resetPwdStudent.id, {
+        new_password: resetPwdForm.newPassword,
+        admin_password: resetPwdForm.adminPassword,
+      });
+      onToast(res.message || `Password changed for ${resetPwdStudent.name}.`);
+      setResetPwdStudent(null);
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.detail ||
+        err?.response?.data?.error ||
+        (err?.response?.status === 401 || err?.response?.status === 403
+          ? 'Admin authentication failed. Please verify your admin password or sign in again as Admin.'
+          : 'Failed to reset student password.');
+      setResetPwdError(msg);
+    } finally {
+      setIsResettingPwd(false);
+    }
+  };
+
   const handleSaveStudent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!studentForm.name.trim() || !studentForm.email.trim()) {
       onToast('Name and email are required.', 'error');
+      return;
+    }
+    if (editingStudentId && studentForm.password && !studentForm.admin_password) {
+      onToast('Enter your admin password to confirm changing the student password.', 'error');
       return;
     }
 
@@ -129,6 +196,7 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
         college: studentForm.college.trim(),
         student_id_code: studentForm.student_id_code.trim(),
         password: studentForm.password || undefined,
+        ...(editingStudentId && studentForm.password ? { admin_password: studentForm.admin_password } : {}),
         course_id: studentForm.course_id ? Number(studentForm.course_id) : undefined,
         batch_id: studentForm.batch_id ? Number(studentForm.batch_id) : undefined,
         is_active: studentForm.is_active,
@@ -136,7 +204,11 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
 
       if (editingStudentId) {
         await adminService.updateStudent(editingStudentId, payload);
-        onToast('Student updated successfully.');
+        onToast(
+          studentForm.password
+            ? `Student updated and password changed for ${studentForm.name.trim()}.`
+            : 'Student updated successfully.'
+        );
       } else {
         await adminService.createStudent(payload);
         onToast('Student added successfully.');
@@ -144,7 +216,10 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
       setShowStudentModal(false);
       await onRefresh();
     } catch (err: any) {
-      onToast(err?.response?.data?.error || 'Failed to save student.', 'error');
+      onToast(
+        err?.response?.data?.detail || err?.response?.data?.error || 'Failed to save student.',
+        'error'
+      );
     }
   };
 
@@ -388,7 +463,15 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
                           {st.status}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-right space-x-2">
+                      <td className="py-3.5 px-4 text-right space-x-2 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => openResetPasswordModal(st)}
+                          className="text-xs font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2.5 py-1 rounded-lg inline-flex items-center gap-1 cursor-pointer"
+                          title="Reset student password"
+                        >
+                          <KeyRound className="w-3.5 h-3.5" /> Reset Password
+                        </button>
                         <button
                           onClick={() => openEditStudent(st)}
                           className="text-xs font-semibold text-[#111827] hover:text-[#E52320] inline-flex items-center gap-1"
@@ -684,17 +767,34 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
                 );
               })()}
 
-              <div>
-                <label className="block font-semibold text-[#374151] mb-1">
-                  {editingStudentId ? 'Reset Password (Optional)' : 'Login Password (Optional)'}
-                </label>
-                <input
-                  type="text"
-                  placeholder="Leave blank to keep existing"
-                  value={studentForm.password}
-                  onChange={(e) => setStudentForm({ ...studentForm, password: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl"
-                />
+              <div className="space-y-3">
+                <div>
+                  <label className="block font-semibold text-[#374151] mb-1">
+                    {editingStudentId ? 'Reset Password (Optional)' : 'Login Password (Optional)'}
+                  </label>
+                  <input
+                    type="password"
+                    placeholder="Leave blank to keep existing"
+                    value={studentForm.password}
+                    onChange={(e) => setStudentForm({ ...studentForm, password: e.target.value })}
+                    className="w-full px-3.5 py-2.5 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl"
+                  />
+                </div>
+                {editingStudentId && studentForm.password && (
+                  <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3 space-y-1.5">
+                    <label className="block font-bold text-xs text-amber-900">
+                      Enter Admin Password to Confirm Reset *
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      placeholder="Your admin password"
+                      value={studentForm.admin_password}
+                      onChange={(e) => setStudentForm({ ...studentForm, admin_password: e.target.value })}
+                      className="w-full px-3.5 py-2 bg-white border border-amber-300 rounded-xl text-xs"
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="pt-4 flex items-center justify-end gap-3 border-t border-[#F3F4F6]">
@@ -791,6 +891,133 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
                   className="px-5 py-2 bg-[#E52320] hover:bg-[#C51D1A] text-white font-bold rounded-xl shadow-sm"
                 >
                   Confirm Enrollment
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Reset Student Password Modal */}
+      {resetPwdStudent && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-7 shadow-xl space-y-5 relative">
+            <div className="flex items-center justify-between border-b border-[#F3F4F6] pb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-amber-50 text-amber-700 border border-amber-200">
+                  <KeyRound className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-[#111827]">Reset Student Password</h2>
+                  <p className="text-[11px] text-[#6B7280]">
+                    {resetPwdStudent.name} ({resetPwdStudent.email})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setResetPwdStudent(null)}
+                className="text-[#9CA3AF] hover:text-[#111827]"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {resetPwdError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+                {resetPwdError}
+              </div>
+            )}
+
+            <form onSubmit={handleConfirmResetPassword} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-semibold text-[#374151] mb-1">
+                  New Password *
+                </label>
+                <div className="relative">
+                  <input
+                    type={showNewPwd ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    placeholder="Enter new password (min 6 characters)"
+                    value={resetPwdForm.newPassword}
+                    onChange={(e) =>
+                      setResetPwdForm({ ...resetPwdForm, newPassword: e.target.value })
+                    }
+                    className="w-full px-3.5 py-2.5 pr-10 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPwd((v) => !v)}
+                    className="absolute right-3 top-2.5 text-gray-400 hover:text-gray-700"
+                    aria-label="Toggle new password visibility"
+                  >
+                    {showNewPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-[#374151] mb-1">
+                  Confirm New Password *
+                </label>
+                <input
+                  type={showNewPwd ? 'text' : 'password'}
+                  required
+                  minLength={6}
+                  placeholder="Re-enter new password"
+                  value={resetPwdForm.confirmPassword}
+                  onChange={(e) =>
+                    setResetPwdForm({ ...resetPwdForm, confirmPassword: e.target.value })
+                  }
+                  className="w-full px-3.5 py-2.5 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl"
+                />
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2">
+                <label className="flex items-center gap-1.5 font-bold text-amber-900">
+                  <ShieldCheck className="w-4 h-4 text-amber-700" />
+                  <span>Admin Password (Required) *</span>
+                </label>
+                <p className="text-[11px] text-amber-800">
+                  Enter your current Admin password to authorize changing this user&apos;s password.
+                </p>
+                <div className="relative">
+                  <input
+                    type={showAdminPwd ? 'text' : 'password'}
+                    required
+                    placeholder="Enter your Admin password"
+                    value={resetPwdForm.adminPassword}
+                    onChange={(e) =>
+                      setResetPwdForm({ ...resetPwdForm, adminPassword: e.target.value })
+                    }
+                    className="w-full px-3.5 py-2.5 pr-10 bg-white border border-amber-300 rounded-xl"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowAdminPwd((v) => !v)}
+                    className="absolute right-3 top-2.5 text-gray-400 hover:text-gray-700"
+                    aria-label="Toggle admin password visibility"
+                  >
+                    {showAdminPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="pt-3 flex items-center justify-end gap-3 border-t border-[#F3F4F6]">
+                <button
+                  type="button"
+                  onClick={() => setResetPwdStudent(null)}
+                  className="px-4 py-2 border border-[#D1D5DB] text-[#374151] font-semibold rounded-xl"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isResettingPwd}
+                  className="px-5 py-2 bg-[#E52320] hover:bg-[#C51D1A] text-white font-bold rounded-xl shadow-sm disabled:opacity-50"
+                >
+                  {isResettingPwd ? 'Changing Password...' : 'Change Password'}
                 </button>
               </div>
             </form>

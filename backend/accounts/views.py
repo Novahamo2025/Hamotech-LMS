@@ -1,6 +1,7 @@
 from rest_framework import status, views
 from rest_framework.response import Response
 from django.contrib.auth import authenticate, login, logout
+from django.db.models import Q
 from django.utils import timezone
 import datetime
 import random
@@ -40,7 +41,9 @@ class LoginView(views.APIView):
         # Check configured admin credentials from backend/.env if set
         user = authenticate_configured_admin(email, password)
         if user is None:
-            matched_user = User.objects.filter(email__iexact=email).first()
+            matched_user = User.objects.filter(
+                Q(email__iexact=email) | (Q(student_id_code__iexact=email) & ~Q(student_id_code=''))
+            ).first()
             if matched_user and matched_user.check_password(password):
                 user = matched_user
 

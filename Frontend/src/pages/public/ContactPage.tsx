@@ -1,4 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   Phone,
   Mail,
@@ -12,8 +14,18 @@ import {
   Navigation
 } from 'lucide-react';
 import { publicService, ContactPageData } from '../../services/publicService';
+import { useLanguage } from '../../context/LanguageContext';
+import { CONTACT_I18N } from '../../data/publicI18n';
+
+const EASE_OUT_EXPO: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 export const ContactPage: React.FC = () => {
+  const prefersReducedMotion = useReducedMotion();
+  const { currentLanguage } = useLanguage();
+  const tc = CONTACT_I18N[currentLanguage] || CONTACT_I18N.en;
+  const location = useLocation();
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const isDemoFocused = location.hash === '#book-demo';
   const [data, setData] = useState<ContactPageData | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -44,17 +56,25 @@ export const ContactPage: React.FC = () => {
       .finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    if (location.hash !== '#book-demo') return;
+    const focusTimer = window.setTimeout(() => {
+      nameInputRef.current?.focus({ preventScroll: true });
+    }, 380);
+    return () => window.clearTimeout(focusTimer);
+  }, [location.hash]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
     setSuccessMessage('');
 
     if (!name.trim()) {
-      setErrorMessage("Please enter your name.");
+      setErrorMessage(tc.nameRequiredError);
       return;
     }
     if (!mobile.trim() || mobile.length < 10) {
-      setErrorMessage("Please enter a valid 10-digit mobile number.");
+      setErrorMessage(tc.mobileInvalidError);
       return;
     }
 
@@ -66,12 +86,12 @@ export const ContactPage: React.FC = () => {
         course_interested: courseInterested,
         message,
       });
-      setSuccessMessage(response.message || "Thank you! Our counseling team will call you within 2 hours to confirm your demo slot.");
+      setSuccessMessage(response.message || tc.submitSuccessDefault);
       setName('');
       setMobile('');
       setMessage('');
     } catch (err: any) {
-      setErrorMessage(err.response?.data?.mobile?.[0] || "Failed to submit enquiry. Please try again.");
+      setErrorMessage(err.response?.data?.mobile?.[0] || tc.submitErrorDefault);
     } finally {
       setSubmitting(false);
     }
@@ -80,101 +100,139 @@ export const ContactPage: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-12">
       {/* Page Header */}
-      <div className="space-y-3">
+      <motion.div
+        initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.42, ease: EASE_OUT_EXPO }}
+        className="space-y-3"
+      >
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-50 border border-red-200 text-[#E52320] text-xs font-bold uppercase tracking-wider">
           <Sparkles className="w-3.5 h-3.5" />
-          <span>Connect With Hamotech IT Solutions</span>
+          <span>{tc.badge}</span>
         </div>
         <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#111827] tracking-tight">
-          Talk to Our Career Counselors
+          {tc.pageTitle}
         </h1>
         <p className="text-sm sm:text-base text-[#6B7280] max-w-2xl">
-          Have questions about course curriculum, batch schedules, fees, or 100% placement support?
-          Reach out directly or visit our training center in Guduvanchery, Chennai.
+          {tc.pageSubtitle}
         </p>
-      </div>
+      </motion.div>
 
       {/* Quick Contact Cards Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {/* Card 1: Phone */}
-        <div className="bg-white rounded-2xl p-6 border border-[#E5E7EB] shadow-xs hover:border-red-200 transition-all space-y-3">
+        <motion.div
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          whileHover={{ y: -3 }}
+          transition={{ duration: 0.4, delay: 0.05, ease: EASE_OUT_EXPO }}
+          className="bg-white rounded-2xl p-6 border border-[#E5E7EB] shadow-xs hover:border-red-200 transition-all space-y-3"
+        >
           <div className="w-11 h-11 rounded-xl bg-red-50 text-[#E52320] flex items-center justify-center">
             <Phone className="w-5 h-5" />
           </div>
           <div>
-            <span className="text-[11px] font-bold uppercase text-gray-500 tracking-wider block">Call Directly</span>
+            <span className="text-[11px] font-bold uppercase text-gray-500 tracking-wider block">{tc.callDirectlyLabel}</span>
             <a href="tel:+919884166198" className="text-base font-extrabold text-[#111827] hover:text-[#E52320] transition">
               {PHONE_NUMBER}
             </a>
           </div>
-          <p className="text-[11px] text-gray-500">Mon–Sat: 8 AM to 8:30 PM</p>
-        </div>
+          <p className="text-[11px] text-gray-500">{tc.callHours}</p>
+        </motion.div>
 
         {/* Card 2: Email */}
-        <div className="bg-white rounded-2xl p-6 border border-[#E5E7EB] shadow-xs hover:border-red-200 transition-all space-y-3">
+        <motion.div
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          whileHover={{ y: -3 }}
+          transition={{ duration: 0.4, delay: 0.1, ease: EASE_OUT_EXPO }}
+          className="bg-white rounded-2xl p-6 border border-[#E5E7EB] shadow-xs hover:border-red-200 transition-all space-y-3"
+        >
           <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
             <Mail className="w-5 h-5" />
           </div>
           <div>
-            <span className="text-[11px] font-bold uppercase text-gray-500 tracking-wider block">Email Inquiries</span>
+            <span className="text-[11px] font-bold uppercase text-gray-500 tracking-wider block">{tc.emailInquiriesLabel}</span>
             <a href={`mailto:${EMAIL_ADDRESS}`} className="text-xs font-bold text-[#111827] hover:text-blue-600 transition break-all">
               {EMAIL_ADDRESS}
             </a>
           </div>
-          <p className="text-[11px] text-gray-500">Quick response within 2 hours</p>
-        </div>
+          <p className="text-[11px] text-gray-500">{tc.emailReply}</p>
+        </motion.div>
 
         {/* Card 3: WhatsApp Channel */}
-        <div className="bg-white rounded-2xl p-6 border border-[#E5E7EB] shadow-xs hover:border-emerald-200 transition-all space-y-3">
+        <motion.div
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          whileHover={{ y: -3 }}
+          transition={{ duration: 0.4, delay: 0.15, ease: EASE_OUT_EXPO }}
+          className="bg-white rounded-2xl p-6 border border-[#E5E7EB] shadow-xs hover:border-emerald-200 transition-all space-y-3"
+        >
           <div className="w-11 h-11 rounded-xl bg-emerald-50 text-[#25D366] flex items-center justify-center">
             <MessageSquare className="w-5 h-5" />
           </div>
           <div>
-            <span className="text-[11px] font-bold uppercase text-gray-500 tracking-wider block">WhatsApp Updates</span>
+            <span className="text-[11px] font-bold uppercase text-gray-500 tracking-wider block">{tc.whatsappLabel}</span>
             <a
               href="https://whatsapp.com/channel/0029Vb9J5H1DDmFcMa5YBh32"
               target="_blank"
               rel="noopener noreferrer"
               className="text-xs font-bold text-emerald-600 hover:underline inline-flex items-center gap-1"
             >
-              <span>Join Channel</span>
+              <span>{tc.joinChannel}</span>
               <ExternalLink className="w-3 h-3" />
             </a>
           </div>
-          <p className="text-[11px] text-gray-500">Batch schedules &amp; placement alerts</p>
-        </div>
+          <p className="text-[11px] text-gray-500">{tc.whatsappDesc}</p>
+        </motion.div>
 
         {/* Card 4: Location Pin */}
-        <div className="bg-white rounded-2xl p-6 border border-[#E5E7EB] shadow-xs hover:border-red-200 transition-all space-y-3">
+        <motion.div
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          whileHover={{ y: -3 }}
+          transition={{ duration: 0.4, delay: 0.2, ease: EASE_OUT_EXPO }}
+          className="bg-white rounded-2xl p-6 border border-[#E5E7EB] shadow-xs hover:border-red-200 transition-all space-y-3"
+        >
           <div className="w-11 h-11 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
             <MapPin className="w-5 h-5" />
           </div>
           <div>
-            <span className="text-[11px] font-bold uppercase text-gray-500 tracking-wider block">Institute Location</span>
+            <span className="text-[11px] font-bold uppercase text-gray-500 tracking-wider block">{tc.locationLabel}</span>
             <a
               href={MAP_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="text-xs font-bold text-purple-600 hover:underline inline-flex items-center gap-1"
             >
-              <span>Guduvanchery, Chennai</span>
+              <span>{tc.locationCity}</span>
               <ExternalLink className="w-3 h-3" />
             </a>
           </div>
-          <p className="text-[11px] text-gray-500">GST Road, Chennai – 603202</p>
-        </div>
+          <p className="text-[11px] text-gray-500">{tc.locationRoad}</p>
+        </motion.div>
       </div>
 
       {/* Grid: Form (Left 7 Cols) + Map & Visit Us (Right 5 Cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left Column: Send Enquiry / Book Demo Form */}
-        <div className="lg:col-span-7 bg-white rounded-3xl p-8 sm:p-10 border border-[#E5E7EB] shadow-sm space-y-6">
+        <motion.div
+          id="book-demo"
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.44, delay: isDemoFocused ? 0.04 : 0.16, ease: EASE_OUT_EXPO }}
+          className={`lg:col-span-7 bg-white rounded-3xl p-8 sm:p-10 border shadow-sm space-y-6 scroll-mt-24 transition-shadow ${
+            isDemoFocused
+              ? 'border-[#E52320]/40 ring-2 ring-[#E52320]/20 shadow-md'
+              : 'border-[#E5E7EB]'
+          }`}
+        >
           <div className="space-y-1">
             <h2 className="text-xl sm:text-2xl font-black text-[#111827]">
-              Send an Enquiry / Book Free Demo
+              {tc.formTitle}
             </h2>
             <p className="text-xs text-gray-500">
-              Fill in your details and our senior tech counselor will get in touch with you right away.
+              {tc.formSubtitle}
             </p>
           </div>
 
@@ -195,13 +253,14 @@ export const ContactPage: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-[#374151] mb-1.5 uppercase tracking-wider">
-                  Full Name <span className="text-[#E52320]">*</span>
+                  {tc.fullNameLabel} <span className="text-[#E52320]">*</span>
                 </label>
                 <input
+                  ref={nameInputRef}
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Ramesh Reddy"
+                  placeholder={tc.fullNamePlaceholder}
                   required
                   className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm focus:outline-none focus:border-[#E52320] focus:bg-white transition"
                 />
@@ -209,7 +268,7 @@ export const ContactPage: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-bold text-[#374151] mb-1.5 uppercase tracking-wider">
-                  Mobile Number <span className="text-[#E52320]">*</span>
+                  {tc.mobileLabel} <span className="text-[#E52320]">*</span>
                 </label>
                 <input
                   type="tel"
@@ -224,7 +283,7 @@ export const ContactPage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-bold text-[#374151] mb-1.5 uppercase tracking-wider">
-                Course Interested In
+                {tc.courseLabel}
               </label>
               <select
                 value={courseInterested}
@@ -238,27 +297,23 @@ export const ContactPage: React.FC = () => {
                     </option>
                   ))
                 ) : (
-                  <>
-                    <option value="Full Stack Development">Full Stack Development (MERN / Python / Java)</option>
-                    <option value="Python Programming">Full Stack Python &amp; Django</option>
-                    <option value="Java Programming">Full Stack Java &amp; Spring Boot</option>
-                    <option value="Software Testing">Software Automation Testing (Selenium)</option>
-                    <option value="Cloud & DevOps">Cloud Computing &amp; DevOps (AWS/Azure)</option>
-                    <option value="Data Science & AI">Data Science, Analytics &amp; AI</option>
-                    <option value="Non-Tech to IT Transition">Non-Tech to IT Switch Program</option>
-                  </>
+                  tc.fallbackCourseOptions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))
                 )}
               </select>
             </div>
 
             <div>
               <label className="block text-xs font-bold text-[#374151] mb-1.5 uppercase tracking-wider">
-                Questions, Career Goals or Preferred Demo Slot (Optional)
+                {tc.questionsLabel}
               </label>
               <textarea
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder="Mention your qualification, current job/college, or preferred timing (Morning, Evening, Weekend)..."
+                placeholder={tc.questionsPlaceholder}
                 rows={3}
                 className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl text-sm focus:outline-none focus:border-[#E52320] focus:bg-white transition"
               />
@@ -270,22 +325,27 @@ export const ContactPage: React.FC = () => {
               className="w-full sm:w-auto px-8 py-3.5 bg-[#E52320] hover:bg-[#C51D1A] disabled:opacity-50 text-white font-bold text-sm rounded-xl shadow-md shadow-red-500/20 hover:shadow-lg transition flex items-center justify-center gap-2 cursor-pointer"
             >
               <Send className="w-4 h-4" />
-              <span>{submitting ? "Submitting..." : "Submit Enquiry & Book Free Demo"}</span>
+              <span>{submitting ? tc.submittingBtn : tc.submitBtn}</span>
             </button>
           </form>
-        </div>
+        </motion.div>
 
         {/* Right Column: Google Maps & Visit Us Details */}
         <div className="lg:col-span-5 space-y-6">
           {/* Interactive Google Map Card with Direct Location Link */}
-          <div className="bg-white rounded-3xl border border-[#E5E7EB] shadow-sm overflow-hidden">
+          <motion.div
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.44, delay: 0.2, ease: EASE_OUT_EXPO }}
+            className="bg-white rounded-3xl border border-[#E5E7EB] shadow-sm overflow-hidden"
+          >
             <div className="p-5 border-b border-gray-100 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
                   <MapPin className="w-4 h-4 text-[#E52320]" />
-                  <span>Google Map Location</span>
+                  <span>{tc.mapTitle}</span>
                 </h3>
-                <p className="text-[11px] text-gray-500 mt-0.5">Guduvanchery, Chennai, Tamil Nadu – 603202</p>
+                <p className="text-[11px] text-gray-500 mt-0.5">{tc.mapCity}</p>
               </div>
               <a
                 href={MAP_URL}
@@ -294,7 +354,7 @@ export const ContactPage: React.FC = () => {
                 className="px-3 py-1.5 bg-[#E52320] hover:bg-[#C51D1A] text-white text-xs font-bold rounded-lg shadow-xs transition flex items-center gap-1.5"
               >
                 <Navigation className="w-3.5 h-3.5" />
-                <span>Open App</span>
+                <span>{tc.openApp}</span>
               </a>
             </div>
 
@@ -314,8 +374,8 @@ export const ContactPage: React.FC = () => {
             </div>
 
             {/* Map Action Strip */}
-            <div className="p-4 bg-[#FFF5F5] border-t border-red-100 flex items-center justify-between">
-              <span className="text-xs text-gray-600 font-medium">Need instant directions?</span>
+            <div className="p-4 bg-[#FFF5F5] border-t border-red-100 flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-xs text-gray-600 font-medium">{tc.needDirections}</span>
               <a
                 href={MAP_URL}
                 target="_blank"
@@ -326,35 +386,40 @@ export const ContactPage: React.FC = () => {
                 <ExternalLink className="w-3 h-3" />
               </a>
             </div>
-          </div>
+          </motion.div>
 
           {/* Visit Us Address Card */}
-          <div className="bg-white rounded-3xl p-6 border border-[#E5E7EB] shadow-sm space-y-4">
+          <motion.div
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.44, delay: 0.26, ease: EASE_OUT_EXPO }}
+            className="bg-white rounded-3xl p-6 border border-[#E5E7EB] shadow-sm space-y-4"
+          >
             <h3 className="text-sm font-bold text-[#111827] uppercase tracking-wider text-xs border-l-2 border-[#E52320] pl-2.5">
-              Center Address &amp; Timings
+              {tc.addressTitle}
             </h3>
             <p className="text-xs text-[#4B5563] leading-relaxed">
-              {data?.address || "Guduvanchery, Chennai, Tamil Nadu – 603202"}
+              {currentLanguage === 'en' && data?.address ? data.address : tc.mapCity}
             </p>
             <div className="pt-3 border-t border-[#F3F4F6] space-y-2 text-xs text-[#4B5563]">
               <div className="flex items-center justify-between">
-                <span className="text-gray-500">Phone:</span>
+                <span className="text-gray-500">{tc.phoneKey}</span>
                 <a href="tel:+919884166198" className="font-bold text-gray-900 hover:text-[#E52320]">
                   {PHONE_NUMBER}
                 </a>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-gray-500">Email:</span>
+                <span className="text-gray-500">{tc.emailKey}</span>
                 <a href={`mailto:${EMAIL_ADDRESS}`} className="font-bold text-gray-900 hover:text-[#E52320]">
                   {EMAIL_ADDRESS}
                 </a>
               </div>
               <div className="flex items-center justify-between pt-1">
-                <span className="text-gray-500">Hours:</span>
-                <span className="font-semibold text-emerald-700">Mon–Sat 8:00 AM – 8:30 PM</span>
+                <span className="text-gray-500">{tc.hoursKey}</span>
+                <span className="font-semibold text-emerald-700">{tc.hoursValue}</span>
               </div>
             </div>
-          </div>
+          </motion.div>
         </div>
       </div>
     </div>

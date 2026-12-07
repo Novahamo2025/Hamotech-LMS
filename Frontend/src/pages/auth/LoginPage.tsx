@@ -52,7 +52,7 @@ export const LoginPage: React.FC = () => {
           Sign In to Your Learning Portal
         </h2>
         <p className="text-xs text-[#737B88] mt-1">
-          Welcome back to HAMOTECH LMS. Enter your email and password to continue.
+          Welcome back to HAMOTECH LMS. Enter your email or login ID and password to continue.
         </p>
       </div>
 
@@ -74,11 +74,11 @@ export const LoginPage: React.FC = () => {
         )}
 
         <Input
-          label="Email Address"
-          type="email"
+          label="Email Address or Login ID"
+          type="text"
           required
-          autoComplete="email"
-          placeholder="you@example.com"
+          autoComplete="username"
+          placeholder="you@example.com or Login ID"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           leftIcon={<Mail className="w-4 h-4" />}

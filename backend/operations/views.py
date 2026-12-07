@@ -567,12 +567,55 @@ class AdminStudentsListView(views.APIView):
         }, status=status.HTTP_201_CREATED)
 
 
+def _verify_admin_password(admin_user, admin_password: str) -> bool:
+    """Verify the current admin user's password against DB or configured admin credentials."""
+    if not admin_password:
+        return False
+    if admin_user and admin_user.check_password(admin_password):
+        return True
+    try:
+        from accounts.admin_config import authenticate_configured_admin
+        if admin_user and authenticate_configured_admin(admin_user.email, admin_password) is not None:
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def _apply_admin_password_reset(admin_user, target_user, new_password: str, admin_password: str | None, require_admin_password: bool = True):
+    """Validate new_password + admin_password and update target_user's password; return error Response or None."""
+    if not new_password or len(str(new_password)) < 6:
+        msg = "New password must be at least 6 characters."
+        return Response({"detail": msg, "error": msg}, status=status.HTTP_400_BAD_REQUEST)
+    if require_admin_password or admin_password is not None:
+        if not admin_password:
+            msg = "Admin password is required to change this user's password."
+            return Response({"detail": msg, "error": msg}, status=status.HTTP_400_BAD_REQUEST)
+        if not _verify_admin_password(admin_user, str(admin_password)):
+            msg = "Incorrect admin password. Password was not changed."
+            return Response({"detail": msg, "error": msg}, status=status.HTTP_403_FORBIDDEN)
+    target_user.set_password(str(new_password))
+    target_user.save()
+    return None
+
+
 class AdminStudentDetailView(views.APIView):
     """Edit or delete a specific student."""
     permission_classes = [IsLMSAdmin]
 
     def patch(self, request, student_id):
         student = get_object_or_404(User, id=student_id, role='STUDENT')
+        if request.data.get('password'):
+            admin_pw = request.data.get('admin_password') if 'admin_password' in request.data else None
+            err_res = _apply_admin_password_reset(
+                request.user,
+                student,
+                request.data['password'],
+                admin_pw,
+                require_admin_password=('admin_password' in request.data),
+            )
+            if err_res is not None:
+                return err_res
         if 'name' in request.data and request.data['name']:
             student.full_name = request.data['name'].strip()
         if 'email' in request.data and request.data['email']:
@@ -585,8 +628,6 @@ class AdminStudentDetailView(views.APIView):
             student.student_id_code = (request.data['student_id_code'] or '').strip()
         if 'is_active' in request.data:
             student.is_active = bool(request.data['is_active'])
-        if request.data.get('password'):
-            student.set_password(request.data['password'])
         student.save()
 
         course_id = request.data.get('course_id')
@@ -612,6 +653,29 @@ class AdminStudentDetailView(views.APIView):
         student = get_object_or_404(User, id=student_id, role='STUDENT')
         student.delete()
         return Response({"message": "Student deleted successfully."}, status=status.HTTP_200_OK)
+
+
+class AdminStudentResetPasswordView(views.APIView):
+    """Allow an authenticated LMS Admin to reset a student's password after confirming the admin password."""
+    permission_classes = [IsLMSAdmin]
+
+    def post(self, request, student_id):
+        student = get_object_or_404(User, id=student_id, role='STUDENT')
+        new_password = request.data.get('new_password') or request.data.get('password') or ''
+        admin_password = request.data.get('admin_password') or ''
+        err_res = _apply_admin_password_reset(
+            request.user,
+            student,
+            new_password,
+            admin_password,
+            require_admin_password=True,
+        )
+        if err_res is not None:
+            return err_res
+        return Response({
+            "message": f"Password changed for {student.full_name} ({student.email}).",
+            "student_id": student.id,
+        }, status=status.HTTP_200_OK)
 
 
 class AdminEnrollmentsView(views.APIView):
@@ -741,6 +805,7 @@ def _serialize_admin_trainer(t):
         "initials": initials,
         "name": t.full_name,
         "email": t.email,
+        "login_id": t.student_id_code or "",
         "phone": t.phone or "",
         "specialization": t.specialization or "Software Development",
         "experience": t.experience or "5+ years",
@@ -771,6 +836,7 @@ class AdminTrainersListView(views.APIView):
         import secrets
         name = (request.data.get('name') or '').strip()
         email = (request.data.get('email') or '').strip()
+        login_id = (request.data.get('login_id') or '').strip()
         phone = (request.data.get('phone') or '').strip()
         specialization = (request.data.get('specialization') or 'Software Development').strip()
         experience = (request.data.get('experience') or '5+ years').strip()
@@ -778,6 +844,9 @@ class AdminTrainersListView(views.APIView):
 
         if not name or not email:
             return Response({"error": "Trainer name and email are required."}, status=status.HTTP_400_BAD_REQUEST)
+        if login_id and User.objects.filter(student_id_code__iexact=login_id).exclude(email__iexact=email).exists():
+            msg = "This Login ID is already in use by another account."
+            return Response({"detail": msg, "error": msg}, status=status.HTTP_400_BAD_REQUEST)
 
         user, created = User.objects.get_or_create(
             email__iexact=email,
@@ -786,12 +855,15 @@ class AdminTrainersListView(views.APIView):
                 "full_name": name,
                 "role": "TRAINER",
                 "phone": phone,
+                "student_id_code": login_id,
                 "specialization": specialization,
                 "experience": experience,
             }
         )
         user.full_name = name
         user.phone = phone
+        if login_id:
+            user.student_id_code = login_id
         user.specialization = specialization
         user.experience = experience
         user.role = "TRAINER"
@@ -803,6 +875,7 @@ class AdminTrainersListView(views.APIView):
             "message": "Instructor account created successfully with login credentials.",
             "credentials": {
                 "email": user.email,
+                "login_id": user.student_id_code or "",
                 "temporary_password": password,
                 "role": "Trainer / Instructor",
                 "login_url": "/login"
@@ -817,10 +890,40 @@ class AdminTrainerDetailView(views.APIView):
 
     def patch(self, request, trainer_id):
         trainer = get_object_or_404(User, id=trainer_id, role='TRAINER')
+        admin_password = request.data.get('admin_password') or ''
+        if not admin_password:
+            msg = "Admin password is required to update trainer details or credentials."
+            return Response({"detail": msg, "error": msg}, status=status.HTTP_400_BAD_REQUEST)
+        if not _verify_admin_password(request.user, str(admin_password)):
+            msg = "Incorrect admin password. Trainer changes were not saved."
+            return Response({"detail": msg, "error": msg}, status=status.HTTP_403_FORBIDDEN)
+
+        old_name = trainer.full_name
+        new_password = request.data.get('password')
+        if new_password is not None and str(new_password).strip() != '':
+            if len(str(new_password)) < 6:
+                msg = "New password must be at least 6 characters."
+                return Response({"detail": msg, "error": msg}, status=status.HTTP_400_BAD_REQUEST)
+            trainer.set_password(str(new_password))
+        else:
+            new_password = None
+
+        if 'email' in request.data and request.data['email']:
+            new_email = request.data['email'].strip()
+            if User.objects.filter(email__iexact=new_email).exclude(id=trainer.id).exists():
+                msg = "Another user already uses this email address."
+                return Response({"detail": msg, "error": msg}, status=status.HTTP_400_BAD_REQUEST)
+            trainer.email = new_email
+
+        if 'login_id' in request.data:
+            new_login_id = (request.data.get('login_id') or '').strip()
+            if new_login_id and User.objects.filter(student_id_code__iexact=new_login_id).exclude(id=trainer.id).exists():
+                msg = "Another user already uses this Login ID."
+                return Response({"detail": msg, "error": msg}, status=status.HTTP_400_BAD_REQUEST)
+            trainer.student_id_code = new_login_id
+
         if 'name' in request.data and request.data['name']:
             trainer.full_name = request.data['name'].strip()
-        if 'email' in request.data and request.data['email']:
-            trainer.email = request.data['email'].strip()
         if 'phone' in request.data:
             trainer.phone = (request.data['phone'] or '').strip()
         if 'specialization' in request.data:
@@ -830,16 +933,25 @@ class AdminTrainerDetailView(views.APIView):
         if 'is_active' in request.data:
             trainer.is_active = bool(request.data['is_active'])
 
-        new_password = request.data.get('password')
-        if new_password:
-            trainer.set_password(new_password)
         trainer.save()
 
-        # Sync trainer_name on any courses assigned to this trainer
+        # Sync trainer_name & experience across assigned courses, batch-linked courses, and legacy name-matched courses
+        batch_course_ids = list(Batch.objects.filter(trainer=trainer).values_list('course_id', flat=True))
+        exp_val = trainer.experience or '8+ years experience'
         Course.objects.filter(assigned_instructor=trainer).update(
             trainer_name=trainer.full_name,
-            trainer_experience=trainer.experience or '8+ years experience'
+            trainer_experience=exp_val,
         )
+        if batch_course_ids:
+            Course.objects.filter(id__in=batch_course_ids, assigned_instructor__isnull=True).update(
+                assigned_instructor=trainer,
+                trainer_name=trainer.full_name,
+                trainer_experience=exp_val,
+            )
+        if old_name and old_name != trainer.full_name:
+            Course.objects.filter(assigned_instructor__isnull=True, trainer_name__iexact=old_name).update(
+                trainer_name=trainer.full_name,
+            )
 
         resp = {
             "message": "Trainer updated successfully.",
@@ -848,7 +960,8 @@ class AdminTrainerDetailView(views.APIView):
         if new_password:
             resp["credentials"] = {
                 "email": trainer.email,
-                "temporary_password": new_password,
+                "login_id": trainer.student_id_code or "",
+                "temporary_password": str(new_password),
                 "role": "Trainer / Instructor",
                 "login_url": "/login",
             }

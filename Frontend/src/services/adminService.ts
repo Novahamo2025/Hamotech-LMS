@@ -47,6 +47,7 @@ export interface TrainerItem {
   initials: string;
   name: string;
   email: string;
+  login_id?: string;
   phone: string;
   specialization: string;
   experience?: string;
@@ -250,6 +251,7 @@ export interface CreateStudentPayload {
 export interface CreateTrainerPayload {
   name: string;
   email: string;
+  login_id?: string;
   phone?: string;
   specialization: string;
   experience?: string;
@@ -258,6 +260,7 @@ export interface CreateTrainerPayload {
 
 export interface GeneratedCredentials {
   email: string;
+  login_id?: string;
   temporary_password: string;
   role: string;
   login_url: string;
@@ -431,9 +434,17 @@ export const adminService = {
 
   async updateStudent(
     studentId: number,
-    payload: Partial<CreateStudentPayload> & { is_active?: boolean }
+    payload: Partial<CreateStudentPayload> & { is_active?: boolean; admin_password?: string }
   ): Promise<{ message: string; student: AdminStudentRecord }> {
     const res = await apiClient.patch(`/operations/admin/students/${studentId}/`, payload);
+    return res.data;
+  },
+
+  async resetStudentPassword(
+    studentId: number,
+    payload: { new_password: string; admin_password: string }
+  ): Promise<{ message: string; student_id?: number }> {
+    const res = await apiClient.post(`/operations/admin/students/${studentId}/reset-password/`, payload);
     return res.data;
   },
 
@@ -480,7 +491,7 @@ export const adminService = {
 
   async updateTrainer(
     trainerId: number,
-    payload: Partial<CreateTrainerPayload> & { is_active?: boolean }
+    payload: Partial<CreateTrainerPayload> & { is_active?: boolean; admin_password?: string }
   ): Promise<{ message: string; trainer: TrainerItem; credentials?: GeneratedCredentials }> {
     const res = await apiClient.patch(`/operations/admin/trainers/${trainerId}/`, payload);
     return res.data;

@@ -6,16 +6,20 @@ import {
   TrainerItem,
 } from '../../../services/adminService';
 import {
+  BadgeCheck,
   Calendar,
   Check,
   CheckCircle,
   Copy,
   Edit3,
+  Eye,
+  EyeOff,
   Key,
   Mail,
   Phone,
   Plus,
   Search,
+  ShieldCheck,
   Trash2,
   X,
 } from 'lucide-react';
@@ -45,17 +49,24 @@ export const AdminTrainersBatchesTab: React.FC<AdminTrainersBatchesTabProps> = (
   const [trainerForm, setTrainerForm] = useState({
     name: '',
     email: '',
+    login_id: '',
     phone: '',
     specialization: 'Python & Full Stack Development',
     experience: '8+ years',
     password: '',
+    admin_password: '',
     is_active: true,
   });
+  const [trainerModalError, setTrainerModalError] = useState<string | null>(null);
+  const [isSavingTrainer, setIsSavingTrainer] = useState(false);
+  const [showTrainerNewPwd, setShowTrainerNewPwd] = useState(false);
+  const [showTrainerAdminPwd, setShowTrainerAdminPwd] = useState(false);
 
   // Generated Credentials Modal
   const [generatedCredentials, setGeneratedCredentials] = useState<{
     name: string;
     email: string;
+    login_id?: string;
     password: string;
     role: string;
     login_url: string;
@@ -77,18 +88,24 @@ export const AdminTrainersBatchesTab: React.FC<AdminTrainersBatchesTabProps> = (
     (t) =>
       t.name.toLowerCase().includes(trainerSearch.toLowerCase()) ||
       t.specialization.toLowerCase().includes(trainerSearch.toLowerCase()) ||
-      t.email.toLowerCase().includes(trainerSearch.toLowerCase())
+      t.email.toLowerCase().includes(trainerSearch.toLowerCase()) ||
+      (t.login_id || '').toLowerCase().includes(trainerSearch.toLowerCase())
   );
 
   const openAddTrainer = () => {
     setEditingTrainerId(null);
+    setTrainerModalError(null);
+    setShowTrainerNewPwd(false);
+    setShowTrainerAdminPwd(false);
     setTrainerForm({
       name: '',
       email: '',
+      login_id: '',
       phone: '',
       specialization: 'Python & Full Stack Development',
       experience: '8+ years',
       password: '',
+      admin_password: '',
       is_active: true,
     });
     setShowTrainerModal(true);
@@ -96,13 +113,18 @@ export const AdminTrainersBatchesTab: React.FC<AdminTrainersBatchesTabProps> = (
 
   const openEditTrainer = (t: TrainerItem) => {
     setEditingTrainerId(t.id);
+    setTrainerModalError(null);
+    setShowTrainerNewPwd(false);
+    setShowTrainerAdminPwd(false);
     setTrainerForm({
       name: t.name,
       email: t.email,
+      login_id: t.login_id || '',
       phone: t.phone,
       specialization: t.specialization,
       experience: t.experience || '8+ years',
       password: '',
+      admin_password: '',
       is_active: t.is_active ?? true,
     });
     setShowTrainerModal(true);
@@ -110,20 +132,32 @@ export const AdminTrainersBatchesTab: React.FC<AdminTrainersBatchesTabProps> = (
 
   const handleSaveTrainer = async (e: React.FormEvent) => {
     e.preventDefault();
+    setTrainerModalError(null);
     if (!trainerForm.name.trim() || !trainerForm.email.trim()) {
-      onToast('Name and email are required.', 'error');
+      const msg = 'Name and email are required.';
+      setTrainerModalError(msg);
+      onToast(msg, 'error');
+      return;
+    }
+    if (editingTrainerId && !trainerForm.admin_password) {
+      const msg = 'Please enter your Admin password to confirm trainer changes.';
+      setTrainerModalError(msg);
+      onToast(msg, 'error');
       return;
     }
 
+    setIsSavingTrainer(true);
     try {
       if (editingTrainerId) {
         const res = await adminService.updateTrainer(editingTrainerId, {
           name: trainerForm.name.trim(),
           email: trainerForm.email.trim(),
+          login_id: trainerForm.login_id.trim(),
           phone: trainerForm.phone.trim(),
           specialization: trainerForm.specialization.trim(),
           experience: trainerForm.experience.trim(),
           password: trainerForm.password || undefined,
+          admin_password: trainerForm.admin_password,
           is_active: trainerForm.is_active,
         });
         setShowTrainerModal(false);
@@ -131,16 +165,18 @@ export const AdminTrainersBatchesTab: React.FC<AdminTrainersBatchesTabProps> = (
           setGeneratedCredentials({
             name: res.trainer.name,
             email: res.trainer.email,
+            login_id: res.trainer.login_id || res.credentials.login_id,
             password: res.credentials.temporary_password,
             role: 'Instructor / Trainer',
             login_url: '/login',
           });
         }
-        onToast('Trainer updated successfully.');
+        onToast('Trainer details and credentials updated successfully.');
       } else {
         const res = await adminService.createTrainer({
           name: trainerForm.name.trim(),
           email: trainerForm.email.trim(),
+          login_id: trainerForm.login_id.trim() || undefined,
           phone: trainerForm.phone.trim(),
           specialization: trainerForm.specialization.trim(),
           experience: trainerForm.experience.trim(),
@@ -150,6 +186,7 @@ export const AdminTrainersBatchesTab: React.FC<AdminTrainersBatchesTabProps> = (
         setGeneratedCredentials({
           name: res.trainer.name,
           email: res.trainer.email,
+          login_id: res.trainer.login_id || res.credentials?.login_id,
           password: res.credentials?.temporary_password || trainerForm.password || '(Generated)',
           role: 'Instructor / Trainer',
           login_url: '/login',
@@ -157,8 +194,17 @@ export const AdminTrainersBatchesTab: React.FC<AdminTrainersBatchesTabProps> = (
         onToast('Trainer account created! Share the credentials below.');
       }
       await onRefresh();
-    } catch {
-      onToast('Failed to save trainer.', 'error');
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.detail ||
+        err?.response?.data?.error ||
+        (err?.response?.status === 401 || err?.response?.status === 403
+          ? 'Incorrect admin password or unauthorized session.'
+          : 'Failed to save trainer.');
+      setTrainerModalError(msg);
+      onToast(msg, 'error');
+    } finally {
+      setIsSavingTrainer(false);
     }
   };
 
@@ -175,7 +221,8 @@ export const AdminTrainersBatchesTab: React.FC<AdminTrainersBatchesTabProps> = (
 
   const copyCredentials = () => {
     if (!generatedCredentials) return;
-    const text = `HAMOTECH LMS - Instructor Credentials\nName: ${generatedCredentials.name}\nEmail: ${generatedCredentials.email}\nPassword: ${generatedCredentials.password}\nSign In URL: ${window.location.origin}${generatedCredentials.login_url}`;
+    const loginIdLine = generatedCredentials.login_id ? `\nLogin ID: ${generatedCredentials.login_id}` : '';
+    const text = `HAMOTECH LMS - Instructor Credentials\nName: ${generatedCredentials.name}\nEmail: ${generatedCredentials.email}${loginIdLine}\nPassword: ${generatedCredentials.password}\nSign In URL: ${window.location.origin}${generatedCredentials.login_url}`;
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 3000);
@@ -307,6 +354,12 @@ export const AdminTrainersBatchesTab: React.FC<AdminTrainersBatchesTabProps> = (
                     <p className="flex items-center gap-2">
                       <Mail className="w-3.5 h-3.5 text-[#9CA3AF]" /> {tr.email}
                     </p>
+                    {tr.login_id && (
+                      <p className="flex items-center gap-2">
+                        <BadgeCheck className="w-3.5 h-3.5 text-[#E52320]" />
+                        <span className="font-mono font-semibold text-[#111827]">Login ID: {tr.login_id}</span>
+                      </p>
+                    )}
                     <p className="flex items-center gap-2">
                       <Phone className="w-3.5 h-3.5 text-[#9CA3AF]" /> {tr.phone || '—'}
                     </p>
@@ -442,6 +495,12 @@ export const AdminTrainersBatchesTab: React.FC<AdminTrainersBatchesTabProps> = (
               </button>
             </div>
 
+            {trainerModalError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+                {trainerModalError}
+              </div>
+            )}
+
             <form onSubmit={handleSaveTrainer} className="space-y-4 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -468,20 +527,21 @@ export const AdminTrainersBatchesTab: React.FC<AdminTrainersBatchesTabProps> = (
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
+                  <label className="block font-semibold text-[#374151] mb-1">Login ID (Optional)</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. TRN-ARUN-01"
+                    value={trainerForm.login_id}
+                    onChange={(e) => setTrainerForm({ ...trainerForm, login_id: e.target.value })}
+                    className="w-full px-3.5 py-2.5 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl font-mono"
+                  />
+                </div>
+                <div>
                   <label className="block font-semibold text-[#374151] mb-1">Phone</label>
                   <input
                     type="tel"
                     value={trainerForm.phone}
                     onChange={(e) => setTrainerForm({ ...trainerForm, phone: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-[#374151] mb-1">Experience</label>
-                  <input
-                    type="text"
-                    value={trainerForm.experience}
-                    onChange={(e) => setTrainerForm({ ...trainerForm, experience: e.target.value })}
                     className="w-full px-3.5 py-2.5 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl"
                   />
                 </div>
@@ -498,18 +558,68 @@ export const AdminTrainersBatchesTab: React.FC<AdminTrainersBatchesTabProps> = (
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-[#374151] mb-1">
-                    {editingTrainerId ? 'New Password (Optional)' : 'Password (Optional)'}
-                  </label>
+                  <label className="block font-semibold text-[#374151] mb-1">Experience</label>
                   <input
                     type="text"
-                    placeholder={editingTrainerId ? 'Leave blank to keep' : 'Auto-generated if blank'}
-                    value={trainerForm.password}
-                    onChange={(e) => setTrainerForm({ ...trainerForm, password: e.target.value })}
+                    value={trainerForm.experience}
+                    onChange={(e) => setTrainerForm({ ...trainerForm, experience: e.target.value })}
                     className="w-full px-3.5 py-2.5 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl"
                   />
                 </div>
               </div>
+
+              <div>
+                <label className="block font-semibold text-[#374151] mb-1">
+                  {editingTrainerId ? 'New Password (Optional)' : 'Password (Optional)'}
+                </label>
+                <div className="relative">
+                  <input
+                    type={showTrainerNewPwd ? 'text' : 'password'}
+                    placeholder={editingTrainerId ? 'Leave blank to keep existing password' : 'Auto-generated if blank'}
+                    value={trainerForm.password}
+                    onChange={(e) => setTrainerForm({ ...trainerForm, password: e.target.value })}
+                    className="w-full px-3.5 py-2.5 pr-10 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowTrainerNewPwd((v) => !v)}
+                    className="absolute right-3 top-2.5 text-gray-400 hover:text-gray-700"
+                    aria-label="Toggle trainer password visibility"
+                  >
+                    {showTrainerNewPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              {editingTrainerId && (
+                <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2">
+                  <label className="flex items-center gap-1.5 font-bold text-amber-900">
+                    <ShieldCheck className="w-4 h-4 text-amber-700" />
+                    <span>Admin Password (Required to Confirm Changes) *</span>
+                  </label>
+                  <p className="text-[11px] text-amber-800">
+                    Enter your Admin password to authorize updating this trainer&apos;s profile or credentials.
+                  </p>
+                  <div className="relative">
+                    <input
+                      type={showTrainerAdminPwd ? 'text' : 'password'}
+                      required
+                      placeholder="Enter your Admin password"
+                      value={trainerForm.admin_password}
+                      onChange={(e) => setTrainerForm({ ...trainerForm, admin_password: e.target.value })}
+                      className="w-full px-3.5 py-2.5 pr-10 bg-white border border-amber-300 rounded-xl"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowTrainerAdminPwd((v) => !v)}
+                      className="absolute right-3 top-2.5 text-gray-400 hover:text-gray-700"
+                      aria-label="Toggle admin verification password visibility"
+                    >
+                      {showTrainerAdminPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div className="pt-4 flex items-center justify-end gap-3 border-t border-[#F3F4F6]">
                 <button
@@ -521,10 +631,15 @@ export const AdminTrainersBatchesTab: React.FC<AdminTrainersBatchesTabProps> = (
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-[#E52320] hover:bg-[#C51D1A] text-white font-bold rounded-xl shadow-sm flex items-center gap-1.5"
+                  disabled={isSavingTrainer}
+                  className="px-5 py-2 bg-[#E52320] hover:bg-[#C51D1A] text-white font-bold rounded-xl shadow-sm flex items-center gap-1.5 disabled:opacity-50"
                 >
                   <Key className="w-3.5 h-3.5" />
-                  {editingTrainerId ? 'Save Changes' : 'Create & Generate Credentials'}
+                  {isSavingTrainer
+                    ? 'Saving...'
+                    : editingTrainerId
+                    ? 'Save Changes'
+                    : 'Create & Generate Credentials'}
                 </button>
               </div>
             </form>
@@ -555,6 +670,12 @@ export const AdminTrainersBatchesTab: React.FC<AdminTrainersBatchesTabProps> = (
                 <span className="text-[10px] text-[#6B7280] font-sans font-bold block uppercase">Email</span>
                 <span className="font-bold text-[#E52320]">{generatedCredentials.email}</span>
               </div>
+              {generatedCredentials.login_id && (
+                <div>
+                  <span className="text-[10px] text-[#6B7280] font-sans font-bold block uppercase">Login ID</span>
+                  <span className="font-bold text-[#111827]">{generatedCredentials.login_id}</span>
+                </div>
+              )}
               <div>
                 <span className="text-[10px] text-[#6B7280] font-sans font-bold block uppercase">Password</span>
                 <span className="font-bold text-[#111827]">{generatedCredentials.password}</span>

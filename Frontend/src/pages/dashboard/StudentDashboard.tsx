@@ -215,6 +215,7 @@ export const StudentDashboard: React.FC = () => {
   );
   const [lessonTitle, setLessonTitle] = useState<string>('');
   const [isLessonLoading, setIsLessonLoading] = useState<boolean>(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
   const [revealedSolutions, setRevealedSolutions] = useState<Record<string, boolean>>({});
   const [revealedHints, setRevealedHints] = useState<Record<string, boolean>>({});
   const sandboxRef = useRef<HTMLDivElement>(null);
@@ -681,9 +682,9 @@ export const StudentDashboard: React.FC = () => {
       <div className="min-h-screen bg-[#F8F9FA] text-[#111827] flex flex-col font-sans">
         {/* Main Dashboard Header */}
         <header className="sticky top-0 z-30 bg-[#111827] text-white border-b border-gray-800 shadow-md">
-          <div className="max-w-(--breakpoint-2xl) mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-            <Link to="/dashboard" className="flex items-center gap-3 group">
-              <div className="w-9 h-9 p-0.5 bg-white rounded-lg shadow-xs flex items-center justify-center shrink-0 border border-white/20 group-hover:scale-105 transition-transform">
+          <div className="max-w-(--breakpoint-2xl) mx-auto px-3 sm:px-6 min-h-16 py-2 flex items-center justify-between gap-2 sm:gap-4">
+            <Link to="/dashboard" className="flex items-center gap-2 sm:gap-3 group shrink-0">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 p-0.5 bg-white rounded-lg shadow-xs flex items-center justify-center shrink-0 border border-white/20 group-hover:scale-105 transition-transform">
                 <img
                   src="/assets/hamotech-logo.webp"
                   alt="Hamotech Logo"
@@ -691,24 +692,24 @@ export const StudentDashboard: React.FC = () => {
                 />
               </div>
               <div className="flex items-center gap-2">
-                <span className="bg-[#E52320] text-white font-black text-xs sm:text-sm px-2.5 py-1 rounded-sm tracking-wider uppercase">
+                <span className="bg-[#E52320] text-white font-black text-xs sm:text-sm px-2 sm:px-2.5 py-1 rounded-sm tracking-wider uppercase whitespace-nowrap">
                   HAMOTECH
                 </span>
-                <span className="text-xs font-bold text-gray-200 hidden sm:inline">
+                <span className="text-xs font-bold text-gray-200 hidden md:inline whitespace-nowrap">
                   {t.dashboardTitle}
                 </span>
               </div>
             </Link>
 
             {/* Language Switcher & Student Profile */}
-            <div className="flex items-center gap-3">
-              <div className="flex items-center bg-gray-800 rounded-lg p-0.5 border border-gray-700 text-[11px] font-bold">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
+              <div className="flex items-center bg-gray-800 rounded-lg p-0.5 border border-gray-700 text-[10px] sm:text-[11px] font-bold shrink-0">
                 {(['en', 'te', 'ta', 'ms'] as LanguageCode[]).map((lang) => (
                   <button
                     key={lang}
                     onClick={() => setLanguage(lang)}
                     className={cn(
-                      'px-2 py-0.5 rounded-md transition-colors uppercase cursor-pointer',
+                      'px-1.5 sm:px-2 py-0.5 rounded-md transition-colors uppercase cursor-pointer whitespace-nowrap',
                       currentLanguage === lang
                         ? 'bg-[#E52320] text-white'
                         : 'text-gray-400 hover:text-white'
@@ -720,17 +721,17 @@ export const StudentDashboard: React.FC = () => {
               </div>
 
               {user ? (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                   {/* Clickable Profile Pill: Opens Student Profile Modal (Avatar & Details) */}
                   <button
                     onClick={() => {
                       setProfileModalTab('profile');
                       setIsProfileModalOpen(true);
                     }}
-                    className="flex items-center gap-2 bg-gray-800/80 hover:bg-gray-700/80 border border-gray-700 hover:border-red-500/40 rounded-full py-1 pl-1.5 pr-3 transition-all cursor-pointer group text-left"
+                    className="flex items-center gap-2 bg-gray-800/80 hover:bg-gray-700/80 border border-gray-700 hover:border-red-500/40 rounded-full py-1 pl-1.5 pr-2.5 sm:pr-3 transition-all cursor-pointer group text-left"
                     title="Student Profile & Picture Settings"
                   >
-                    <div className="relative">
+                    <div className="relative shrink-0">
                       <img
                         src={
                           user.avatarUrl ||
@@ -741,11 +742,11 @@ export const StudentDashboard: React.FC = () => {
                       />
                       <span className="absolute -bottom-0.5 -right-0.5 bg-emerald-500 w-2 h-2 rounded-full border border-gray-900" />
                     </div>
-                    <div className="flex flex-col text-left leading-none">
-                      <span className="text-xs font-bold text-white group-hover:text-red-200 transition-colors">
+                    <div className="flex flex-col text-left leading-none min-w-0">
+                      <span className="text-xs font-bold text-white group-hover:text-red-200 transition-colors truncate max-w-[78px] sm:max-w-[150px]">
                         {user.fullName}
                       </span>
-                      <span className="text-[10px] text-gray-400 font-mono">
+                      <span className="text-[10px] text-gray-400 font-mono hidden sm:block truncate">
                         {user.studentId || 'HAMO-STD-2026-015'}
                       </span>
                     </div>
@@ -844,12 +845,12 @@ export const StudentDashboard: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="border-t border-white/10 pt-3 flex flex-wrap items-center justify-between gap-3">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-gray-300 font-bold whitespace-nowrap">
+                <div className="border-t border-white/10 pt-3 flex flex-wrap items-center justify-between gap-2.5">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-gray-300 font-bold">
                     <GraduationCap className="w-3.5 h-3.5 text-red-400 shrink-0" />
                     <span>Assigned Faculty</span>
                   </span>
-                  <span className="text-xs font-bold text-white bg-white/10 px-3 py-1 rounded-lg border border-white/15 whitespace-nowrap">
+                  <span className="text-xs font-bold text-white bg-white/10 px-3 py-1 rounded-lg border border-white/15">
                     {currentCourse?.trainer_name || (currentCourse as any)?.assigned_instructor?.name || 'Mr. Arun Kumar'} (Lead Instructor)
                   </span>
                 </div>
@@ -1610,9 +1611,9 @@ export const StudentDashboard: React.FC = () => {
 
       {/* 1. TOP HEADER: Workspace Navigation Bar */}
       <header className="sticky top-0 z-30 bg-[#111827] text-white border-b border-gray-800 shadow-md">
-        <div className="max-w-(--breakpoint-2xl) mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-(--breakpoint-2xl) mx-auto px-3 sm:px-6 min-h-16 py-2 flex items-center justify-between gap-2 sm:gap-4">
           {/* Left: Brand + Back to Courses + Course Switcher */}
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button
               onClick={handleBackToMainDashboard}
               className="flex items-center gap-2 group cursor-pointer shrink-0"
@@ -1625,24 +1626,24 @@ export const StudentDashboard: React.FC = () => {
                   className="w-full h-full object-contain"
                 />
               </div>
-              <span className="bg-[#E52320] text-white font-black text-xs px-2 py-0.5 rounded-sm tracking-wider uppercase hidden sm:inline">
+              <span className="bg-[#E52320] text-white font-black text-xs px-2 py-0.5 rounded-sm tracking-wider uppercase hidden sm:inline whitespace-nowrap">
                 HAMOTECH
               </span>
             </button>
 
             <button
               onClick={handleBackToMainDashboard}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 hover:text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 hover:text-white text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
               title={t.backToCourses}
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden md:inline">{t.backToCourses}</span>
             </button>
 
             <div className="h-4 w-px bg-gray-700 shrink-0" />
 
             {/* Courses Navigation Tabs with Small Text & Interactive Bubble Animation */}
-            <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
+            <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 overflow-x-auto no-scrollbar py-0.5">
               {courses.map((c) => {
                 const cId = String(c.id);
                 const isSelected = cId === String(selectedCourseId);
@@ -1749,23 +1750,23 @@ export const StudentDashboard: React.FC = () => {
                       )}
                     />
                   </div>
-                  <div className="flex flex-col text-left leading-none">
+                  <div className="flex flex-col text-left leading-none min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-bold text-white group-hover:text-red-200 transition-colors">
+                      <span className="text-xs font-bold text-white group-hover:text-red-200 transition-colors truncate max-w-[85px] sm:max-w-[150px]">
                         {user.fullName}
                       </span>
                       {isAdmin && (
-                        <span className="px-1.5 py-0.2 bg-red-600 text-white text-[9px] font-black rounded uppercase">
+                        <span className="px-1.5 py-0.2 bg-red-600 text-white text-[9px] font-black rounded uppercase shrink-0">
                           Admin
                         </span>
                       )}
                       {isTrainer && (
-                        <span className="px-1.5 py-0.2 bg-blue-600 text-white text-[9px] font-black rounded uppercase">
+                        <span className="px-1.5 py-0.2 bg-blue-600 text-white text-[9px] font-black rounded uppercase shrink-0">
                           Faculty
                         </span>
                       )}
                     </div>
-                    <span className="text-[10px] text-gray-400 font-mono">
+                    <span className="text-[10px] text-gray-400 font-mono hidden sm:block truncate">
                       {user.studentId || (isAdmin ? 'HAMO-ADM-2026-001' : isTrainer ? 'HAMO-TRN-2026-002' : 'HAMO-STD-2026-015')}
                     </span>
                   </div>
@@ -1808,14 +1809,46 @@ export const StudentDashboard: React.FC = () => {
       </header>
 
       {/* 2. SPLIT-SCREEN WORKSPACE: SIDEBAR & TUTORIAL PLAYER */}
-      <div className="flex-1 flex max-w-(--breakpoint-2xl) w-full mx-auto">
-        {/* LEFT SIDEBAR: Dynamic Hierarchical Topics Tree */}
-        <aside className="w-72 lg:w-80 shrink-0 bg-white border-r border-gray-200 flex flex-col h-[calc(100vh-4rem)] sticky top-16">
-          {/* Sidebar Top: Course Title & Search */}
+      <div className="flex-1 flex max-w-(--breakpoint-2xl) w-full mx-auto relative">
+        {/* Mobile Backdrop when Topics Drawer is Open */}
+        {isSidebarOpen && (
+          <div
+            onClick={() => setIsSidebarOpen(false)}
+            className="fixed inset-0 top-16 z-30 bg-black/40 md:hidden"
+            aria-hidden="true"
+          />
+        )}
+
+        {/* LEFT SIDEBAR: Dynamic Hierarchical Topics Tree (Collapsible) */}
+        {!isSidebarOpen && (
+          <div className="w-10 shrink-0 bg-gray-50/70 border-r border-gray-200 flex flex-col items-center pt-4 h-[calc(100vh-4rem)] sticky top-16">
+            <button
+              type="button"
+              onClick={() => setIsSidebarOpen(true)}
+              aria-label={t.showTopicsSidebar}
+              aria-expanded={false}
+              title={t.showTopicsSidebar}
+              data-testid="open-topics-sidebar-btn"
+              className="w-7 h-8 rounded-lg bg-white border border-gray-200 hover:border-gray-300 hover:bg-gray-100 text-gray-700 hover:text-gray-900 flex items-center justify-center shadow-2xs transition-colors cursor-pointer"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        <aside
+          aria-hidden={!isSidebarOpen}
+          className={
+            isSidebarOpen
+              ? 'fixed inset-y-16 left-0 z-40 w-72 shadow-2xl md:static md:inset-auto md:z-auto md:shadow-none md:w-72 lg:w-80 shrink-0 bg-white border-r border-gray-200 flex flex-col h-[calc(100vh-4rem)] md:sticky md:top-16'
+              : 'hidden'
+          }
+        >
+          {/* Sidebar Top: Course Title & Collapse Arrow */}
           <div className="p-4 border-b border-gray-100 bg-gray-50/80 space-y-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-xs font-black uppercase tracking-wider text-gray-800">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="text-xs font-black uppercase tracking-wider text-gray-800 truncate">
                   {currentCourse?.title}
                 </h2>
                 <p className="text-[11px] text-gray-500">
@@ -1826,6 +1859,17 @@ export const StudentDashboard: React.FC = () => {
                     : t.curriculumPending}
                 </p>
               </div>
+              <button
+                type="button"
+                onClick={() => setIsSidebarOpen(false)}
+                aria-label={t.hideTopicsSidebar}
+                aria-expanded={isSidebarOpen}
+                title={t.hideTopicsSidebar}
+                data-testid="close-topics-sidebar-btn"
+                className="w-7 h-7 rounded-lg bg-white border border-gray-200 hover:border-gray-300 hover:bg-gray-100 text-gray-600 hover:text-gray-900 flex items-center justify-center shrink-0 transition-colors cursor-pointer shadow-2xs"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
             </div>
 
             {/* Assigned Faculty Pill */}
@@ -2325,51 +2369,51 @@ export const StudentDashboard: React.FC = () => {
               )}
 
               {/* Top Navigation Strip */}
-              <div className="flex items-center justify-between border-b border-gray-100 pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-gray-100 pb-4">
                 <button
                   onClick={handlePrevTopic}
                   disabled={!prevTopic}
                   className={cn(
-                    'px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors',
+                    'px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0',
                     prevTopic
                       ? 'bg-gray-100 hover:bg-gray-200 text-gray-700 cursor-pointer'
                       : 'bg-gray-50 text-gray-300 cursor-not-allowed'
                   )}
                 >
-                  <ChevronLeft className="w-4 h-4" />
+                  <ChevronLeft className="w-4 h-4 shrink-0" />
                   <span>{t.prevTopic}</span>
                 </button>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {isAdmin ? (
                     <Link
                       to="/admin/courses"
-                      className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-gray-900 hover:bg-black text-white transition flex items-center gap-1.5 shadow-xs"
+                      className="px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold bg-gray-900 hover:bg-black text-white transition flex items-center gap-1.5 shadow-xs whitespace-nowrap"
                       title="Manage course curriculum in Admin Console"
                     >
-                      <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                      <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                       <span>{t.manageCurriculumAdmin}</span>
                     </Link>
                   ) : isTrainer ? (
                     <Link
                       to="/trainer/dashboard"
-                      className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-gray-900 hover:bg-black text-white transition flex items-center gap-1.5 shadow-xs"
+                      className="px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold bg-gray-900 hover:bg-black text-white transition flex items-center gap-1.5 shadow-xs whitespace-nowrap"
                       title="Manage course modules and notes in Faculty Portal"
                     >
-                      <Sparkles className="w-3.5 h-3.5 text-blue-400" />
+                      <Sparkles className="w-3.5 h-3.5 text-blue-400 shrink-0" />
                       <span>{t.manageFacultyPortal}</span>
                     </Link>
                   ) : (
                     <button
                       onClick={handleToggleCompleted}
                       className={cn(
-                        'px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer',
+                        'px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap',
                         isTopicDone
                           ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
                           : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
                       )}
                     >
-                      <Check className="w-4 h-4" />
+                      <Check className="w-4 h-4 shrink-0" />
                       <span>{isTopicDone ? t.completedBadge : t.markCompleted}</span>
                     </button>
                   )}
@@ -2378,33 +2422,33 @@ export const StudentDashboard: React.FC = () => {
                     onClick={handleNextTopic}
                     disabled={!nextTopic}
                     className={cn(
-                      'px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors',
+                      'px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0',
                       nextTopic
                         ? 'bg-[#E52320] hover:bg-[#C51D1A] text-white shadow-xs cursor-pointer'
                         : 'bg-gray-100 text-gray-400 cursor-not-allowed'
                     )}
                   >
                     <span>{t.nextTopic}</span>
-                    <ChevronRight className="w-4 h-4" />
+                    <ChevronRight className="w-4 h-4 shrink-0" />
                   </button>
                 </div>
               </div>
 
               {/* Topic Header & Breadcrumb with Inline Language Switcher */}
               <div className="space-y-3">
-                <div className="flex items-center justify-between gap-4">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#E52320] bg-red-50 px-2.5 py-1 rounded-md">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#E52320] bg-red-50 px-2.5 py-1 rounded-md leading-snug">
                     {currentActiveModule?.localized_names?.[currentLanguage] || tutorialData?.moduleName}
                   </span>
 
                   {/* Inline Topic Language Switcher */}
-                  <div className="flex items-center bg-gray-100 rounded-lg p-0.5 border border-gray-200 text-xs font-bold">
+                  <div className="flex flex-wrap items-center bg-gray-100 rounded-lg p-0.5 border border-gray-200 text-xs font-bold shrink-0">
                     {(['en', 'te', 'ta', 'ms'] as LanguageCode[]).map((lang) => (
                       <button
                         key={lang}
                         onClick={() => setLanguage(lang)}
                         className={cn(
-                          'px-2.5 py-1 rounded-md transition-all cursor-pointer text-xs',
+                          'px-2.5 py-1 rounded-md transition-all cursor-pointer text-xs whitespace-nowrap',
                           currentLanguage === lang
                             ? 'bg-white text-[#E52320] shadow-2xs font-extrabold'
                             : 'text-gray-600 hover:text-black'

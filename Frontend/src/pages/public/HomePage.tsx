@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { motion, useInView } from 'framer-motion';
+import { Link, useLocation } from 'react-router-dom';
+import { motion, useInView, useReducedMotion } from 'framer-motion';
 import {
   GraduationCap,
   Building2,
@@ -22,6 +22,7 @@ import {
 import { publicService, HomePageData } from '../../services/publicService';
 import { CourseFlipCard } from '../../components/common/CourseFlipCard';
 import { useLanguage } from '../../context/LanguageContext';
+import { HOME_EXTRA_I18N } from '../../data/publicI18n';
 import { LanguageCode } from '../../types';
 
 // Default images mapping in case of missing paths
@@ -248,7 +249,10 @@ const AnimatedStatValue: React.FC<{
 
 export const HomePage: React.FC = () => {
   const { currentLanguage } = useLanguage();
+  const location = useLocation();
+  const prefersReducedMotion = useReducedMotion();
   const t = HOME_I18N[currentLanguage] || HOME_I18N.en;
+  const te = HOME_EXTRA_I18N[currentLanguage] || HOME_EXTRA_I18N.en;
   const [data, setData] = useState<HomePageData | null>(null);
   const [, setLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState<string>('all');
@@ -282,18 +286,13 @@ export const HomePage: React.FC = () => {
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center relative z-10">
             {/* Left Column: Headlines & Pillars (Span 7) */}
-            <motion.div
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-              className="lg:col-span-7 space-y-6"
-            >
+            <div className="lg:col-span-7 space-y-6">
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFF1F1] border border-[#FEE2E2] text-[#E52320] text-xs font-bold tracking-wide uppercase">
                 <span className="w-2 h-2 rounded-full bg-[#E52320] animate-pulse" />
                 <span>{currentLanguage === 'en' && data?.hero?.badge ? data.hero.badge : t.heroBadge}</span>
               </div>
 
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#111827] tracking-tight leading-[1.12]">
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-black text-[#111827] tracking-tight leading-[1.2] sm:leading-[1.14] break-words">
                 {currentLanguage === 'en' && data?.hero?.title ? (
                   <span className="bg-gradient-to-r from-[#111827] via-[#111827] to-[#E52320] bg-clip-text text-transparent">
                     {data.hero.title}
@@ -313,44 +312,44 @@ export const HomePage: React.FC = () => {
               </p>
 
               {/* Highlights Checklist */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-gray-700 font-semibold pt-1">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-gray-700 font-semibold pt-1">
+                <div className="flex items-start gap-2 leading-snug">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                   <span>{t.checkLive}</span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <div className="flex items-start gap-2 leading-snug">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                   <span>{t.checkPlacement}</span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <div className="flex items-start gap-2 leading-snug">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                   <span>{t.checkFaculty}</span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <div className="flex items-start gap-2 leading-snug">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                   <span>{t.checkStudents}</span>
                 </div>
               </div>
 
               {/* Action Buttons */}
-              <div className="flex flex-wrap items-center gap-3.5 pt-2">
+              <div className="flex flex-wrap items-center gap-3 pt-2">
                 <a
                   href="#courses"
-                  className="px-6 py-3.5 bg-[#E52320] hover:bg-[#C51D1A] text-white text-sm font-bold rounded-xl shadow-md shadow-red-500/20 hover:shadow-lg transition flex items-center gap-2 group"
+                  className="w-full sm:w-auto px-6 py-3.5 bg-[#E52320] hover:bg-[#C51D1A] text-white text-sm font-bold rounded-xl shadow-md shadow-red-500/20 hover:shadow-lg transition flex items-center justify-center gap-2 group whitespace-nowrap"
                 >
                   <span>{t.exploreCourses}</span>
-                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1 shrink-0" />
                 </a>
                 <Link
-                  to="/contact"
-                  className="px-6 py-3.5 bg-red-50 hover:bg-red-100 text-[#E52320] border border-red-200 text-sm font-bold rounded-xl transition shadow-xs flex items-center gap-2"
+                  to="/contact#book-demo"
+                  className="w-full sm:w-auto px-6 py-3.5 bg-red-50 hover:bg-red-100 text-[#E52320] border border-red-200 text-sm font-bold rounded-xl transition shadow-xs flex items-center justify-center gap-2 whitespace-nowrap"
                 >
-                  <Play className="w-4 h-4 text-[#E52320] fill-[#E52320]/20" />
+                  <Play className="w-4 h-4 text-[#E52320] fill-[#E52320]/20 shrink-0" />
                   <span>{t.bookDemo}</span>
                 </Link>
                 <Link
                   to="/about"
-                  className="px-5 py-3.5 bg-white border border-[#D1D5DB] text-[#374151] hover:border-[#9CA3AF] hover:bg-gray-50 text-sm font-semibold rounded-xl transition shadow-xs flex items-center gap-2"
+                  className="w-full sm:w-auto px-5 py-3.5 bg-white border border-[#D1D5DB] text-[#374151] hover:border-[#9CA3AF] hover:bg-gray-50 text-sm font-semibold rounded-xl transition shadow-xs flex items-center justify-center gap-2 whitespace-nowrap"
                 >
                   <span>{t.story}</span>
                 </Link>
@@ -388,21 +387,21 @@ export const HomePage: React.FC = () => {
                       <Star key={i} className="w-3.5 h-3.5 fill-amber-400" />
                     ))}
                   </div>
-                  <span className="font-bold text-gray-800">4.9 / 5 Rating</span>
+                  <span className="font-bold text-gray-800">{te.ratingText}</span>
                 </div>
 
                 <div className="flex items-center gap-1.5 text-emerald-600 font-bold">
                   <ShieldCheck className="w-4 h-4" />
-                  <span>Highest CTC ₹12 LPA</span>
+                  <span>{te.highestCtcHero}</span>
                 </div>
               </div>
-            </motion.div>
+            </div>
 
             {/* Right Column: Attractive Boy & Girl EdTech Hero Photo with Floating Badges */}
             <motion.div
-              initial={{ opacity: 0, scale: 0.96 }}
+              initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.98 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.6, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
               className="lg:col-span-5 relative flex justify-center"
             >
               <div className="relative w-full max-w-lg">
@@ -427,10 +426,10 @@ export const HomePage: React.FC = () => {
                       <div className="space-y-0.5">
                         <p className="text-white text-xs font-bold drop-shadow-sm flex items-center gap-1.5">
                           <Sparkles className="w-4 h-4 text-amber-300" />
-                          <span>Industry-Ready Classroom &amp; Live Online Mentorship</span>
+                          <span>{te.heroPhotoTitle}</span>
                         </p>
                         <p className="text-gray-300 text-[11px]">
-                          1,000+ Students Transformed into Software Engineers
+                          {te.heroPhotoSubtitle}
                         </p>
                       </div>
                     </div>
@@ -447,8 +446,8 @@ export const HomePage: React.FC = () => {
                     <GraduationCap className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="text-xs font-black text-gray-900 leading-tight">100% Placement</p>
-                    <p className="text-[10px] text-gray-500 font-semibold">Assistance Guaranteed</p>
+                    <p className="text-xs font-black text-gray-900 leading-tight">{te.placementBadgeTitle}</p>
+                    <p className="text-[10px] text-gray-500 font-semibold">{te.placementBadgeSubtitle}</p>
                   </div>
                 </motion.div>
 
@@ -462,8 +461,8 @@ export const HomePage: React.FC = () => {
                     <TrendingUp className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="text-xs font-black text-gray-900 leading-tight">Highest ₹12 LPA</p>
-                    <p className="text-[10px] text-emerald-600 font-bold">50+ Hiring Partners</p>
+                    <p className="text-xs font-black text-gray-900 leading-tight">{te.highestBadgeTitle}</p>
+                    <p className="text-[10px] text-emerald-600 font-bold">{te.highestBadgeSubtitle}</p>
                   </div>
                 </motion.div>
 
@@ -495,13 +494,13 @@ export const HomePage: React.FC = () => {
           transition={{ duration: 0.5, ease: 'easeOut' }}
           className="bg-white rounded-2xl p-6 md:p-8 border border-[#E5E7EB] shadow-xs"
         >
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 divide-y md:divide-y-0 md:divide-x divide-gray-100">
-            <motion.div whileHover={{ y: -2 }} className="flex items-center gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6 lg:divide-x divide-gray-100">
+            <motion.div whileHover={{ y: -2 }} className="flex items-center gap-4 min-w-0">
               <div className="w-12 h-12 rounded-xl bg-red-50 text-[#E52320] flex items-center justify-center border border-red-100 shrink-0">
                 <Users className="w-6 h-6" />
               </div>
-              <div>
-                <span className="text-xs text-gray-500 font-medium block leading-none mb-1.5">{t.studentsTrained}</span>
+              <div className="min-w-0">
+                <span className="text-xs text-gray-500 font-medium block leading-snug mb-1">{t.studentsTrained}</span>
                 <span className="text-2xl md:text-3xl font-black text-gray-900">
                   {data?.trust_stats?.students_trained ? (
                     data.trust_stats.students_trained
@@ -512,12 +511,12 @@ export const HomePage: React.FC = () => {
               </div>
             </motion.div>
 
-            <motion.div whileHover={{ y: -2 }} className="flex items-center gap-4 pt-4 md:pt-0 md:pl-6">
+            <motion.div whileHover={{ y: -2 }} className="flex items-center gap-4 lg:pl-6 min-w-0">
               <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-100 shrink-0">
                 <Clock className="w-6 h-6" />
               </div>
-              <div>
-                <span className="text-xs text-gray-500 font-medium block leading-none mb-1.5">{t.yearsLegacy}</span>
+              <div className="min-w-0">
+                <span className="text-xs text-gray-500 font-medium block leading-snug mb-1">{t.yearsLegacy}</span>
                 <span className="text-2xl md:text-3xl font-black text-gray-900">
                   {data?.trust_stats?.years_experience ? (
                     `${data.trust_stats.years_experience} Yrs`
@@ -528,12 +527,12 @@ export const HomePage: React.FC = () => {
               </div>
             </motion.div>
 
-            <motion.div whileHover={{ y: -2 }} className="flex items-center gap-4 pt-4 md:pt-0 md:pl-6">
+            <motion.div whileHover={{ y: -2 }} className="flex items-center gap-4 lg:pl-6 min-w-0">
               <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 shrink-0">
                 <Building2 className="w-6 h-6" />
               </div>
-              <div>
-                <span className="text-xs text-gray-500 font-medium block leading-none mb-1.5">{t.hiringPartners}</span>
+              <div className="min-w-0">
+                <span className="text-xs text-gray-500 font-medium block leading-snug mb-1">{t.hiringPartners}</span>
                 <span className="text-2xl md:text-3xl font-black text-gray-900">
                   {data?.trust_stats?.hiring_partners ? (
                     `${data.trust_stats.hiring_partners} MNCs`
@@ -544,12 +543,12 @@ export const HomePage: React.FC = () => {
               </div>
             </motion.div>
 
-            <motion.div whileHover={{ y: -2 }} className="flex items-center gap-4 pt-4 md:pt-0 md:pl-6">
+            <motion.div whileHover={{ y: -2 }} className="flex items-center gap-4 lg:pl-6 min-w-0">
               <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-100 shrink-0">
                 <Award className="w-6 h-6" />
               </div>
-              <div>
-                <span className="text-xs text-gray-500 font-medium block leading-none mb-1.5">{t.highestPackage}</span>
+              <div className="min-w-0">
+                <span className="text-xs text-gray-500 font-medium block leading-snug mb-1">{t.highestPackage}</span>
                 <span className="text-2xl md:text-3xl font-black text-gray-900">
                   {data?.placements?.highest_package ? (
                     data.placements.highest_package
@@ -573,13 +572,13 @@ export const HomePage: React.FC = () => {
           className="text-center max-w-2xl mx-auto space-y-2"
         >
           <span className="text-xs font-bold uppercase tracking-wider text-[#E52320]">
-            Empowering Every Aspirant
+            {te.cohortsBadge}
           </span>
           <h2 className="text-2xl sm:text-3xl font-black text-gray-900">
-            Who Can Join Hamotech LMS?
+            {te.cohortsTitle}
           </h2>
           <p className="text-sm text-gray-600">
-            Since 2015, our specialized training has transformed over 1,000+ candidates across three core backgrounds.
+            {te.cohortsSubtitle}
           </p>
         </motion.div>
 
@@ -596,24 +595,17 @@ export const HomePage: React.FC = () => {
             <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
               <GraduationCap className="w-6 h-6" />
             </div>
-            <h3 className="text-xl font-bold text-gray-900">Fresh Graduates</h3>
+            <h3 className="text-xl font-bold text-gray-900">{te.cohorts[0].title}</h3>
             <p className="text-xs text-gray-600 leading-relaxed">
-              For B.Tech, BCA, MCA, and B.Sc passouts who want to bypass campus placement limits and crack
-              direct software engineer jobs at top tech corporations.
+              {te.cohorts[0].desc}
             </p>
             <ul className="space-y-2 text-xs text-gray-600 pt-2 border-t border-gray-100">
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>Industry-ready full-stack portfolio</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>Aptitude, coding &amp; mock HR interviews</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>Direct interview referrals across 50+ MNCs</span>
-              </li>
+              {te.cohorts[0].bullets.map((b, i) => (
+                <li key={i} className="flex items-start gap-2">
+                  <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                  <span>{b}</span>
+                </li>
+              ))}
             </ul>
           </motion.div>
 
@@ -629,24 +621,17 @@ export const HomePage: React.FC = () => {
             <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center">
               <Briefcase className="w-6 h-6" />
             </div>
-            <h3 className="text-xl font-bold text-gray-900">Working Professionals</h3>
+            <h3 className="text-xl font-bold text-gray-900">{te.cohorts[1].title}</h3>
             <p className="text-xs text-gray-600 leading-relaxed">
-              For professionals stuck in legacy technologies, support, or manual QA roles looking to jump
-              into high-demand Full-Stack, Cloud &amp; DevOps with 50% to 150% salary hikes.
+              {te.cohorts[1].desc}
             </p>
             <ul className="space-y-2 text-xs text-gray-600 pt-2 border-t border-gray-100">
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>Flexible morning, evening &amp; weekend live batches</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>Modern microservices &amp; cloud architectures</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>Resume rebranding for senior tech lead roles</span>
-              </li>
+              {te.cohorts[1].bullets.map((b, i) => (
+                <li key={i} className="flex items-start gap-2">
+                  <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                  <span>{b}</span>
+                </li>
+              ))}
             </ul>
           </motion.div>
 
@@ -660,54 +645,56 @@ export const HomePage: React.FC = () => {
             className="bg-white rounded-3xl p-8 border-2 border-red-200 shadow-md hover:shadow-xl transition-all space-y-4 relative overflow-hidden"
           >
             <div className="absolute top-0 right-0 bg-[#E52320] text-white text-[10px] font-black uppercase px-3 py-1 rounded-bl-xl">
-              Zero to Hero Track
+              {te.zeroToHeroBadge}
             </div>
             <div className="w-12 h-12 rounded-2xl bg-red-50 text-[#E52320] flex items-center justify-center">
               <Code2 className="w-6 h-6" />
             </div>
-            <h3 className="text-xl font-bold text-gray-900">Non-Tech Students to IT</h3>
+            <h3 className="text-xl font-bold text-gray-900">{te.cohorts[2].title}</h3>
             <p className="text-xs text-gray-600 leading-relaxed">
-              From Mechanical, Civil, Commerce, B.Sc, or career breaks. Absolutely zero prior programming
-              experience needed. We guide you step-by-step with patient 1-on-1 mentors.
+              {te.cohorts[2].desc}
             </p>
             <ul className="space-y-2 text-xs text-gray-600 pt-2 border-t border-gray-100">
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>Zero-jargon programming logic &amp; foundations</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>Daily interactive doubt clearance labs</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>Over 350+ non-tech alumni successfully placed</span>
-              </li>
+              {te.cohorts[2].bullets.map((b, i) => (
+                <li key={i} className="flex items-start gap-2">
+                  <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                  <span>{b}</span>
+                </li>
+              ))}
             </ul>
           </motion.div>
         </div>
       </section>
 
       {/* 4. Featured Courses Grid with Category Tabs & Scroll 3D Flip Animation */}
-      <section id="courses" className="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
+      <motion.section
+        id="courses"
+        animate={
+          !prefersReducedMotion && location.hash === '#courses'
+            ? { opacity: [0.65, 1], y: [14, 0] }
+            : undefined
+        }
+        transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+        className="max-w-7xl mx-auto px-4 sm:px-6 space-y-8 scroll-mt-24"
+      >
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.25 }}
           transition={{ duration: 0.45 }}
-          className="flex flex-col sm:flex-row sm:items-end justify-between gap-4"
+          className="flex flex-col lg:flex-row lg:items-end justify-between gap-4"
         >
-          <div>
+          <div className="min-w-0">
             <span className="text-xs font-bold uppercase tracking-wider text-[#E52320] block mb-1">
-              Job-Oriented Curriculum
+              {te.curriculumBadge}
             </span>
-            <h2 className="text-2xl sm:text-3xl font-black text-gray-900">
+            <h2 className="text-2xl sm:text-3xl font-black text-gray-900 leading-tight">
               {t.coursesTitle}
             </h2>
           </div>
 
           {/* Category Tabs with animated active pill */}
-          <div className="flex flex-wrap gap-2 text-xs font-bold">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold shrink-0">
             {[
               { id: 'all', label: t.allCourses },
               { id: 'fullstack', label: t.fullStack },
@@ -719,7 +706,7 @@ export const HomePage: React.FC = () => {
                 <button
                   key={tab.id}
                   onClick={() => setActiveCategory(tab.id)}
-                  className={`relative px-3.5 py-2 rounded-xl transition cursor-pointer ${
+                  className={`relative px-3.5 py-2 rounded-xl transition cursor-pointer whitespace-nowrap ${
                     isActive
                       ? 'text-white'
                       : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
@@ -750,7 +737,7 @@ export const HomePage: React.FC = () => {
             />
           ))}
         </div>
-      </section>
+      </motion.section>
 
       {/* 5. Why Choose Hamotech - 6 Pillars */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
@@ -762,7 +749,7 @@ export const HomePage: React.FC = () => {
           className="text-center max-w-2xl mx-auto space-y-2"
         >
           <span className="text-xs font-bold uppercase tracking-wider text-[#E52320]">
-            The Hamotech Methodology
+            {te.methodologyBadge}
           </span>
           <h2 className="text-2xl sm:text-3xl font-black text-gray-900">
             {t.pillarsTitle}
@@ -803,7 +790,7 @@ export const HomePage: React.FC = () => {
           className="text-center max-w-xl mx-auto"
         >
           <span className="text-xs font-bold uppercase tracking-wider text-gray-500">
-            Our Placements Network
+            {te.placementsNetworkBadge}
           </span>
           <h2 className="text-xl sm:text-2xl font-black text-gray-900 mt-1">
             {t.hiringTitle}
@@ -850,14 +837,13 @@ export const HomePage: React.FC = () => {
         >
           <div className="space-y-3 text-center md:text-left relative z-10">
             <span className="text-xs font-bold uppercase tracking-wider bg-red-600/30 text-red-400 border border-red-500/30 px-3 py-1 rounded-full">
-              Speak With Senior Counselor
+              {te.ctaBadge}
             </span>
             <h3 className="text-2xl sm:text-3xl font-black text-white">
-              Launch Your Software Career with Hamotech Today
+              {te.ctaTitle}
             </h3>
             <p className="text-xs sm:text-sm text-gray-400 max-w-xl">
-              Classes available in Classroom (Guduvanchery, Chennai) and Online Interactive Live mode.
-              Call our counseling helpline at <strong>+91 9884166198</strong>.
+              {te.ctaDesc}
             </p>
           </div>
 
@@ -867,13 +853,13 @@ export const HomePage: React.FC = () => {
               className="px-6 py-3.5 bg-[#E52320] hover:bg-[#C51D1A] text-white font-bold text-sm rounded-xl shadow-md transition flex items-center gap-2"
             >
               <Phone className="w-4 h-4" />
-              <span>Call +91 9884166198</span>
+              <span>{te.ctaCall}</span>
             </a>
             <Link
-              to="/contact"
+              to="/contact#book-demo"
               className="px-6 py-3.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-white font-semibold text-sm rounded-xl transition"
             >
-              Book Free Demo
+              {te.ctaBookDemo}
             </Link>
           </div>
         </motion.div>

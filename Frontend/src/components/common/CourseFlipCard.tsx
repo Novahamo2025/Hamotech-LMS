@@ -12,6 +12,8 @@ import {
   Award,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
+import { COURSE_CARD_I18N } from '../../data/publicI18n';
 import { PopularCourseItem } from '../../services/publicService';
 import { EnrollAuthModal } from './EnrollAuthModal';
 
@@ -32,6 +34,8 @@ export const CourseFlipCard: React.FC<CourseFlipCardProps> = ({
   fallbackImage,
 }) => {
   const { isAuthenticated, role } = useAuth();
+  const { currentLanguage } = useLanguage();
+  const tc = COURSE_CARD_I18N[currentLanguage] || COURSE_CARD_I18N.en;
   const navigate = useNavigate();
   const stageRef = useRef<HTMLDivElement | null>(null);
   const isInView = useInView(stageRef, { once: false, amount: 0.12 });
@@ -65,7 +69,11 @@ export const CourseFlipCard: React.FC<CourseFlipCardProps> = ({
   }, [isInView]);
 
   const courseImg = course.image || fallbackImage;
-  const badgeText = course.badge || 'Trending';
+  const localizedMeta = tc.localizedCourseText[course.slug || ''];
+  const displayTitle = localizedMeta?.title || course.title;
+  const displayTagline = localizedMeta?.tagline || course.tagline;
+  const displayDuration = localizedMeta?.duration || course.duration;
+  const badgeText = localizedMeta?.badge || course.badge || 'Trending';
   const ratingText = course.rating || '4.9';
   const studentsCount = course.students_count || '500+';
 
@@ -164,12 +172,12 @@ export const CourseFlipCard: React.FC<CourseFlipCardProps> = ({
 
               <div className="absolute top-3 right-3 bg-white/95 backdrop-blur-xs text-gray-800 text-[11px] font-bold px-2 py-0.5 rounded-full shadow-xs flex items-center gap-1">
                 <Clock className="w-3 h-3 text-[#E52320]" />
-                <span>{course.duration}</span>
+                <span>{displayDuration}</span>
               </div>
 
               <div className="absolute bottom-2.5 left-3 text-white text-[11px] font-medium drop-shadow-xs flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                <span>{course.level || 'Classroom + Online'}</span>
+                <span>{currentLanguage === 'en' ? (course.level || tc.levelFallback) : tc.levelFallback}</span>
               </div>
             </div>
 
@@ -182,17 +190,17 @@ export const CourseFlipCard: React.FC<CourseFlipCardProps> = ({
                   <span className="text-gray-400 font-normal">({studentsCount})</span>
                 </div>
                 <span className="text-[11px] font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded">
-                  100% Placement
+                  {tc.placement100}
                 </span>
               </div>
 
               <h3 className="font-extrabold text-base text-[#111827] group-hover:text-[#E52320] transition-colors line-clamp-1">
-                {course.title}
+                {displayTitle}
               </h3>
 
-              {course.tagline && (
+              {displayTagline && (
                 <p className="text-xs text-gray-500 line-clamp-2 leading-relaxed">
-                  {course.tagline}
+                  {displayTagline}
                 </p>
               )}
 
@@ -215,10 +223,10 @@ export const CourseFlipCard: React.FC<CourseFlipCardProps> = ({
           <div className="p-5 pt-0">
             <div className="pt-3 border-t border-[#F3F4F6] flex items-center justify-between gap-2">
               <Link
-                to="/contact"
+                to="/contact#book-demo"
                 className="text-[11px] font-bold text-gray-600 hover:text-[#E52320] flex items-center gap-1"
               >
-                <span>Book Demo</span>
+                <span>{tc.bookDemo}</span>
               </Link>
 
               <button
@@ -228,17 +236,17 @@ export const CourseFlipCard: React.FC<CourseFlipCardProps> = ({
                   setIsManualFlipped(true);
                 }}
                 className="text-[10px] font-semibold text-gray-500 hover:text-[#E52320] bg-gray-50 hover:bg-red-50 px-2 py-1 rounded-md border border-gray-200/70 transition-colors flex items-center gap-1 cursor-pointer"
-                title="Flip card for quick track highlights"
+                title={tc.flipTooltip}
               >
                 <RotateCw className="w-3 h-3" />
-                <span>Highlights</span>
+                <span>{tc.highlights}</span>
               </button>
 
               <Link
                 to={syllabusPath}
                 className="text-[11px] font-bold text-gray-600 hover:text-[#E52320] hover:underline"
               >
-                <span>Syllabus &rarr;</span>
+                <span>{tc.syllabusArrow}</span>
               </Link>
 
               <button
@@ -246,7 +254,7 @@ export const CourseFlipCard: React.FC<CourseFlipCardProps> = ({
                 onClick={handleEnrollClick}
                 className="text-xs font-bold bg-[#E52320] hover:bg-[#C51D1A] text-white px-2.5 py-1.5 rounded-lg shadow-xs flex items-center gap-1 transition cursor-pointer"
               >
-                <span>Enroll Now</span>
+                <span>{tc.enrollNow}</span>
                 <ArrowRight className="w-3 h-3" />
               </button>
             </div>
@@ -283,31 +291,31 @@ export const CourseFlipCard: React.FC<CourseFlipCardProps> = ({
                 className="text-[11px] font-bold text-gray-200 hover:text-white bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
               >
                 <RotateCw className="w-3 h-3" />
-                <span>Front</span>
+                <span>{tc.front}</span>
               </button>
             </div>
 
             <div>
               <h4 className="font-extrabold text-base text-white leading-snug line-clamp-2">
-                {course.title}
+                {displayTitle}
               </h4>
               <p className="text-[11px] text-red-200/90 font-medium mt-0.5">
-                {course.duration} &bull; {course.level || 'Classroom + Live Online'}
+                {displayDuration} &bull; {currentLanguage === 'en' ? (course.level || tc.levelFallback) : tc.levelFallback}
               </p>
             </div>
 
             <ul className="space-y-2 text-[11px] text-gray-200 pt-1">
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>Daily Live Coding &amp; Practice IDE</span>
+                <span>{tc.bullets[0]}</span>
               </li>
               <li className="flex items-center gap-2">
                 <Laptop className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                <span>Real-Time Production Capstone Projects</span>
+                <span>{tc.bullets[1]}</span>
               </li>
               <li className="flex items-center gap-2">
                 <Award className="w-3.5 h-3.5 text-red-300 shrink-0" />
-                <span>100% Placement Cell &amp; Mock Interviews</span>
+                <span>{tc.bullets[2]}</span>
               </li>
             </ul>
 
@@ -330,14 +338,14 @@ export const CourseFlipCard: React.FC<CourseFlipCardProps> = ({
               to={syllabusPath}
               className="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold transition"
             >
-              Full Syllabus
+              {tc.fullSyllabus}
             </Link>
             <button
               type="button"
               onClick={handleEnrollClick}
               className="flex-1 justify-center px-3 py-2 rounded-lg bg-[#E52320] hover:bg-[#C51D1A] text-white text-xs font-bold shadow-md transition flex items-center gap-1 cursor-pointer"
             >
-              <span>Enroll Now</span>
+              <span>{tc.enrollNow}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -347,7 +355,7 @@ export const CourseFlipCard: React.FC<CourseFlipCardProps> = ({
       <EnrollAuthModal
         isOpen={showAuthModal}
         onClose={() => setShowAuthModal(false)}
-        courseTitle={course.title}
+        courseTitle={displayTitle}
         courseSlug={course.slug}
       />
     </div>

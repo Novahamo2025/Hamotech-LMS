@@ -631,6 +631,116 @@ class EventEnrollmentTests(TestCase):
         self.assertEqual(data['workshop_enrollments'][0]['event_title'], 'FastAPI & Docker Bootcamp')
         self.assertEqual(data['counts']['webinar:web_101'], 1)
 
+    def test_admin_reset_student_password_requires_admin_password_verification(self):
+        """Admin can reset a student's password after confirming admin password, and student can log in."""
+        # Non-admin student cannot reset password -> 403
+        self.client.force_authenticate(user=self.student_user)
+        unauth_res = self.client.post(
+            f'/api/v1/operations/admin/students/{self.student_user.id}/reset-password/',
+            {'new_password': 'NewStudent@999', 'admin_password': 'AdminEventPass@2026'},
+            format='json',
+        )
+        self.assertEqual(unauth_res.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Invalid Bearer token returns 401 (not 403)
+        self.client.force_authenticate(user=None)
+        self.client.credentials(HTTP_AUTHORIZATION='Bearer invalid-token-xyz')
+        bad_tok_res = self.client.post(
+            f'/api/v1/operations/admin/students/{self.student_user.id}/reset-password/',
+            {'new_password': 'NewStudent@999', 'admin_password': 'AdminEventPass@2026'},
+            format='json',
+        )
+        self.assertEqual(bad_tok_res.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.client.credentials()
+
+        # Admin providing wrong admin_password -> 403 and password unchanged
+        self.client.force_authenticate(user=self.admin_user)
+        wrong_admin_res = self.client.post(
+            f'/api/v1/operations/admin/students/{self.student_user.id}/reset-password/',
+            {'new_password': 'NewStudent@999', 'admin_password': 'WrongAdminPassword'},
+            format='json',
+        )
+        self.assertEqual(wrong_admin_res.status_code, status.HTTP_403_FORBIDDEN)
+        self.student_user.refresh_from_db()
+        self.assertTrue(self.student_user.check_password('StudentPass@2026'))
+
+        # Admin providing correct admin_password -> 200 and student logs in with new password
+        ok_res = self.client.post(
+            f'/api/v1/operations/admin/students/{self.student_user.id}/reset-password/',
+            {'new_password': 'NewStudent@999', 'admin_password': 'AdminEventPass@2026'},
+            format='json',
+        )
+        self.assertEqual(ok_res.status_code, status.HTTP_200_OK)
+        self.assertIn('Password changed', ok_res.json()['message'])
+
+        self.client.force_authenticate(user=None)
+        login_res = self.client.post(
+            '/api/v1/auth/login/',
+            {'email': 'student_events@hamotechlms.in', 'password': 'NewStudent@999'},
+            format='json',
+        )
+        self.assertEqual(login_res.status_code, status.HTTP_200_OK)
+
+    def test_admin_edit_trainer_name_login_id_and_password_requires_admin_password(self):
+        """Admin editing trainer name, login_id, or password requires admin_password, syncs courses, and allows login via Login ID."""
+        from courses.models import Course
+        trainer = User.objects.create_user(
+            email="trainer_edit@hamotech.com",
+            full_name="Old Trainer",
+            password="OldTrainerPass@1",
+            role="TRAINER",
+        )
+        course = Course.objects.create(
+            title="Python Trainer Sync Test",
+            slug="python-trainer-sync-test",
+            assigned_instructor=trainer,
+            trainer_name="Old Trainer",
+        )
+
+        # Wrong admin password -> 403 and trainer unchanged
+        self.client.force_authenticate(user=self.admin_user)
+        bad_res = self.client.patch(
+            f'/api/v1/operations/admin/trainers/{trainer.id}/',
+            {
+                'name': 'New Trainer Name',
+                'login_id': 'TRN-SYNC-01',
+                'password': 'NewTrainerPass@99',
+                'admin_password': 'WrongPassword',
+            },
+            format='json',
+        )
+        self.assertEqual(bad_res.status_code, status.HTTP_403_FORBIDDEN)
+        trainer.refresh_from_db()
+        self.assertEqual(trainer.full_name, "Old Trainer")
+
+        # Valid admin password -> 200, updates trainer, reflects on Course, and allows Login ID sign-in
+        ok_res = self.client.patch(
+            f'/api/v1/operations/admin/trainers/{trainer.id}/',
+            {
+                'name': 'New Trainer Name',
+                'login_id': 'TRN-SYNC-01',
+                'password': 'NewTrainerPass@99',
+                'admin_password': 'AdminEventPass@2026',
+            },
+            format='json',
+        )
+        self.assertEqual(ok_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(ok_res.json()['trainer']['name'], 'New Trainer Name')
+        self.assertEqual(ok_res.json()['trainer']['login_id'], 'TRN-SYNC-01')
+
+        course.refresh_from_db()
+        self.assertEqual(course.trainer_name, 'New Trainer Name')
+
+        # Trainer signs in using Login ID + new password
+        self.client.force_authenticate(user=None)
+        login_res = self.client.post(
+            '/api/v1/auth/login/',
+            {'email': 'TRN-SYNC-01', 'password': 'NewTrainerPass@99'},
+            format='json',
+        )
+        self.assertEqual(login_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(login_res.json()['user']['full_name'], 'New Trainer Name')
+
 
 
 
