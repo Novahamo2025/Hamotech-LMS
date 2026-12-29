@@ -741,6 +741,48 @@ class EventEnrollmentTests(TestCase):
         self.assertEqual(login_res.status_code, status.HTTP_200_OK)
         self.assertEqual(login_res.json()['user']['full_name'], 'New Trainer Name')
 
+    def test_admin_edit_student_patch_password_reset_and_permission_enforcement(self):
+        """Admin Edit Student (PATCH) resets student password after admin verification and blocks TRAINER."""
+        trainer = User.objects.create_user(
+            email="trainer_perm_test@hamotech.com",
+            full_name="Trainer Perm",
+            password="TrainerPerm@123",
+            role="TRAINER",
+        )
+        self.client.force_authenticate(user=trainer)
+        trainer_res = self.client.patch(
+            f'/api/v1/operations/admin/students/{self.student_user.id}/',
+            {'password': 'StudentEdited@2026', 'admin_password': 'TrainerPerm@123'},
+            format='json',
+        )
+        self.assertEqual(trainer_res.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Admin with wrong admin password -> 403
+        self.client.force_authenticate(user=self.admin_user)
+        bad_patch = self.client.patch(
+            f'/api/v1/operations/admin/students/{self.student_user.id}/',
+            {'name': 'Updated Student Name', 'password': 'StudentEdited@2026', 'admin_password': 'WrongAdminPwd'},
+            format='json',
+        )
+        self.assertEqual(bad_patch.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Admin with valid admin password -> 200 and student logs in with updated password
+        ok_patch = self.client.patch(
+            f'/api/v1/operations/admin/students/{self.student_user.id}/',
+            {'name': 'Updated Student Name', 'password': 'StudentEdited@2026', 'admin_password': 'AdminEventPass@2026'},
+            format='json',
+        )
+        self.assertEqual(ok_patch.status_code, status.HTTP_200_OK)
+        self.assertEqual(ok_patch.json()['student']['name'], 'Updated Student Name')
+
+        self.client.force_authenticate(user=None)
+        login_res = self.client.post(
+            '/api/v1/auth/login/',
+            {'email': 'student_events@hamotechlms.in', 'password': 'StudentEdited@2026'},
+            format='json',
+        )
+        self.assertEqual(login_res.status_code, status.HTTP_200_OK)
+
 
 
 

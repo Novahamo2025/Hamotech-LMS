@@ -65,6 +65,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode; initialUser?: U
     };
   }, [initialUser]);
 
+  // Keep user state synchronized across browser tabs when localStorage auth changes
+  useEffect(() => {
+    if (initialUser !== undefined) return;
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key !== 'hamotech_auth_token' && e.key !== 'hamotech_auth_user' && e.key !== null) {
+        return;
+      }
+      const nextToken = localStorage.getItem('hamotech_auth_token');
+      const nextUser = getStoredAuthUser();
+      if (!nextToken || !nextUser) {
+        setUser(null);
+      } else {
+        setUser(nextUser);
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, [initialUser]);
+
   const login = async (payload: LoginPayload): Promise<User> => {
     setIsLoading(true);
     try {

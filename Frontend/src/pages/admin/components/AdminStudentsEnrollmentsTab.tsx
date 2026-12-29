@@ -39,6 +39,9 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
   const [showStudentModal, setShowStudentModal] = useState(false);
   const [editingStudentId, setEditingStudentId] = useState<number | null>(null);
   const [studentModalError, setStudentModalError] = useState<string | null>(null);
+  const [isSavingStudent, setIsSavingStudent] = useState(false);
+  const [showEditStudentPwd, setShowEditStudentPwd] = useState(false);
+  const [showEditAdminPwd, setShowEditAdminPwd] = useState(false);
   const [studentForm, setStudentForm] = useState({
     name: '',
     email: '',
@@ -101,6 +104,8 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
   const openAddStudent = () => {
     setEditingStudentId(null);
     setStudentModalError(null);
+    setShowEditStudentPwd(false);
+    setShowEditAdminPwd(false);
     setStudentForm({
       name: '',
       email: '',
@@ -119,6 +124,8 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
   const openEditStudent = (st: AdminStudentRecord) => {
     setEditingStudentId(st.id);
     setStudentModalError(null);
+    setShowEditStudentPwd(false);
+    setShowEditAdminPwd(false);
     setStudentForm({
       name: st.name,
       email: st.email,
@@ -140,6 +147,25 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
     setResetPwdError(null);
     setShowNewPwd(false);
     setShowAdminPwd(false);
+  };
+
+  const formatResetError = (err: any, fallback: string): string => {
+    const status = err?.response?.status;
+    const rawDetail = err?.response?.data?.detail || err?.response?.data?.error || '';
+    if (status === 404) {
+      return 'Password reset endpoint not found on the API server (404). Please deploy the latest backend update and try again.';
+    }
+    if (
+      status === 401 ||
+      (status === 403 && typeof rawDetail === 'string' && rawDetail.toLowerCase().includes('permission'))
+    ) {
+      return 'Admin permission denied: your current session is signed in with a non-Admin account (for example, if you signed in as a Student or Trainer in another tab). Please sign out and sign in again as Admin.';
+    }
+    if (rawDetail) return rawDetail;
+    if (status === 403) {
+      return 'Admin authentication failed. Please verify your admin password or sign in again as Admin.';
+    }
+    return fallback;
   };
 
   const handleConfirmResetPassword = async (e: React.FormEvent) => {
@@ -169,16 +195,7 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
       onToast(res.message || `Password changed for ${resetPwdStudent.name}.`);
       setResetPwdStudent(null);
     } catch (err: any) {
-      const status = err?.response?.status;
-      const msg =
-        err?.response?.data?.detail ||
-        err?.response?.data?.error ||
-        (status === 401 || status === 403
-          ? 'Admin authentication failed. Please verify your admin password or sign in again as Admin.'
-          : status === 404
-          ? 'Password reset endpoint not found on the API server (404). Please deploy the latest backend update and try again.'
-          : 'Failed to reset student password.');
-      setResetPwdError(msg);
+      setResetPwdError(formatResetError(err, 'Failed to reset student password.'));
     } finally {
       setIsResettingPwd(false);
     }
@@ -206,6 +223,7 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
       return;
     }
 
+    setIsSavingStudent(true);
     try {
       const payload = {
         name: studentForm.name.trim(),
@@ -234,9 +252,11 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
       setShowStudentModal(false);
       await onRefresh();
     } catch (err: any) {
-      const msg = err?.response?.data?.detail || err?.response?.data?.error || 'Failed to save student.';
+      const msg = formatResetError(err, 'Failed to save student.');
       setStudentModalError(msg);
       onToast(msg, 'error');
+    } finally {
+      setIsSavingStudent(false);
     }
   };
 
@@ -794,27 +814,50 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
                   <label className="block font-semibold text-[#374151] mb-1">
                     {editingStudentId ? 'Reset Password (Optional)' : 'Login Password (Optional)'}
                   </label>
-                  <input
-                    type="password"
-                    placeholder="Leave blank to keep existing"
-                    value={studentForm.password}
-                    onChange={(e) => setStudentForm({ ...studentForm, password: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showEditStudentPwd ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      minLength={6}
+                      placeholder="Leave blank to keep existing (min 6 characters)"
+                      value={studentForm.password}
+                      onChange={(e) => setStudentForm({ ...studentForm, password: e.target.value })}
+                      className="w-full px-3.5 py-2.5 pr-10 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowEditStudentPwd((v) => !v)}
+                      className="absolute right-3 top-2.5 text-gray-400 hover:text-gray-700"
+                      aria-label="Toggle student password visibility"
+                    >
+                      {showEditStudentPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
                 {editingStudentId && studentForm.password && (
                   <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3 space-y-1.5">
                     <label className="block font-bold text-xs text-amber-900">
                       Enter Admin Password to Confirm Reset *
                     </label>
-                    <input
-                      type="password"
-                      required
-                      placeholder="Your admin password"
-                      value={studentForm.admin_password}
-                      onChange={(e) => setStudentForm({ ...studentForm, admin_password: e.target.value })}
-                      className="w-full px-3.5 py-2 bg-white border border-amber-300 rounded-xl text-xs"
-                    />
+                    <div className="relative">
+                      <input
+                        type={showEditAdminPwd ? 'text' : 'password'}
+                        autoComplete="current-password"
+                        required
+                        placeholder="Your admin password"
+                        value={studentForm.admin_password}
+                        onChange={(e) => setStudentForm({ ...studentForm, admin_password: e.target.value })}
+                        className="w-full px-3.5 py-2 pr-10 bg-white border border-amber-300 rounded-xl text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowEditAdminPwd((v) => !v)}
+                        className="absolute right-3 top-2 text-gray-400 hover:text-gray-700"
+                        aria-label="Toggle edit admin password visibility"
+                      >
+                        {showEditAdminPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -829,9 +872,10 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-[#E52320] hover:bg-[#C51D1A] text-white font-bold rounded-xl shadow-sm"
+                  disabled={isSavingStudent}
+                  className="px-5 py-2 bg-[#E52320] hover:bg-[#C51D1A] text-white font-bold rounded-xl shadow-sm disabled:opacity-50"
                 >
-                  {editingStudentId ? 'Save Changes' : 'Save & Enroll'}
+                  {isSavingStudent ? 'Saving...' : editingStudentId ? 'Save Changes' : 'Save & Enroll'}
                 </button>
               </div>
             </form>
@@ -959,6 +1003,7 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
                 <div className="relative">
                   <input
                     type={showNewPwd ? 'text' : 'password'}
+                    autoComplete="new-password"
                     required
                     minLength={6}
                     placeholder="Enter new password (min 6 characters)"
@@ -1007,6 +1052,7 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
                 <div className="relative">
                   <input
                     type={showAdminPwd ? 'text' : 'password'}
+                    autoComplete="current-password"
                     required
                     placeholder="Enter your Admin password"
                     value={resetPwdForm.adminPassword}

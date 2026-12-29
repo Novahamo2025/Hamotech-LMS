@@ -2,7 +2,7 @@ from rest_framework.permissions import BasePermission
 
 
 class IsLMSAdmin(BasePermission):
-    """Allow access only to authenticated users with ADMIN role."""
+    """Allow access only to authenticated users with ADMIN role or superuser privileges."""
 
     def has_permission(self, request, view):
         user = request.user
@@ -10,7 +10,10 @@ class IsLMSAdmin(BasePermission):
             user
             and user.is_authenticated
             and user.is_active
-            and getattr(user, 'role', None) == 'ADMIN'
+            and (
+                getattr(user, 'role', None) in ('ADMIN', 'LMS_ADMIN')
+                or bool(getattr(user, 'is_superuser', False))
+            )
         )
 
 
