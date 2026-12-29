@@ -38,6 +38,7 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
   // Student Modal
   const [showStudentModal, setShowStudentModal] = useState(false);
   const [editingStudentId, setEditingStudentId] = useState<number | null>(null);
+  const [studentModalError, setStudentModalError] = useState<string | null>(null);
   const [studentForm, setStudentForm] = useState({
     name: '',
     email: '',
@@ -79,6 +80,7 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
         c.title.toLowerCase().includes(prefillStudent.course.toLowerCase())
       );
       setEditingStudentId(null);
+      setStudentModalError(null);
       setStudentForm({
         name: prefillStudent.name,
         email: '',
@@ -98,6 +100,7 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
 
   const openAddStudent = () => {
     setEditingStudentId(null);
+    setStudentModalError(null);
     setStudentForm({
       name: '',
       email: '',
@@ -115,6 +118,7 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
 
   const openEditStudent = (st: AdminStudentRecord) => {
     setEditingStudentId(st.id);
+    setStudentModalError(null);
     setStudentForm({
       name: st.name,
       email: st.email,
@@ -165,11 +169,14 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
       onToast(res.message || `Password changed for ${resetPwdStudent.name}.`);
       setResetPwdStudent(null);
     } catch (err: any) {
+      const status = err?.response?.status;
       const msg =
         err?.response?.data?.detail ||
         err?.response?.data?.error ||
-        (err?.response?.status === 401 || err?.response?.status === 403
+        (status === 401 || status === 403
           ? 'Admin authentication failed. Please verify your admin password or sign in again as Admin.'
+          : status === 404
+          ? 'Password reset endpoint not found on the API server (404). Please deploy the latest backend update and try again.'
           : 'Failed to reset student password.');
       setResetPwdError(msg);
     } finally {
@@ -179,12 +186,23 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
 
   const handleSaveStudent = async (e: React.FormEvent) => {
     e.preventDefault();
+    setStudentModalError(null);
     if (!studentForm.name.trim() || !studentForm.email.trim()) {
-      onToast('Name and email are required.', 'error');
+      const msg = 'Name and email are required.';
+      setStudentModalError(msg);
+      onToast(msg, 'error');
+      return;
+    }
+    if (studentForm.password && studentForm.password.length < 6) {
+      const msg = 'Student password must be at least 6 characters.';
+      setStudentModalError(msg);
+      onToast(msg, 'error');
       return;
     }
     if (editingStudentId && studentForm.password && !studentForm.admin_password) {
-      onToast('Enter your admin password to confirm changing the student password.', 'error');
+      const msg = 'Enter your admin password to confirm changing the student password.';
+      setStudentModalError(msg);
+      onToast(msg, 'error');
       return;
     }
 
@@ -216,10 +234,9 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
       setShowStudentModal(false);
       await onRefresh();
     } catch (err: any) {
-      onToast(
-        err?.response?.data?.detail || err?.response?.data?.error || 'Failed to save student.',
-        'error'
-      );
+      const msg = err?.response?.data?.detail || err?.response?.data?.error || 'Failed to save student.';
+      setStudentModalError(msg);
+      onToast(msg, 'error');
     }
   };
 
@@ -654,6 +671,11 @@ export const AdminStudentsEnrollmentsTab: React.FC<AdminStudentsEnrollmentsTabPr
             </div>
 
             <form onSubmit={handleSaveStudent} className="space-y-4 text-xs">
+              {studentModalError && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+                  {studentModalError}
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-semibold text-[#374151] mb-1">Full Name *</label>

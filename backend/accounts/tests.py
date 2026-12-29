@@ -110,3 +110,60 @@ class AuthSecurityTests(TestCase):
         self.assertEqual(matched[0]['gender'], 'Female')
         self.assertEqual(matched[0]['education_level'], 'B.Tech / B.E.')
         self.assertEqual(matched[0]['progress_percentage'], 0)
+
+    def test_change_password_requires_auth_and_valid_current_password(self):
+        # Unauthenticated request must fail with 401
+        unauth = self.client.post('/api/v1/auth/change-password/', {
+            'email': 'student@hamotechlms.in',
+            'new_password': 'HackedPassword@123',
+        }, format='json')
+        self.assertEqual(unauth.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        # Authenticated student providing wrong current password -> 400
+        self.client.force_authenticate(user=self.student)
+        wrong_cur = self.client.post('/api/v1/auth/change-password/', {
+            'current_password': 'WrongPassword',
+            'new_password': 'NewStudentPassword@123',
+        }, format='json')
+        self.assertEqual(wrong_cur.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Authenticated student with valid current password -> 200 and login works
+        ok_res = self.client.post('/api/v1/auth/change-password/', {
+            'current_password': 'StudentPassword@123',
+            'new_password': 'NewStudentPassword@123',
+        }, format='json')
+        self.assertEqual(ok_res.status_code, status.HTTP_200_OK)
+
+        self.client.force_authenticate(user=None)
+        login_res = self.client.post('/api/v1/auth/login/', {
+            'email': 'student@hamotechlms.in',
+            'password': 'NewStudentPassword@123',
+        }, format='json')
+        self.assertEqual(login_res.status_code, status.HTTP_200_OK)
+
+    def test_forgot_password_and_reset_password_endpoint(self):
+        forgot_res = self.client.post('/api/v1/auth/forgot-password/', {
+            'email': 'student@hamotechlms.in',
+        }, format='json')
+        self.assertEqual(forgot_res.status_code, status.HTTP_200_OK)
+        otp_code = forgot_res.json()['demo_otp']
+
+        # Invalid token fails with 400
+        bad_res = self.client.post('/api/v1/auth/reset-password/', {
+            'token': '000000',
+            'newPassword': 'ResetPassword@2026',
+        }, format='json')
+        self.assertEqual(bad_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Valid token resets password and allows login
+        ok_res = self.client.post('/api/v1/auth/reset-password/', {
+            'token': otp_code,
+            'newPassword': 'ResetPassword@2026',
+        }, format='json')
+        self.assertEqual(ok_res.status_code, status.HTTP_200_OK)
+
+        login_res = self.client.post('/api/v1/auth/login/', {
+            'email': 'student@hamotechlms.in',
+            'password': 'ResetPassword@2026',
+        }, format='json')
+        self.assertEqual(login_res.status_code, status.HTTP_200_OK)

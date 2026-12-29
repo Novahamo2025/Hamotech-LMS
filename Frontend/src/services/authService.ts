@@ -186,24 +186,48 @@ export const authService = {
   },
 
   async verifyOtp(email: string, otp: string): Promise<{ verified: boolean; message: string }> {
-    return apiFetchWithFallback(
-      () => apiClient.post('/auth/verify-otp/', { email, otp_code: otp }),
-      { verified: true, message: 'OTP verified successfully. You may now continue.' }
-    );
+    try {
+      const res = await apiClient.post('/auth/verify-otp/', { email, otp_code: otp });
+      return { verified: true, message: res.data?.message || 'OTP verified successfully.' };
+    } catch (err: any) {
+      const detail =
+        err?.response?.data?.detail ||
+        err?.response?.data?.error ||
+        err?.response?.data?.message ||
+        'Invalid or expired verification code.';
+      throw new Error(detail);
+    }
   },
 
   async forgotPassword(email: string): Promise<{ sent: boolean; message: string }> {
-    return apiFetchWithFallback(
-      () => apiClient.post('/auth/forgot-password/', { email }),
-      { sent: true, message: `Password reset instructions sent to ${email}` }
-    );
+    try {
+      const res = await apiClient.post('/auth/forgot-password/', { email });
+      return { sent: true, message: res.data?.message || `Password reset instructions sent to ${email}` };
+    } catch (err: any) {
+      const detail =
+        err?.response?.data?.detail ||
+        err?.response?.data?.error ||
+        err?.response?.data?.message ||
+        'Unable to send reset instructions.';
+      throw new Error(detail);
+    }
   },
 
   async resetPassword(token: string, newPassword: string): Promise<{ success: boolean; message: string }> {
-    return apiFetchWithFallback(
-      () => apiClient.post('/auth/reset-password/', { token, newPassword }),
-      { success: true, message: 'Your password has been successfully reset. Please log in.' }
-    );
+    try {
+      const res = await apiClient.post('/auth/reset-password/', { token, newPassword });
+      return {
+        success: true,
+        message: res.data?.message || 'Your password has been successfully reset. Please log in.',
+      };
+    } catch (err: any) {
+      const detail =
+        err?.response?.data?.detail ||
+        err?.response?.data?.error ||
+        err?.response?.data?.message ||
+        'Password reset failed. Please verify your reset code and try again.';
+      throw new Error(detail);
+    }
   },
 
   async getProfile(): Promise<User> {
@@ -241,13 +265,20 @@ export const authService = {
   },
 
   async changePassword(payload: { email?: string; currentPassword?: string; newPassword: string }): Promise<{ message: string }> {
-    return apiFetchWithFallback(
-      () => apiClient.post('/auth/change-password/', {
+    try {
+      const res = await apiClient.post('/auth/change-password/', {
         email: payload.email,
         current_password: payload.currentPassword,
         new_password: payload.newPassword,
-      }),
-      { message: 'Password updated successfully.' }
-    );
+      });
+      return { message: res.data?.message || 'Password updated successfully.' };
+    } catch (err: any) {
+      const detail =
+        err?.response?.data?.detail ||
+        err?.response?.data?.error ||
+        err?.response?.data?.message ||
+        'Failed to update password. Please verify your current password.';
+      throw new Error(detail);
+    }
   },
 };

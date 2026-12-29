@@ -119,26 +119,55 @@ class VerifyOTPView(views.APIView):
 
         return Response({"message": "OTP verified successfully."})
 
-class ChangePasswordView(views.APIView):
+
+class ResetPasswordView(views.APIView):
+    """Complete self-service password reset using an email/OTP verification token."""
+    authentication_classes = []
+
     def post(self, request):
-        user = None
-        if request.user and request.user.is_authenticated:
-            user = request.user
-        else:
-            email = request.data.get('email', '').strip()
-            if email:
-                user = User.objects.filter(email__iexact=email).first()
+        token = str(request.data.get('token') or request.data.get('otp_code') or '').strip()
+        email = str(request.data.get('email') or '').strip()
+        new_password = str(request.data.get('newPassword') or request.data.get('new_password') or '')
 
-        if not user:
-            return Response({"detail": "User not authenticated or not found."}, status=status.HTTP_401_UNAUTHORIZED)
-
-        current_password = request.data.get('current_password')
-        new_password = request.data.get('new_password')
+        if not token:
+            return Response({"detail": "Verification code is required."}, status=status.HTTP_400_BAD_REQUEST)
         if not new_password or len(new_password) < 6:
             return Response({"detail": "New password must be at least 6 characters."}, status=status.HTTP_400_BAD_REQUEST)
 
-        if current_password and not user.check_password(current_password):
+        qs = OTPVerification.objects.filter(otp_code=token, is_verified=False)
+        if email:
+            qs = qs.filter(email__iexact=email)
+        record = qs.order_by('-created_at').first()
+
+        if not record or not record.is_valid():
+            return Response({"detail": "Invalid or expired verification code."}, status=status.HTTP_400_BAD_REQUEST)
+
+        user = User.objects.filter(email__iexact=record.email, is_active=True).first()
+        if not user:
+            return Response({"detail": "No active user found for this verification code."}, status=status.HTTP_404_NOT_FOUND)
+
+        record.is_verified = True
+        record.save()
+        user.set_password(new_password)
+        user.save()
+        return Response({"success": True, "message": "Your password has been successfully reset. Please log in."}, status=status.HTTP_200_OK)
+
+
+class ChangePasswordView(views.APIView):
+    def post(self, request):
+        if not request.user or not request.user.is_authenticated:
+            return Response({"detail": "Authentication required to change password."}, status=status.HTTP_401_UNAUTHORIZED)
+
+        user = request.user
+        current_password = request.data.get('current_password') or ''
+        new_password = request.data.get('new_password') or ''
+
+        if not current_password:
+            return Response({"detail": "Current password is required."}, status=status.HTTP_400_BAD_REQUEST)
+        if not user.check_password(current_password):
             return Response({"detail": "Current password is incorrect."}, status=status.HTTP_400_BAD_REQUEST)
+        if len(new_password) < 6:
+            return Response({"detail": "New password must be at least 6 characters."}, status=status.HTTP_400_BAD_REQUEST)
 
         user.set_password(new_password)
         user.save()

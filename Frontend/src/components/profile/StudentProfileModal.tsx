@@ -176,6 +176,10 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
     setPasswordError(null);
     setPasswordSuccess(null);
 
+    if (!currentPassword) {
+      setPasswordError('Please enter your current password.');
+      return;
+    }
     if (newPassword.length < 6) {
       setPasswordError('New password must be at least 6 characters long.');
       return;
@@ -621,6 +625,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
                     type={showCurrent ? 'text' : 'password'}
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
+                    required
                     placeholder="Enter your current password"
                     className="w-full pl-9 pr-10 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-xs font-bold text-gray-900 focus:outline-hidden focus:ring-2 focus:ring-[#E52320] focus:bg-white transition-all"
                   />
