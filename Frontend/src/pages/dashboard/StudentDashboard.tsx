@@ -63,6 +63,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { cn } from '../../utils/cn';
+import { runSafeLogout } from '../../utils/logoutWindow';
 import { StudentProfileModal } from '../../components/profile/StudentProfileModal';
 import { RichLessonText } from '../../components/common/RichLessonText';
 import { EventEnrollModal, SelectedEventForEnroll } from '../../components/common/EventEnrollModal';
@@ -202,7 +203,19 @@ export const StudentDashboard: React.FC = () => {
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [copiedCode, setCopiedCode] = useState<boolean>(false);
   const [registeredNotice, setRegisteredNotice] = useState<string | null>(null);
+  const [logoutNotice, setLogoutNotice] = useState<string | null>(null);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState<boolean>(false);
+
+  const handleSafeLogout = () => {
+    void runSafeLogout(
+      logout,
+      () => navigate('/login'),
+      (msg) => {
+        setLogoutNotice(msg);
+        setTimeout(() => setLogoutNotice(null), 5000);
+      }
+    );
+  };
   const [profileModalTab, setProfileModalTab] = useState<'profile' | 'password'>('profile');
   const [underDevCourse, setUnderDevCourse] = useState<Course | null>(null);
   const [enrollingCourseId, setEnrollingCourseId] = useState<string | null>(null);
@@ -769,12 +782,9 @@ export const StudentDashboard: React.FC = () => {
                   </button>
 
                   <button
-                    onClick={() => {
-                      logout();
-                      navigate('/login');
-                    }}
+                    onClick={handleSafeLogout}
                     className="p-1.5 rounded-lg text-gray-400 hover:text-red-400 hover:bg-gray-800 transition-colors cursor-pointer"
-                    title={t.signOut}
+                    title={`${t.signOut} (4:00 PM - 10:00 PM IST)`}
                   >
                     <LogOut className="w-4 h-4" />
                   </button>
@@ -790,6 +800,18 @@ export const StudentDashboard: React.FC = () => {
             </div>
           </div>
         </header>
+
+        {logoutNotice && (
+          <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2.5 flex items-center justify-between text-xs font-semibold text-amber-900">
+            <span>{logoutNotice}</span>
+            <button
+              onClick={() => setLogoutNotice(null)}
+              className="ml-4 font-bold text-amber-700 hover:text-amber-950 cursor-pointer"
+            >
+              &times;
+            </button>
+          </div>
+        )}
 
         {/* Dashboard Main Content */}
         <main className="flex-1 max-w-(--breakpoint-2xl) w-full mx-auto p-4 sm:p-8 space-y-8">
@@ -1789,12 +1811,9 @@ export const StudentDashboard: React.FC = () => {
                 </button>
 
                 <button
-                  onClick={() => {
-                    logout();
-                    navigate('/login');
-                  }}
+                  onClick={handleSafeLogout}
                   className="p-1.5 rounded-lg text-gray-400 hover:text-red-400 hover:bg-gray-800 transition-colors cursor-pointer"
-                  title={t.signOut}
+                  title={`${t.signOut} (4:00 PM - 10:00 PM IST)`}
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
@@ -1811,6 +1830,18 @@ export const StudentDashboard: React.FC = () => {
           </div>
         </div>
       </header>
+
+      {logoutNotice && (
+        <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2.5 flex items-center justify-between text-xs font-semibold text-amber-900">
+          <span>{logoutNotice}</span>
+          <button
+            onClick={() => setLogoutNotice(null)}
+            className="ml-4 font-bold text-amber-700 hover:text-amber-950 cursor-pointer"
+          >
+            &times;
+          </button>
+        </div>
+      )}
 
       {/* 2. SPLIT-SCREEN WORKSPACE: SIDEBAR & TUTORIAL PLAYER */}
       <div className="flex-1 flex max-w-(--breakpoint-2xl) w-full mx-auto relative">

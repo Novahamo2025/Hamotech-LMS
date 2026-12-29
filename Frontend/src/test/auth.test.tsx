@@ -1,10 +1,15 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from '../context/AuthContext';
 import { LoginPage } from '../pages/auth/LoginPage';
 import { RegisterPage } from '../pages/auth/RegisterPage';
+import {
+  isWithinLogoutWindowIST,
+  LOGOUT_WINDOW_DENIED_MESSAGE,
+  runSafeLogout,
+} from '../utils/logoutWindow';
 
 const renderWithProviders = (ui: React.ReactElement) => {
   return render(
@@ -89,5 +94,25 @@ describe('Authentication UI & Validation Tests', () => {
     expect(screen.getByRole('option', { name: /B\.Tech \/ B\.E\./i })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: /M\.Tech \/ M\.E\./i })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: /Others/i })).toBeInTheDocument();
+  });
+
+  it('enforces 4:00 PM to 10:00 PM IST window for manual logout', async () => {
+    expect(isWithinLogoutWindowIST(new Date('2026-12-29T15:59:00+05:30'))).toBe(false);
+    expect(isWithinLogoutWindowIST(new Date('2026-12-29T16:00:00+05:30'))).toBe(true);
+    expect(isWithinLogoutWindowIST(new Date('2026-12-29T21:45:00+05:30'))).toBe(true);
+    expect(isWithinLogoutWindowIST(new Date('2026-12-29T22:00:00+05:30'))).toBe(true);
+    expect(isWithinLogoutWindowIST(new Date('2026-12-29T22:01:00+05:30'))).toBe(false);
+
+    const onSuccess = vi.fn();
+    const onBlocked = vi.fn();
+    await runSafeLogout(
+      async () => {
+        throw new Error(LOGOUT_WINDOW_DENIED_MESSAGE);
+      },
+      onSuccess,
+      onBlocked
+    );
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(onBlocked).toHaveBeenCalledWith(LOGOUT_WINDOW_DENIED_MESSAGE);
   });
 });

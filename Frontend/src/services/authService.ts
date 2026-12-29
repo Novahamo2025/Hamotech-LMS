@@ -1,6 +1,7 @@
 import { apiClient, apiFetchWithFallback } from './apiClient';
 import { User, UserRole } from '../types';
 import { MOCK_CURRENT_USER } from '../data/mockData';
+import { isWithinLogoutWindowIST, LOGOUT_WINDOW_DENIED_MESSAGE } from '../utils/logoutWindow';
 
 export interface LoginPayload {
   email: string;
@@ -175,13 +176,22 @@ export const authService = {
     return user;
   },
 
-  async logout(): Promise<void> {
+  async logout(): Promise<{ allowed: boolean; message: string }> {
+    if (!isWithinLogoutWindowIST()) {
+      throw new Error(LOGOUT_WINDOW_DENIED_MESSAGE);
+    }
     try {
-      await apiClient.post('/auth/logout/');
-    } catch {
-      // Clear local session regardless of network status
-    } finally {
+      const res = await apiClient.post('/auth/logout/');
       clearStoredAuth();
+      return { allowed: true, message: res.data?.message || 'Successfully logged out.' };
+    } catch (err: any) {
+      if (err?.response?.status === 403) {
+        const detail = err?.response?.data?.detail || LOGOUT_WINDOW_DENIED_MESSAGE;
+        throw new Error(detail);
+      }
+      // Within valid logout window: clear local session even if network is offline
+      clearStoredAuth();
+      return { allowed: true, message: 'Successfully logged out.' };
     }
   },
 

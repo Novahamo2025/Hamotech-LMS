@@ -167,3 +167,25 @@ class AuthSecurityTests(TestCase):
             'password': 'ResetPassword@2026',
         }, format='json')
         self.assertEqual(login_res.status_code, status.HTTP_200_OK)
+
+    def test_logout_allowed_only_between_4pm_and_10pm_ist(self):
+        import datetime
+        from zoneinfo import ZoneInfo
+        from accounts.views import is_within_logout_window
+
+        ist = ZoneInfo('Asia/Kolkata')
+        self.assertFalse(is_within_logout_window(datetime.datetime(2026, 12, 29, 15, 59, tzinfo=ist)))
+        self.assertTrue(is_within_logout_window(datetime.datetime(2026, 12, 29, 16, 0, tzinfo=ist)))
+        self.assertTrue(is_within_logout_window(datetime.datetime(2026, 12, 29, 21, 50, tzinfo=ist)))
+        self.assertTrue(is_within_logout_window(datetime.datetime(2026, 12, 29, 22, 0, tzinfo=ist)))
+        self.assertFalse(is_within_logout_window(datetime.datetime(2026, 12, 29, 22, 1, tzinfo=ist)))
+
+        with patch('accounts.views.is_within_logout_window', return_value=False):
+            denied = self.client.post('/api/v1/auth/logout/')
+            self.assertEqual(denied.status_code, status.HTTP_403_FORBIDDEN)
+            self.assertFalse(denied.json()['allowed'])
+
+        with patch('accounts.views.is_within_logout_window', return_value=True):
+            allowed = self.client.post('/api/v1/auth/logout/')
+            self.assertEqual(allowed.status_code, status.HTTP_200_OK)
+            self.assertTrue(allowed.json()['allowed'])

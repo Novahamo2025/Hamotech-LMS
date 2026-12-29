@@ -16,7 +16,7 @@ interface AuthContextType {
   isLoading: boolean;
   login: (payload: LoginPayload) => Promise<User>;
   register: (payload: RegisterPayload) => Promise<User>;
-  logout: () => void;
+  logout: () => Promise<boolean>;
   updateUser: (updates: Partial<User>) => void;
 }
 
@@ -105,9 +105,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode; initialUser?: U
     }
   };
 
-  const logout = () => {
-    void authService.logout();
+  const logout = async (): Promise<boolean> => {
+    await authService.logout();
     setUser(null);
+    return true;
   };
 
   const updateUser = (updates: Partial<User>) => {
@@ -151,7 +152,7 @@ export const useAuth = () => {
       register: async () => {
         throw new Error('No AuthProvider');
       },
-      logout: () => {},
+      logout: async () => false,
       updateUser: () => {},
     };
   }

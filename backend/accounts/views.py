@@ -3,6 +3,7 @@ from rest_framework.response import Response
 from django.contrib.auth import authenticate, login, logout
 from django.db.models import Q
 from django.utils import timezone
+from zoneinfo import ZoneInfo
 import datetime
 import random
 from .models import User, OTPVerification
@@ -57,11 +58,38 @@ class LoginView(views.APIView):
             }, status=status.HTTP_200_OK)
         return Response({"detail": "Invalid email or password."}, status=status.HTTP_401_UNAUTHORIZED)
 
+LOGOUT_WINDOW_START = datetime.time(16, 0)
+LOGOUT_WINDOW_END = datetime.time(22, 0)
+LOGOUT_WINDOW_LABEL = "4:00 PM - 10:00 PM IST"
+
+
+def is_within_logout_window(now=None) -> bool:
+    """Allow manual logout only between 4:00 PM and 10:00 PM IST without closing active sessions outside it."""
+    current = now or timezone.now()
+    ist_time = timezone.localtime(current, ZoneInfo("Asia/Kolkata")).time()
+    return LOGOUT_WINDOW_START <= ist_time <= LOGOUT_WINDOW_END
+
+
 class LogoutView(views.APIView):
     authentication_classes = []
 
     def post(self, request):
-        return Response({"message": "Successfully logged out."})
+        if not is_within_logout_window():
+            return Response(
+                {
+                    "detail": f"Logout is only allowed between {LOGOUT_WINDOW_LABEL}. Your session remains active.",
+                    "allowed": False,
+                    "window": LOGOUT_WINDOW_LABEL,
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        return Response(
+            {
+                "message": "Successfully logged out.",
+                "allowed": True,
+                "window": LOGOUT_WINDOW_LABEL,
+            }
+        )
 
 class ForgotPasswordView(views.APIView):
     def post(self, request):
