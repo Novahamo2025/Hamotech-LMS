@@ -341,3 +341,54 @@ class HamotechLMSAPITests(TestCase):
             res_after = self.client.get(f"/api/v1/topics/{self.t1.id}/lesson/?lang=en")
             blob2 = "\n".join((b.get("text") or "") for b in res_after.data["content_blocks"])
             self.assertIn("Edited via tutorial reader modal.", blob2)
+
+    def test_is_poor_translation_and_course_modules_heals_mixed_english_titles(self):
+        """Modules endpoint heals stale mixed-English titles so te/ta/ms render strictly in one language."""
+        from courses.models import LocalizedLesson
+        from courses.translation_service import is_poor_translation, strip_bilingual_english_glosses
+
+        # Mixed-English and legacy glossary strings must be detected across te/ta/ms
+        self.assertTrue(is_poor_translation("పరిచయం (Introduction) to వేరియబుల్స్ (Variables)", "te"))
+        self.assertTrue(is_poor_translation("Creating and Assigning మాறிகள் (Variables)", "ta"))
+        self.assertTrue(is_poor_translation("Basic Python தொடரியல் (Syntax) and indentation", "ta"))
+        self.assertTrue(is_poor_translation("Creating and Assigning pembolehubah (Variables)", "ms"))
+        self.assertTrue(is_poor_translation("Pengenalan to pembolehubah (Variables)", "ms"))
+        self.assertTrue(is_poor_translation("Python Operators", "ms"))
+        self.assertFalse(is_poor_translation("వేరియబుల్స్ పరిచయం", "te"))
+        self.assertFalse(is_poor_translation("மாறிகள் அறிமுகம்", "ta"))
+        self.assertFalse(is_poor_translation("Pengenalan kepada Pembolehubah", "ms"))
+
+        self.assertEqual(strip_bilingual_english_glosses("స్ట్రింగ్ డేటా రకం (str)", "te"), "స్ట్రింగ్ డేటా రకం")
+        self.assertEqual(strip_bilingual_english_glosses("Module 3 ·", "en"), "Module 3")
+
+        # Update Module 2 & create Module 3 with stale mixed-English LocalizedLesson titles like production
+        self.m2.name = "Module 2 · variables and Data Types"
+        self.m2.save()
+        t2_1 = Topic.objects.create(module=self.m2, name="Introduction to Variables", order_number=1)
+        t2_2 = Topic.objects.create(module=self.m2, name="Creating and Assigning Variables", order_number=2)
+        t2_5 = Topic.objects.create(module=self.m2, name="STRING DATA TYPE (str)", order_number=5)
+        m3 = Module.objects.create(course=self.course, name="Module 3 ·", sequence_number=3)
+        t3_1 = Topic.objects.create(module=m3, name="Python Operators", order_number=1)
+
+        LocalizedLesson.objects.create(topic=t2_1, language_code="te", title="పరిచయం (Introduction) to వేరియబుల్స్ (Variables)", what_and_why="x")
+        LocalizedLesson.objects.create(topic=t2_2, language_code="ta", title="Creating and Assigning மாறிகள் (Variables)", what_and_why="x")
+        LocalizedLesson.objects.create(topic=t3_1, language_code="ms", title="Python Operators", what_and_why="x")
+
+        res = self.client.get(f"/api/v1/courses/{self.course.id}/modules/")
+        self.assertEqual(res.status_code, 200)
+        mods = res.data["modules"]
+        self.assertEqual(mods[1]["localized_names"]["te"], "మాడ్యూల్ 2 · వేరియబుల్స్ మరియు డేటా రకాలు")
+        self.assertEqual(mods[2]["localized_names"]["te"], "మాడ్యూల్ 3")
+        self.assertEqual(mods[2]["localized_names"]["ta"], "தொகுதி 3")
+        self.assertEqual(mods[2]["localized_names"]["ms"], "Modul 3")
+
+        m2_topics = {t["order"]: t["localized_titles"] for t in mods[1]["topics"]}
+        self.assertEqual(m2_topics[1]["te"], "వేరియబుల్స్ పరిచయం")
+        self.assertEqual(m2_topics[2]["ta"], "மாறிகளை உருவாக்குதல் மற்றும் ஒதுக்குதல்")
+        self.assertEqual(m2_topics[5]["te"], "స్ట్రింగ్ డేటా రకం")
+        self.assertNotIn("(str)", m2_topics[5]["te"])
+
+        m3_topics = {t["order"]: t["localized_titles"] for t in mods[2]["topics"]}
+        self.assertEqual(m3_topics[1]["te"], "పైథాన్ ఆపరేటర్లు")
+        self.assertEqual(m3_topics[1]["ta"], "பைதான் செயல்பாட்டுக் குறிகள்")
+        self.assertEqual(m3_topics[1]["ms"], "Operator Python")

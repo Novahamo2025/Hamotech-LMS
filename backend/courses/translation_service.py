@@ -74,6 +74,17 @@ _LEGACY_GLOSSARY_MARKERS = (
     "(Data Types)",
     "(Syntax)",
     "(Introduction)",
+    "(Integer)",
+    "(Float)",
+    "(String)",
+    "(Boolean)",
+    "(str)",
+    "(bool)",
+    "(int)",
+    "(float)",
+    "Creating and Assigning",
+    "Names and Naming Rules",
+    "Python Operators",
 )
 
 _MS_ENGLISH_MARKERS = (
@@ -84,7 +95,171 @@ _MS_ENGLISH_MARKERS = (
     "creating and assigning",
     "common pitfalls",
     "writing the first",
+    "names and naming rules",
+    "python operators",
+    "history and development",
+    "why python is popular",
+    "features of python",
+    "applications of python",
+    "installing python",
+    "understanding print",
+    "comments in python",
+    "basic python",
+    "and indentation",
 )
+
+_INDIC_ENGLISH_WORD_RE = re.compile(
+    r"\b(?:the|and|to|of|for|with|is|are|was|were|what|why|how|creating|assigning|"
+    r"names|naming|rules|operators|features|applications|history|development|popular|"
+    r"installing|setting|writing|first|understanding|comments|basic|indentation|"
+    r"variables|variable|integer|float|string|boolean|data|types?)\b",
+    re.I,
+)
+
+_MS_ENGLISH_WORD_RE = re.compile(
+    r"\b(?:the|is|are|was|were|have|has|had|this|that|these|those|with|from|"
+    r"before|after|what|why|how|which|where|when|and|or|for|to|of|creating|"
+    r"assigning|variables|variable|names|naming|rules|operators|introduction|"
+    r"history|development|features|applications|installing|setting|writing|first|"
+    r"understanding|comments|indentation|string|float|types|learn|objectives|situation)\b",
+    re.I,
+)
+
+_ENGLISH_PAREN_GLOSS_RE = re.compile(
+    r"\s*\((?:Variable|Variables|Data Types?|Syntax|Introduction|Integer|Float|String|Boolean|str|bool|int|float|Programming|Module|Topic)\)",
+    re.I,
+)
+
+# Clean single-language title mappings (pure target language with zero English glosses)
+STANDARD_TITLE_TRANSLATIONS: Dict[str, Dict[str, str]] = {
+    "python basics": {
+        "te": "పైథాన్ బేసిక్స్",
+        "ta": "பைதான் அடிப்படைகள்",
+        "ms": "Asas Python",
+    },
+    "introduction to python": {
+        "te": "పైథాన్ పరిచయం",
+        "ta": "பைதான் அறிமுகம்",
+        "ms": "Pengenalan kepada Python",
+    },
+    "what is python?": {
+        "te": "పైథాన్ అంటే ఏమిటి?",
+        "ta": "பைதான் என்றால் என்ன?",
+        "ms": "Apakah Python?",
+    },
+    "history and development of python.": {
+        "te": "పైథాన్ చరిత్ర మరియు అభివృద్ధి.",
+        "ta": "பைத்தானின் வரலாறு மற்றும் வளர்ச்சி.",
+        "ms": "Sejarah dan perkembangan Python.",
+    },
+    "history and development of python": {
+        "te": "పైథాన్ చరిత్ర మరియు అభివృద్ధి",
+        "ta": "பைத்தானின் வரலாறு மற்றும் வளர்ச்சி",
+        "ms": "Sejarah dan perkembangan Python",
+    },
+    "why python is popular?": {
+        "te": "పైథాన్ ఎందుకు ప్రసిద్ధి చెందింది?",
+        "ta": "பைதான் ஏன் பிரபலமானது?",
+        "ms": "Mengapa Python popular?",
+    },
+    "features of python": {
+        "te": "పైథాన్ యొక్క లక్షణాలు",
+        "ta": "பைத்தானின் அம்சங்கள்",
+        "ms": "Ciri-ciri Python",
+    },
+    "applications of python": {
+        "te": "పైథాన్ అప్లికేషన్లు",
+        "ta": "பைத்தானின் பயன்பாடுகள்",
+        "ms": "Aplikasi Python",
+    },
+    "installing python and setting up vs code": {
+        "te": "పైథాన్ ఇన్‌స్టాలేషన్ మరియు విఎస్ కోడ్ సెటప్",
+        "ta": "பைதான் நிறுவல் மற்றும் விஎஸ் கோடு அமைப்பு",
+        "ms": "Memasang Python dan menyediakan Kod VS",
+    },
+    "writing the first python program": {
+        "te": "మొదటి పైథాన్ ప్రోగ్రామ్ రాయడం",
+        "ta": "முதல் பைதான் நிரலை எழுதுதல்",
+        "ms": "Menulis program Python pertama",
+    },
+    "understanding print()": {
+        "te": "ప్రింట్ ఫంక్షన్ అవగాహన",
+        "ta": "அச்சிடும் செயல்பாட்டைப் புரிந்துகொள்ளுதல்",
+        "ms": "Memahami fungsi cetak",
+    },
+    "comments in python": {
+        "te": "పైథాన్‌లో కామెంట్లు",
+        "ta": "பைத்தானில் குறிப்புகள்",
+        "ms": "Komen dalam Python",
+    },
+    "basic python syntax and indentation": {
+        "te": "ప్రాథమిక పైథాన్ సింటాక్స్ మరియు ఇండెంటేషన్",
+        "ta": "அடிப்படை பைதான் தொடரியல் மற்றும் உள்தள்ளல்",
+        "ms": "Sintaks dan lekukan Python asas",
+    },
+    "python operators": {
+        "te": "పైథాన్ ఆపరేటర్లు",
+        "ta": "பைதான் ஆపరేటర్లు" if False else "பைதான் செயல்பாட்டுக் குறிகள்",
+        "ms": "Operator Python",
+    },
+    "module 2 · variables and data types": {
+        "te": "మాడ్యూల్ 2 · వేరియబుల్స్ మరియు డేటా రకాలు",
+        "ta": "தொகுதி 2 · மாறிகள் மற்றும் தரவு வகைகள்",
+        "ms": "Modul 2 · Pembolehubah dan Jenis Data",
+    },
+    "variables and data types": {
+        "te": "వేరియబుల్స్ మరియు డేటా రకాలు",
+        "ta": "மாறிகள் மற்றும் தரவு வகைகள்",
+        "ms": "Pembolehubah dan Jenis Data",
+    },
+    "introduction to variables": {
+        "te": "వేరియబుల్స్ పరిచయం",
+        "ta": "மாறிகள் அறிமுகம்",
+        "ms": "Pengenalan kepada Pembolehubah",
+    },
+    "creating and assigning variables": {
+        "te": "వేరియబుల్స్ సృష్టించడం మరియు కేటాయించడం",
+        "ta": "மாறிகளை உருவாக்குதல் மற்றும் ஒதுக்குதல்",
+        "ms": "Mencipta dan Menetapkan Pembolehubah",
+    },
+    "variable names and naming rules": {
+        "te": "వేరియబుల్ పేర్లు మరియు నామకరణ నియమాలు",
+        "ta": "மாறி பெயர்கள் மற்றும் பெயரிடும் விதிகள்",
+        "ms": "Nama Pembolehubah dan Peraturan Penamaan",
+    },
+    "integer and float data types": {
+        "te": "పూర్ణాంకం మరియు ఫ్లోట్ డేటా రకాలు",
+        "ta": "முழு எண் மற்றும் மிதவை தரவு வகைகள்",
+        "ms": "Jenis Data Integer dan Terapung",
+    },
+    "string data type (str)": {
+        "te": "స్ట్రింగ్ డేటా రకం",
+        "ta": "சரம் தரவு வகை",
+        "ms": "Jenis Data Rentetan",
+    },
+    "boolean data type (bool)": {
+        "te": "బూలియన్ డేటా రకం",
+        "ta": "பூலியன் தரவு வகை",
+        "ms": "Jenis Data Boolean",
+    },
+}
+
+
+def strip_bilingual_english_glosses(text: str, target_lang: str) -> str:
+    """Removes redundant English parenthetical glosses and dangling module separators."""
+    if not text:
+        return ""
+    lang = (target_lang or "en").lower().strip()
+    out = text.strip()
+    if lang in ("te", "ta", "ms"):
+        out = _ENGLISH_PAREN_GLOSS_RE.sub("", out)
+        # Remove inline `(English Word)` glosses directly following non-ASCII script
+        if lang in ("te", "ta"):
+            out = re.sub(r"([\u0B80-\u0CFF])\s*\([A-Za-z][A-Za-z0-9\s\-_]{1,28}\)", r"\1", out)
+    # Clean dangling trailing dot separator like "Module 3 ·" -> "Module 3"
+    out = re.sub(r"\s*[·•]\s*$", "", out).strip()
+    out = re.sub(r"\s{2,}", " ", out)
+    return out
 
 
 def is_poor_translation(text: Optional[str], target_lang: str) -> bool:
@@ -99,7 +274,7 @@ def is_poor_translation(text: Optional[str], target_lang: str) -> bool:
         return False
 
     cleaned = re.sub(r"```[\s\S]*?```|`[^`\n]+`", " ", text)
-    if any(marker in cleaned for marker in _LEGACY_GLOSSARY_MARKERS):
+    if any(marker.lower() in cleaned.lower() for marker in _LEGACY_GLOSSARY_MARKERS):
         return True
 
     if lang in ("te", "ta"):
@@ -115,11 +290,22 @@ def is_poor_translation(text: Optional[str], target_lang: str) -> bool:
             return False
         if native_letters == 0 and latin_letters > 2:
             return True
-        return (latin_letters / total) > 0.42
+        if _INDIC_ENGLISH_WORD_RE.search(cleaned) and len(cleaned) <= 120:
+            return True
+        if len(_INDIC_ENGLISH_WORD_RE.findall(cleaned)) >= 2:
+            return True
+        return (latin_letters / total) > 0.35
 
     if lang == "ms":
         lower = cleaned.lower()
-        return any(marker in lower for marker in _MS_ENGLISH_MARKERS)
+        if any(marker in lower for marker in _MS_ENGLISH_MARKERS):
+            return True
+        eng_hits = _MS_ENGLISH_WORD_RE.findall(cleaned)
+        if len(cleaned) <= 100 and len(eng_hits) >= 1:
+            return True
+        if len(eng_hits) >= 3:
+            return True
+        return False
 
     return False
 
@@ -577,7 +763,7 @@ def translate_text(text: str, target_lang: str) -> str:
 
     translated_paras = [p for p in para_results if p]
 
-    result = "\n\n".join(translated_paras)
+    result = strip_bilingual_english_glosses("\n\n".join(translated_paras), target_lang)
     if result and not is_poor_translation(result, target_lang):
         _TRANSLATION_CACHE[cache_key] = result
     return result
@@ -933,3 +1119,100 @@ def schedule_multilingual_generation(
 
     threading.Thread(target=_worker, daemon=True).start()
     return None
+
+
+def resolve_clean_title(raw_title: str, target_lang: str) -> str:
+    """Resolve a clean single-language title (no merged English glosses) for a module, topic, or course."""
+    clean_src = re.sub(r"\s*[·•]\s*$", "", (raw_title or "").strip()).strip()
+    lang = (target_lang or "en").lower().strip()
+    if lang not in ("te", "ta", "ms") or not clean_src:
+        return clean_src
+
+    mapped = STANDARD_TITLE_TRANSLATIONS.get(clean_src.lower(), {}).get(lang)
+    if mapped:
+        return mapped
+
+    # Handle generic "Module N" or "Module N · Subtitle"
+    mod_match = re.match(r"^Module\s+(\d+)(?:\s*[·•:-]\s*(.*))?$", clean_src, re.I)
+    if mod_match:
+        num = mod_match.group(1)
+        sub = (mod_match.group(2) or "").strip()
+        prefix_map = {"te": f"మాడ్యూల్ {num}", "ta": f"தொகுதி {num}", "ms": f"Modul {num}"}
+        prefix = prefix_map[lang]
+        if not sub:
+            return prefix
+        sub_trans = resolve_clean_title(sub, lang)
+        return f"{prefix} · {sub_trans}".strip()
+
+    translated = translate_text(clean_src, lang) or clean_src
+    return strip_bilingual_english_glosses(translated, lang)
+
+
+def repair_course_localized_titles(course) -> Dict[int, Dict[str, str]]:
+    """
+    Ensures every topic in `course` has clean, non-English-mixed `te`/`ta`/`ms` titles,
+    healing stale/legacy `LocalizedLesson.title` records in DB automatically.
+    """
+    from courses.models import LocalizedLesson
+
+    topics = list(course.modules.prefetch_related("topics__localized_lessons").all())
+    result_map: Dict[int, Dict[str, str]] = {}
+    pending_tasks: List[tuple[Any, str, str, Optional[Any]]] = []
+
+    for mod in topics:
+        for top in mod.topics.all():
+            en_title = re.sub(r"\s*[·•]\s*$", "", (top.lesson_title or top.name or "").strip()).strip()
+            existing_by_lang = {l.language_code: l for l in top.localized_lessons.all()}
+            t_map: Dict[str, str] = {"en": en_title}
+
+            for lang in ("te", "ta", "ms"):
+                existing = existing_by_lang.get(lang)
+                cleaned_existing = strip_bilingual_english_glosses(existing.title, lang) if (existing and existing.title) else ""
+                if cleaned_existing and not is_poor_translation(cleaned_existing, lang):
+                    if existing and cleaned_existing != existing.title:
+                        existing.title = cleaned_existing[:200]
+                        existing.save(update_fields=["title"])
+                    t_map[lang] = cleaned_existing
+                else:
+                    mapped = STANDARD_TITLE_TRANSLATIONS.get(en_title.lower(), {}).get(lang)
+                    if mapped:
+                        t_map[lang] = mapped
+                        _persist_repaired_title(top, lang, mapped, existing)
+                    else:
+                        pending_tasks.append((top, lang, en_title, existing))
+
+            result_map[top.id] = t_map
+
+    if pending_tasks:
+        def _resolve_one(item):
+            top, lang, en_title, existing = item
+            clean = resolve_clean_title(en_title, lang)[:200]
+            return (top, lang, clean, existing)
+
+        with ThreadPoolExecutor(max_workers=min(len(pending_tasks), 4)) as executor:
+            for top, lang, clean, existing in executor.map(_resolve_one, pending_tasks):
+                result_map.setdefault(top.id, {"en": top.lesson_title or top.name})[lang] = clean
+                if clean and not is_poor_translation(clean, lang):
+                    _persist_repaired_title(top, lang, clean, existing)
+
+    return result_map
+
+
+def _persist_repaired_title(topic, lang: str, clean_title: str, existing=None):
+    from courses.models import LocalizedLesson
+
+    safe_title = clean_title[:200]
+    if existing is not None:
+        if existing.title != safe_title:
+            existing.title = safe_title
+            existing.save(update_fields=["title"])
+    else:
+        LocalizedLesson.objects.get_or_create(
+            topic=topic,
+            language_code=lang,
+            defaults={
+                "title": safe_title,
+                "what_and_why": "",
+                "syntax_sample": "",
+            },
+        )

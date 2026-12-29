@@ -144,8 +144,14 @@ class CourseModulesListView(views.APIView):
         if not course:
             return Response({"detail": "Course not found"}, status=status.HTTP_404_NOT_FOUND)
 
+        from courses.translation_service import (
+            repair_course_localized_titles,
+            resolve_clean_title,
+        )
+
         student = get_current_student(request)
-        modules = course.modules.all().order_by('sequence_number')
+        modules = course.modules.prefetch_related('topics__localized_lessons').order_by('sequence_number')
+        repaired_titles_map = repair_course_localized_titles(course)
 
         modules_data = []
         total_topics = 0
@@ -170,10 +176,8 @@ class CourseModulesListView(views.APIView):
                     elif tp and (tp.guided_programs_done > 0 or tp.is_tutorial_read):
                         status_str = "In progress"
 
-                localized_titles = {
-                    l.language_code: l.title
-                    for l in top.localized_lessons.all()
-                    if l.title
+                localized_titles = repaired_titles_map.get(top.id) or {
+                    "en": top.lesson_title or top.name,
                 }
                 mod_topics_data.append({
                     "id": f"top_{mod.sequence_number}{top.order_number}",
@@ -211,12 +215,12 @@ class CourseModulesListView(views.APIView):
             elif mod_completed == len(topics) and len(topics) > 0:
                 mod_state = "PASSED"
 
-            from courses.translation_service import translate_text
+            mod_clean_en = resolve_clean_title(mod.name, "en")
             mod_localized_names = {
-                "en": mod.name,
-                "te": translate_text(mod.name, "te") or mod.name,
-                "ta": translate_text(mod.name, "ta") or mod.name,
-                "ms": translate_text(mod.name, "ms") or mod.name,
+                "en": mod_clean_en,
+                "te": resolve_clean_title(mod.name, "te") or mod_clean_en,
+                "ta": resolve_clean_title(mod.name, "ta") or mod_clean_en,
+                "ms": resolve_clean_title(mod.name, "ms") or mod_clean_en,
             }
 
             modules_data.append({
@@ -224,7 +228,7 @@ class CourseModulesListView(views.APIView):
                 "module_id": mod.id,
                 "courseId": str(course.id),
                 "order": mod.sequence_number,
-                "title": mod.name,
+                "title": mod_clean_en,
                 "localized_names": mod_localized_names,
                 "description": mod.description,
                 "state": mod_state,
@@ -237,11 +241,18 @@ class CourseModulesListView(views.APIView):
             })
 
         course_pct = int((total_completed / total_topics) * 100) if total_topics > 0 else 0
+        course_localized_titles = {
+            "en": course.title,
+            "te": resolve_clean_title(course.title, "te") or course.title,
+            "ta": resolve_clean_title(course.title, "ta") or course.title,
+            "ms": resolve_clean_title(course.title, "ms") or course.title,
+        }
 
         return Response({
             "course": {
                 "id": course.id,
                 "title": course.title,
+                "localized_titles": course_localized_titles,
                 "slug": course.slug,
                 "total_topics": total_topics,
                 "completed_topics": total_completed,
@@ -543,6 +554,8 @@ def resolve_localized_lesson_and_blocks(topic, lang='en'):
     from courses.translation_service import (
         auto_generate_multilingual_lessons_for_topic,
         is_poor_translation,
+        resolve_clean_title,
+        strip_bilingual_english_glosses,
         translate_blocks,
         translate_text,
     )
@@ -576,12 +589,13 @@ def resolve_localized_lesson_and_blocks(topic, lang='en'):
         cached_blocks = lesson.content_blocks if (lesson and isinstance(lesson.content_blocks, list)) else []
         cache_valid = len(cached_blocks) == len(base_blocks) and len(cached_blocks) > 0
         if cache_valid:
-            first_prose = next(
-                (b.get('text', '') for b in cached_blocks if isinstance(b, dict) and b.get('type') in ('paragraph', 'heading', 'subheading') and b.get('text')),
-                ''
-            )
-            if first_prose and is_poor_translation(first_prose, lang):
-                cache_valid = False
+            for b in cached_blocks:
+                if not isinstance(b, dict) or b.get('type') not in ('paragraph', 'heading', 'subheading'):
+                    continue
+                txt = (b.get('text') or '').strip()
+                if txt and is_poor_translation(txt, lang):
+                    cache_valid = False
+                    break
 
         if not cache_valid:
             translated_blocks = translate_blocks(base_blocks, lang)
@@ -605,7 +619,11 @@ def resolve_localized_lesson_and_blocks(topic, lang='en'):
     else:
         content_blocks = build_blocks_from_localized_lesson(topic, lang) or get_default_blocks_for_topic(topic, lang)
 
-    topic_lesson_title = (lesson.title if lesson and lesson.title else None) or translate_text(topic.lesson_title or topic.name, lang) or topic.lesson_title or topic.name
+    raw_title = (lesson.title if lesson and lesson.title else None)
+    if raw_title and not is_poor_translation(raw_title, lang):
+        topic_lesson_title = strip_bilingual_english_glosses(raw_title, lang)
+    else:
+        topic_lesson_title = resolve_clean_title(topic.lesson_title or topic.name, lang) or topic.lesson_title or topic.name
     return lesson, content_blocks, topic_lesson_title
 
 

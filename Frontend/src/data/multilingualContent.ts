@@ -101,6 +101,23 @@ export interface LocalizedUIStrings {
   manageFacultyPortal: string;
   hideTopicsSidebar: string;
   showTopicsSidebar: string;
+  endOfModuleQuiz: (num: number) => string;
+  passThreshold: (score: number) => string;
+  backToLesson: string;
+  noQuizQuestionsTitle: string;
+  noQuizQuestionsDesc: string;
+  returnToTopics: string;
+  retakeQuiz: string;
+  backToCurriculum: string;
+  detailedAnswerReview: string;
+  correctLabel: string;
+  incorrectLabel: string;
+  answeredLabel: (done: number, total: number) => string;
+  questionsCountLabel: (count: number) => string;
+  quizResultTitle: (num: number) => string;
+  quizPassedHeadline: string;
+  quizKeepPracticingHeadline: string;
+  quizScoreBreakdown: (correct: number, total: number) => string;
 }
 
 export const UI_I18N: Record<LanguageCode, LocalizedUIStrings> = {
@@ -203,6 +220,23 @@ export const UI_I18N: Record<LanguageCode, LocalizedUIStrings> = {
     manageFacultyPortal: 'Manage in Faculty Portal →',
     hideTopicsSidebar: 'Collapse topics sidebar',
     showTopicsSidebar: 'Expand topics sidebar',
+    endOfModuleQuiz: (num) => `End-of-Module Quiz • Module ${num}`,
+    passThreshold: (score) => `Pass Threshold: ${score}%`,
+    backToLesson: 'Back to Lesson',
+    noQuizQuestionsTitle: 'No Quiz Questions Uploaded Yet',
+    noQuizQuestionsDesc: 'Your trainer has not uploaded quiz questions for this module yet. Please review the module topics or check back shortly.',
+    returnToTopics: 'Return to Topics',
+    retakeQuiz: 'Retake Quiz',
+    backToCurriculum: 'Back to Curriculum',
+    detailedAnswerReview: 'Detailed Answer Review',
+    correctLabel: 'Correct',
+    incorrectLabel: 'Incorrect',
+    answeredLabel: (done, total) => `Answered: ${done} / ${total}`,
+    questionsCountLabel: (count) => `${count} Question${count === 1 ? '' : 's'}`,
+    quizResultTitle: (num) => `Module ${num} Quiz Result`,
+    quizPassedHeadline: 'Congratulations! Quiz Passed',
+    quizKeepPracticingHeadline: 'Quiz Completed — Keep Practicing',
+    quizScoreBreakdown: (correct, total) => `${correct} out of ${total} Correct`,
   },
   te: {
     portalTitle: 'స్టూడెంట్ లెర్నింగ్ పోర్టల్',
@@ -303,6 +337,23 @@ export const UI_I18N: Record<LanguageCode, LocalizedUIStrings> = {
     manageFacultyPortal: 'ఫ్యాకల్టీ పోర్టల్‌లో నిర్వహించండి →',
     hideTopicsSidebar: 'టాపిక్స్ జాబితాను మూసివేయండి',
     showTopicsSidebar: 'టాపిక్స్ జాబితాను చూపండి',
+    endOfModuleQuiz: (num) => `మాడ్యూల్ ముగింపు క్విజ్ • మాడ్యూల్ ${num}`,
+    passThreshold: (score) => `ఉత్తీర్ణత శాతం: ${score}%`,
+    backToLesson: 'పాఠానికి తిరిగి వెళ్ళండి',
+    noQuizQuestionsTitle: 'ఇంకా క్విజ్ ప్రశ్నలు అప్‌లోడ్ చేయలేదు',
+    noQuizQuestionsDesc: 'ఈ మాడ్యూల్ కోసం మీ ట్రైనర్ ఇంకా క్విజ్ ప్రశ్నలను అప్‌లోడ్ చేయలేదు. దయచేసి టాపిక్‌లను సమీక్షించండి.',
+    returnToTopics: 'టాపిక్స్‌కు తిరిగి వెళ్ళండి',
+    retakeQuiz: 'మళ్లీ క్విజ్ రాయండి',
+    backToCurriculum: 'పాఠ్యాంశానికి తిరిగి వెళ్ళండి',
+    detailedAnswerReview: 'వివరణాత్మక సమాధాన సమీక్ష',
+    correctLabel: 'సరైనది',
+    incorrectLabel: 'తప్పు',
+    answeredLabel: (done, total) => `సమాధానాలు: ${done} / ${total}`,
+    questionsCountLabel: (count) => `${count} ప్రశ్నలు`,
+    quizResultTitle: (num) => `మాడ్యూల్ ${num} క్విజ్ ఫలితం`,
+    quizPassedHeadline: 'అభినందనలు! క్విజ్‌లో ఉత్తీర్ణులయ్యారు',
+    quizKeepPracticingHeadline: 'క్విజ్ పూర్తయింది — సాధన కొనసాగించండి',
+    quizScoreBreakdown: (correct, total) => `${total} లో ${correct} సరైన సమాధానాలు`,
   },
   ta: {
     portalTitle: 'மாணவர் கற்றல் தளம்',
@@ -403,6 +454,23 @@ export const UI_I18N: Record<LanguageCode, LocalizedUIStrings> = {
     manageFacultyPortal: 'ஆசிரியர் தளத்தில் நிர்வகி →',
     hideTopicsSidebar: 'தலைப்புகள் பட்டியலை மூடு',
     showTopicsSidebar: 'தலைப்புகள் பட்டியலைத் திற',
+    endOfModuleQuiz: (num) => `தொகுதி இறுதி வினாடி வினா • தொகுதி ${num}`,
+    passThreshold: (score) => `தேர்ச்சி மதிப்பெண்: ${score}%`,
+    backToLesson: 'பாடத்திற்குத் திரும்பு',
+    noQuizQuestionsTitle: 'வினாடி வினா கேள்விகள் இன்னும் பதிவேற்றப்படவில்லை',
+    noQuizQuestionsDesc: 'இந்தத் தொகுதிக்கான வினாடி வினா கேள்விகளை உங்கள் ஆசிரியர் இன்னும் பதிவேற்றவில்லை.',
+    returnToTopics: 'தலைப்புகளுக்குத் திரும்பு',
+    retakeQuiz: 'மீண்டும் தேர்வு எழுதுக',
+    backToCurriculum: 'பாடத்திட்டத்திற்குத் திரும்பு',
+    detailedAnswerReview: 'விரிவான விடை மதிப்பாய்வு',
+    correctLabel: 'சரி',
+    incorrectLabel: 'தவறு',
+    answeredLabel: (done, total) => `பதிலளித்தது: ${done} / ${total}`,
+    questionsCountLabel: (count) => `${count} கேள்விகள்`,
+    quizResultTitle: (num) => `தொகுதி ${num} வினாடி வினா முடிவு`,
+    quizPassedHeadline: 'வாழ்த்துக்கள்! தேர்வில் தேர்ச்சி பெற்றீர்கள்',
+    quizKeepPracticingHeadline: 'தேர்வு முடிந்தது — தொடர்ந்து பயிற்சி செய்யுங்கள்',
+    quizScoreBreakdown: (correct, total) => `${total} இல் ${correct} சரியான விடைகள்`,
   },
   ms: {
     portalTitle: 'Portal Pembelajaran Pelajar',
@@ -503,6 +571,23 @@ export const UI_I18N: Record<LanguageCode, LocalizedUIStrings> = {
     manageFacultyPortal: 'Urus di Portal Pengajar →',
     hideTopicsSidebar: 'Tutup senarai topik',
     showTopicsSidebar: 'Buka senarai topik',
+    endOfModuleQuiz: (num) => `Kuiz Akhir Modul • Modul ${num}`,
+    passThreshold: (score) => `Had Lulus: ${score}%`,
+    backToLesson: 'Kembali ke Pelajaran',
+    noQuizQuestionsTitle: 'Tiada Soalan Kuiz Dimuat Naik Lagi',
+    noQuizQuestionsDesc: 'Pengajar anda belum memuat naik soalan kuiz untuk modul ini lagi. Sila semak topik modul terlebih dahulu.',
+    returnToTopics: 'Kembali ke Topik',
+    retakeQuiz: 'Ambil Semula Kuiz',
+    backToCurriculum: 'Kembali ke Kurikulum',
+    detailedAnswerReview: 'Semakan Jawapan Terperinci',
+    correctLabel: 'Betul',
+    incorrectLabel: 'Salah',
+    answeredLabel: (done, total) => `Dijawab: ${done} / ${total}`,
+    questionsCountLabel: (count) => `${count} Soalan`,
+    quizResultTitle: (num) => `Keputusan Kuiz Modul ${num}`,
+    quizPassedHeadline: 'Tahniah! Kuiz Lulus',
+    quizKeepPracticingHeadline: 'Kuiz Selesai — Teruskan Berlatih',
+    quizScoreBreakdown: (correct, total) => `${correct} daripada ${total} Betul`,
   },
 };
 
@@ -1418,45 +1503,144 @@ export const TOPIC_TRANSLATIONS: Record<string, Partial<Record<LanguageCode, Loc
   }
 };
 
-export const SIDEBAR_MODULES_I18N: Record<LanguageCode, { mod1: string; mod2: string }> = {
+export const SIDEBAR_MODULES_I18N: Record<LanguageCode, { mod1: string; mod2: string; mod3: string }> = {
   en: {
-    mod1: 'Module 1 · Intro to Python',
-    mod2: 'Module 2 · variables and Data Types',
+    mod1: 'Module 1 · Introduction to Python',
+    mod2: 'Module 2 · Variables and Data Types',
+    mod3: 'Module 3 · Operators',
   },
   te: {
     mod1: 'మాడ్యూల్ 1 · పైథాన్ పరిచయం',
-    mod2: 'మాడ్యూల్ 2 · వేరియబుల్స్ మరియు డేటా టైప్స్',
+    mod2: 'మాడ్యూల్ 2 · వేరియబుల్స్ మరియు డేటా రకాలు',
+    mod3: 'మాడ్యూల్ 3 · ఆపరేటర్లు',
   },
   ta: {
     mod1: 'தொகுதி 1 · பைதான் அறிமுகம்',
     mod2: 'தொகுதி 2 · மாறிகள் மற்றும் தரவு வகைகள்',
+    mod3: 'தொகுதி 3 · செயல்பாட்டுக் குறிகள்',
   },
   ms: {
     mod1: 'Modul 1 · Pengenalan kepada Python',
     mod2: 'Modul 2 · Pembolehubah dan Jenis Data',
+    mod3: 'Modul 3 · Operator',
+  },
+};
+
+export const COURSE_TITLES_I18N: Record<string, Record<LanguageCode, string>> = {
+  'python basics': {
+    en: 'Python Basics',
+    te: 'పైథాన్ బేసిక్స్',
+    ta: 'பைதான் அடிப்படைகள்',
+    ms: 'Asas Python',
+  },
+  'full stack development': {
+    en: 'Full Stack Development',
+    te: 'ఫుల్ స్టాక్ డెవలప్‌మెంట్',
+    ta: 'முழு அடுக்கு மேம்பாடு',
+    ms: 'Pembangunan Full Stack',
+  },
+  'java full stack': {
+    en: 'Java Full Stack',
+    te: 'జావా ఫుల్ స్టాక్',
+    ta: 'ஜாவா முழு அடுக்கு',
+    ms: 'Java Full Stack',
+  },
+  'software testing': {
+    en: 'Software Testing',
+    te: 'సాఫ్ట్‌వేర్ టెస్టింగ్',
+    ta: 'மென்பொருள் சோதனை',
+    ms: 'Pengujian Perisian',
   },
 };
 
 export const SIDEBAR_TOPICS_I18N: Record<string, Record<LanguageCode, string>> = {
-  '1.1': { en: 'What is Python?', te: 'పైథాన్ అంటే ఏమిటి?', ta: 'பைதான் என்றால் என்ன?', ms: 'Apakah itu Python?' },
-  '1.2': { en: 'History & Development', te: 'పైథాన్ చరిత్ర & అభివృద్ధి', ta: 'பைதான் வரலாறு மற்றும் வளர்ச்சி', ms: 'Sejarah & Perkembangan' },
-  '1.3': { en: 'Why Python is Popular?', te: 'పైథాన్ ఎందుకు ప్రాచుర్యం పొందింది?', ta: 'பைதான் ஏன் பிரபலமானது?', ms: 'Mengapa Python Popular?' },
-  '1.4': { en: 'Features of Python', te: 'పైథాన్ ఫీచర్లు & విశేషాలు', ta: 'பைத்தானின் சிறப்பம்சங்கள்', ms: 'Ciri-ciri Utama Python' },
-  '1.5': { en: 'Applications of Python', te: 'పైథాన్ అప్లికేషన్లు & ఉపయోగాలు', ta: 'பைத்தானின் பயன்பாடுகள்', ms: 'Aplikasi & Kegunaan Python' },
-  '1.6': { en: 'Installing Python & VS Code', te: 'పైథాన్ & VS కోడ్ ఇన్‌స్టాలేషన్', ta: 'பைதான் & VS Code நிறுவுதல்', ms: 'Memasang Python & VS Code' },
-  '1.7': { en: 'First Python Program', te: 'మొదటి పైథాన్ ప్రోగ్రామ్', ta: 'முதல் பைதான் நிரல்', ms: 'Program Python Pertama' },
-  '1.8': { en: 'Understanding print()', te: 'print() ఫంక్షన్ అవగాహన', ta: 'print() செயல்பாட்டை புரிந்துகொள்ளுதல்', ms: 'Memahami Fungsi print()' },
-  '1.9': { en: 'Comments in Python', te: 'పైథాన్‌లో కామెంట్స్', ta: 'பைத்தானில் குறிப்புகள்', ms: 'Komen dalam Python' },
-  '1.10': { en: 'Syntax & Indentation', te: 'బేసిక్ సింటాక్స్ & ఇండెంటేషన్', ta: 'அடிப்படை தொடரியல் மற்றும் உள்தள்ளல்', ms: 'Sintaks & Indentasi Asas' },
+  '1.1': { en: 'What is Python?', te: 'పైథాన్ అంటే ఏమిటి?', ta: 'பைதான் என்றால் என்ன?', ms: 'Apakah Python?' },
+  '1.2': { en: 'History and development of Python.', te: 'పైథాన్ చరిత్ర మరియు అభివృద్ధి', ta: 'பைத்தானின் வரலாறு மற்றும் வளர்ச்சி', ms: 'Sejarah dan perkembangan Python' },
+  '1.3': { en: 'Why Python is popular?', te: 'పైథాన్ ఎందుకు ప్రసిద్ధి చెందింది?', ta: 'பைதான் ஏன் பிரபலமானது?', ms: 'Mengapa Python popular?' },
+  '1.4': { en: 'Features of Python', te: 'పైథాన్ యొక్క లక్షణాలు', ta: 'பைத்தானின் அம்சங்கள்', ms: 'Ciri-ciri Python' },
+  '1.5': { en: 'Applications of Python', te: 'పైథాన్ అప్లికేషన్లు', ta: 'பைத்தானின் பயன்பாடுகள்', ms: 'Aplikasi Python' },
+  '1.6': { en: 'Installing Python and setting up VS Code', te: 'పైథాన్ ఇన్‌స్టాలేషన్ మరియు విఎస్ కోడ్ సెటప్', ta: 'பைதான் நிறுவல் மற்றும் விஎஸ் கோடு அமைப்பு', ms: 'Memasang Python dan Kod VS' },
+  '1.7': { en: 'Writing the first Python program', te: 'మొదటి పైథాన్ ప్రోగ్రామ్ రాయడం', ta: 'முதல் பைதான் நிரலை எழுதுதல்', ms: 'Menulis program Python pertama' },
+  '1.8': { en: 'Understanding print()', te: 'ప్రింట్ ఫంక్షన్ అవగాహన', ta: 'அச்சிடும் செயல்பாட்டைப் புரிந்துகொள்ளுதல்', ms: 'Memahami Fungsi Cetak' },
+  '1.9': { en: 'Comments in Python', te: 'పైథాన్‌లో కామెంట్లు', ta: 'பைத்தானில் குறிப்புகள்', ms: 'Komen dalam Python' },
+  '1.10': { en: 'Basic Python syntax and indentation', te: 'ప్రాథమిక పైథాన్ సింటాక్స్ మరియు ఇండెంటేషన్', ta: 'அடிப்படை பைதான் தொடரியல் மற்றும் உள்தள்ளல்', ms: 'Sintaks dan lekukan Python asas' },
+  '1.11': { en: 'Python Operators', te: 'పైథాన్ ఆపరేటర్లు', ta: 'பைதான் செயல்பாட்டுக் குறிகள்', ms: 'Operator Python' },
 
   // Module 2
   '2.1': { en: 'Introduction to Variables', te: 'వేరియబుల్స్ పరిచయం', ta: 'மாறிகள் அறிமுகம்', ms: 'Pengenalan kepada Pembolehubah' },
-  '2.2': { en: 'Creating and Assigning Variables', te: 'వేరియబుల్స్‌ను సృష్టించడం మరియు కేటాయించడం', ta: 'மாறிகளை உருவாக்குவதும் ஒதுக்குவதும்', ms: 'Mencipta dan Menetapkan Pemboleh Ubah' },
-  '2.3': { en: 'Operators in Python', te: 'పైథాన్‌లో ఆపరేటర్లు', ta: 'பைத்தானில் செயல்பாட்டுக் குறிகள்', ms: 'Operator dalam Python' },
-  '2.4': { en: 'Strings & Slicing', te: 'స్ట్రింగ్స్ & స్లైసింగ్ పద్ధతులు', ta: 'Strings மற்றும் Slicing முறைகள்', ms: 'Rentetan & Kaedah Slicing' },
-  '2.5': { en: 'Type Conversion', te: 'టైప్ కన్వర్షన్ (మార్పిడి)', ta: 'வகை மாற்றம் (Type Conversion)', ms: 'Penukaran Jenis (Type Casting)' },
-  '2.6': { en: 'Formatted Output', te: 'ఫార్మాట్ చేసిన అవుట్‌పుట్', ta: 'வடிவமைக்கப்பட்ட வெளியீடு', ms: 'Output Berformat (f-strings)' },
+  '2.2': { en: 'Creating and Assigning Variables', te: 'వేరియబుల్స్ సృష్టించడం మరియు కేటాయించడం', ta: 'மாறிகளை உருவாக்குதல் மற்றும் ஒதுக்குதல்', ms: 'Mencipta dan Menetapkan Pembolehubah' },
+  '2.3': { en: 'Variable Names and Naming Rules', te: 'వేరియబుల్ పేర్లు మరియు నామకరణ నియమాలు', ta: 'மாறி பெயர்கள் மற்றும் பெயரிடும் விதிகள்', ms: 'Nama Pembolehubah dan Peraturan Penamaan' },
+  '2.4': { en: 'Integer and Float Data Types', te: 'పూర్ణాంకం మరియు ఫ్లోట్ డేటా రకాలు', ta: 'முழு எண் மற்றும் மிதவை தரவு வகைகள்', ms: 'Jenis Data Integer dan Terapung' },
+  '2.5': { en: 'String Data Type', te: 'స్ట్రింగ్ డేటా రకం', ta: 'சரம் தரவு வகை', ms: 'Jenis Data Rentetan' },
+  '2.6': { en: 'Boolean Data Type', te: 'బూలియన్ డేటా రకం', ta: 'பூலியன் தரவு வகை', ms: 'Jenis Data Boolean' },
+
+  // Module 3
+  '3.1': { en: 'Python Operators', te: 'పైథాన్ ఆపరేటర్లు', ta: 'பைதான் செயல்பாட்டுக் குறிகள்', ms: 'Operator Python' },
 };
+
+const EXACT_TITLE_MAP: Record<string, Record<LanguageCode, string>> = Object.fromEntries(
+  Object.values(SIDEBAR_TOPICS_I18N).map((entry) => [entry.en.toLowerCase(), entry])
+);
+EXACT_TITLE_MAP['history & development'] = SIDEBAR_TOPICS_I18N['1.2'];
+EXACT_TITLE_MAP['installing python & vs code'] = SIDEBAR_TOPICS_I18N['1.6'];
+EXACT_TITLE_MAP['first python program'] = SIDEBAR_TOPICS_I18N['1.7'];
+EXACT_TITLE_MAP['syntax & indentation'] = SIDEBAR_TOPICS_I18N['1.10'];
+EXACT_TITLE_MAP['operators in python'] = SIDEBAR_TOPICS_I18N['1.11'];
+EXACT_TITLE_MAP['string data type (str)'] = SIDEBAR_TOPICS_I18N['2.5'];
+EXACT_TITLE_MAP['boolean data type (bool)'] = SIDEBAR_TOPICS_I18N['2.6'];
+
+const BILINGUAL_PAREN_RE = /\s*\((?:Variable|Variables|Data Types?|Syntax|Introduction|Integer|Float|String|Boolean|str|bool|int|float)\)/gi;
+const ENGLISH_MIXED_IN_INDIC_RE = /\b(?:the|and|to|of|for|with|creating|assigning|names|naming|rules|operators|introduction|history|development|features|applications|installing|setting|writing|first|understanding|comments|indentation|variables|variable|integer|float|string|boolean|data|types?)\b/i;
+const ENGLISH_MIXED_IN_MS_RE = /\b(?:the|and|to|of|for|with|creating|assigning|variables|variable|names|naming|rules|operators|introduction|history|development|features|applications|installing|setting|writing|first|understanding|comments|indentation|string|float|types?)\b/i;
+
+export function cleanLocalizedTitleText(text: string, lang: LanguageCode): string {
+  if (!text) return '';
+  let out = text.trim();
+  if (lang !== 'en') {
+    out = out.replace(BILINGUAL_PAREN_RE, '');
+    if (lang === 'te' || lang === 'ta') {
+      out = out.replace(/([\u0B80-\u0CFF])\s*\([A-Za-z][A-Za-z0-9\s\-_]{1,28}\)/g, '$1');
+    }
+  }
+  return out.replace(/\s*[·•]\s*$/, '').replace(/\s{2,}/g, ' ').trim();
+}
+
+export function isMixedOrUntranslatedTitle(text: string | undefined, lang: LanguageCode): boolean {
+  if (!text || !text.trim()) return true;
+  if (lang === 'en') return false;
+  if (BILINGUAL_PAREN_RE.test(text)) {
+    BILINGUAL_PAREN_RE.lastIndex = 0;
+    return true;
+  }
+  BILINGUAL_PAREN_RE.lastIndex = 0;
+  if (lang === 'te' || lang === 'ta') {
+    const hasNative = lang === 'te' ? /[\u0C00-\u0C7F]/.test(text) : /[\u0B80-\u0BFF]/.test(text);
+    if (!hasNative) return true;
+    return ENGLISH_MIXED_IN_INDIC_RE.test(text);
+  }
+  if (lang === 'ms') {
+    return ENGLISH_MIXED_IN_MS_RE.test(text);
+  }
+  return false;
+}
+
+export function translateCourseTitle(title: string | undefined, lang: LanguageCode): string {
+  if (!title) return '';
+  if (lang === 'en') return title;
+  const mapped = COURSE_TITLES_I18N[title.trim().toLowerCase()];
+  return mapped ? mapped[lang] : title;
+}
+
+export function translateCurriculumTitle(rawTitle: string | undefined, lang: LanguageCode, topicKey?: string): string {
+  const cleanedRaw = (rawTitle || '').replace(/\s*[·•]\s*$/, '').trim();
+  if (lang === 'en') return cleanedRaw;
+  const byExact = EXACT_TITLE_MAP[cleanedRaw.toLowerCase()];
+  if (byExact?.[lang]) return byExact[lang];
+  if (topicKey && SIDEBAR_TOPICS_I18N[topicKey]?.[lang]) {
+    return SIDEBAR_TOPICS_I18N[topicKey][lang];
+  }
+  return cleanLocalizedTitleText(cleanedRaw, lang);
+}
 
 /**
  * Smart multilingual content resolver that provides seamless language modulation

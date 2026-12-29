@@ -83,6 +83,10 @@ import {
   SIDEBAR_MODULES_I18N,
   SIDEBAR_TOPICS_I18N,
   LocalizedTopicContent,
+  cleanLocalizedTitleText,
+  isMixedOrUntranslatedTitle,
+  translateCourseTitle,
+  translateCurriculumTitle,
 } from '../../data/multilingualContent';
 
 const DEFAULT_COURSES: Course[] = [
@@ -1849,7 +1853,7 @@ export const StudentDashboard: React.FC = () => {
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <h2 className="text-xs font-black uppercase tracking-wider text-gray-800 truncate">
-                  {currentCourse?.title}
+                  {translateCourseTitle(currentCourse?.title, currentLanguage)}
                 </h2>
                 <p className="text-[11px] text-gray-500">
                   {isAdminOrTrainer
@@ -1931,20 +1935,22 @@ export const StudentDashboard: React.FC = () => {
               modules.map((mod, modIdx) => {
                 const modOrder = mod.order || modIdx + 1;
                 const isPy = isPythonTrack(currentCourse) || selectedCourseId === '1';
-                const stdModName = (SIDEBAR_MODULES_I18N as any).en?.[`mod${modOrder}`];
-                const dbModLocalized = mod.localized_names?.[currentLanguage];
+                const stdModName = (SIDEBAR_MODULES_I18N as any)[currentLanguage]?.[`mod${modOrder}`] ||
+                  (SIDEBAR_MODULES_I18N as any).en?.[`mod${modOrder}`];
+                const dbModLocalizedRaw = mod.localized_names?.[currentLanguage];
+                const dbModLocalized =
+                  dbModLocalizedRaw && !isMixedOrUntranslatedTitle(dbModLocalizedRaw, currentLanguage)
+                    ? cleanLocalizedTitleText(dbModLocalizedRaw, currentLanguage)
+                    : undefined;
                 const localizedModName =
                   currentLanguage === 'en'
-                    ? mod.title || stdModName || `Module ${modOrder}`
+                    ? cleanLocalizedTitleText(mod.title || stdModName || `Module ${modOrder}`, 'en')
                     : dbModLocalized ||
                       (isPy ? (SIDEBAR_MODULES_I18N as any)[currentLanguage]?.[`mod${modOrder}`] : undefined) ||
-                      mod.title ||
-                      `Module ${modOrder}`;
+                      cleanLocalizedTitleText(mod.title || `Module ${modOrder}`, currentLanguage);
 
                 const resolveTopicLabel = (item: any) => {
                   const topicKey = `${modOrder}.${item.order || 1}`;
-                  const dbLocalized = item.localized_titles?.[currentLanguage];
-                  if (dbLocalized) return dbLocalized;
                   const rawTitle = item.lesson_title || item.title || item.name;
                   const cleanTitle =
                     !rawTitle || rawTitle === 'Topic 1'
@@ -1953,11 +1959,15 @@ export const StudentDashboard: React.FC = () => {
                   if (currentLanguage === 'en') {
                     return cleanTitle || `Topic ${topicKey}`;
                   }
+                  const dbLocalized = item.localized_titles?.[currentLanguage];
+                  if (dbLocalized && !isMixedOrUntranslatedTitle(dbLocalized, currentLanguage)) {
+                    return cleanLocalizedTitleText(dbLocalized, currentLanguage);
+                  }
                   const preset = (SIDEBAR_TOPICS_I18N as any)[topicKey];
                   if (isPy && preset?.[currentLanguage]) {
                     return preset[currentLanguage];
                   }
-                  return cleanTitle || `Topic ${topicKey}`;
+                  return translateCurriculumTitle(cleanTitle, currentLanguage, topicKey) || cleanTitle || `Topic ${topicKey}`;
                 };
 
                 const modTopics = (mod.topics || []).filter((item) => {
@@ -2107,13 +2117,15 @@ export const StudentDashboard: React.FC = () => {
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-200 pb-4">
                     <div>
                       <span className="text-[11px] font-bold uppercase tracking-wider text-[#E52320] bg-red-50 px-2.5 py-1 rounded-md">
-                        End-of-Module Quiz &bull; Module {activeQuizModule.modOrder}
+                        {t.endOfModuleQuiz(activeQuizModule.modOrder)}
                       </span>
                       <h1 className="text-2xl sm:text-3xl font-black text-[#111827] mt-2">
-                        {quizData?.title || `Module ${activeQuizModule.modOrder} Quiz`}
+                        {currentLanguage === 'en'
+                          ? quizData?.title || t.moduleQuizTitle(activeQuizModule.modOrder)
+                          : t.moduleQuizTitle(activeQuizModule.modOrder)}
                       </h1>
                       <p className="text-xs text-gray-500 mt-1">
-                        {activeQuizModule.title} &bull; Pass Threshold: {quizData?.pass_score ?? 70}%
+                        {cleanLocalizedTitleText(activeQuizModule.title, currentLanguage)} &bull; {t.passThreshold(quizData?.pass_score ?? 70)}
                       </p>
                     </div>
                     <button
@@ -2121,28 +2133,28 @@ export const StudentDashboard: React.FC = () => {
                       className="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-bold flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
                     >
                       <ChevronLeft className="w-4 h-4" />
-                      <span>Back to Lesson</span>
+                      <span>{t.backToLesson}</span>
                     </button>
                   </div>
 
                   {quizLoading ? (
                     <div className="py-16 text-center">
-                      <Spinner size="lg" text="Loading Module Quiz Questions..." />
+                      <Spinner size="lg" text={t.running} />
                     </div>
                   ) : !quizData || quizData.questions.length === 0 ? (
                     <div className="p-10 text-center bg-gray-50 border border-dashed border-gray-300 rounded-2xl space-y-3">
                       <HelpCircle className="w-10 h-10 text-gray-400 mx-auto" />
                       <h3 className="text-base font-bold text-gray-800">
-                        No Quiz Questions Uploaded Yet
+                        {t.noQuizQuestionsTitle}
                       </h3>
                       <p className="text-xs text-gray-500 max-w-md mx-auto">
-                        Your trainer has not uploaded quiz questions for this module yet. Please review the module topics or check back shortly.
+                        {t.noQuizQuestionsDesc}
                       </p>
                       <button
                         onClick={() => setActiveQuizModule(null)}
                         className="px-4 py-2 rounded-xl bg-[#E52320] hover:bg-[#C51D1A] text-white text-xs font-bold cursor-pointer"
                       >
-                        Return to Topics
+                        {t.returnToTopics}
                       </button>
                     </div>
                   ) : quizResult ? (
@@ -2162,16 +2174,16 @@ export const StudentDashboard: React.FC = () => {
                         </div>
                         <div>
                           <span className="text-xs font-bold uppercase tracking-wider text-gray-500">
-                            Module {activeQuizModule.modOrder} Quiz Result
+                            {t.quizResultTitle(activeQuizModule.modOrder)}
                           </span>
                           <h2 className="text-2xl sm:text-3xl font-black text-gray-900 mt-1">
-                            {quizResult.is_passed ? 'Congratulations! Quiz Passed' : 'Quiz Completed — Keep Practicing'}
+                            {quizResult.is_passed ? t.quizPassedHeadline : t.quizKeepPracticingHeadline}
                           </h2>
                         </div>
                         <div className="inline-block bg-white px-8 py-4 rounded-2xl border border-gray-200 shadow-xs">
                           <span className="text-4xl font-black text-[#E52320]">{quizResult.score}%</span>
                           <span className="block text-xs font-bold text-gray-600 mt-1">
-                            {quizResult.correct_count} out of {quizResult.total_questions} Correct
+                            {t.quizScoreBreakdown(quizResult.correct_count, quizResult.total_questions)}
                           </span>
                         </div>
                         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
@@ -2183,20 +2195,20 @@ export const StudentDashboard: React.FC = () => {
                             className="px-4 py-2 rounded-xl bg-white border border-gray-300 hover:bg-gray-50 text-gray-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                           >
                             <RotateCcw className="w-4 h-4" />
-                            <span>Retake Quiz</span>
+                            <span>{t.retakeQuiz}</span>
                           </button>
                           <button
                             onClick={() => setActiveQuizModule(null)}
                             className="px-5 py-2 rounded-xl bg-[#E52320] hover:bg-[#C51D1A] text-white text-xs font-bold cursor-pointer"
                           >
-                            Back to Curriculum
+                            {t.backToCurriculum}
                           </button>
                         </div>
                       </div>
 
                       {/* Question-by-Question Review */}
                       <div className="space-y-4">
-                        <h3 className="text-sm font-black text-gray-900">Detailed Answer Review</h3>
+                        <h3 className="text-sm font-black text-gray-900">{t.detailedAnswerReview}</h3>
                         {quizResult.review.map((rev, idx) => (
                           <div key={rev.question_id} className="p-5 bg-white border border-gray-200 rounded-2xl space-y-3">
                             <div className="flex items-start justify-between gap-2">
@@ -2208,7 +2220,7 @@ export const StudentDashboard: React.FC = () => {
                                 rev.is_correct ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
                               )}>
                                 {rev.is_correct ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
-                                {rev.is_correct ? 'Correct' : 'Incorrect'}
+                                {rev.is_correct ? t.correctLabel : t.incorrectLabel}
                               </span>
                             </div>
                             {rev.code_snippet && (
@@ -2241,7 +2253,7 @@ export const StudentDashboard: React.FC = () => {
                             </div>
                             {rev.explanation && (
                               <p className="text-xs text-gray-600 bg-blue-50/60 border border-blue-100 rounded-xl p-3">
-                                <strong className="text-blue-900">Explanation:</strong> {rev.explanation}
+                                <strong className="text-blue-900">{t.explanationLabel}</strong> {rev.explanation}
                               </p>
                             )}
                           </div>
@@ -2253,10 +2265,10 @@ export const StudentDashboard: React.FC = () => {
                     <div className="space-y-5">
                       <div className="flex items-center justify-between bg-gray-50 px-4 py-3 rounded-xl border border-gray-200 text-xs">
                         <span className="font-bold text-gray-700">
-                          {quizData.questions.length} Question{quizData.questions.length === 1 ? '' : 's'}
+                          {t.questionsCountLabel(quizData.questions.length)}
                         </span>
                         <span className="font-extrabold text-[#E52320]">
-                          Answered: {Object.keys(quizAnswers).length} / {quizData.questions.length}
+                          {t.answeredLabel(Object.keys(quizAnswers).length, quizData.questions.length)}
                         </span>
                       </div>
 
@@ -2461,7 +2473,9 @@ export const StudentDashboard: React.FC = () => {
                 </div>
 
                 <h1 className="text-2xl sm:text-4xl font-black text-[#111827] tracking-tight">
-                  {lessonTitle || `${tutorialData?.order} ${tutorialData?.title}`}
+                  {lessonTitle && !isMixedOrUntranslatedTitle(lessonTitle, currentLanguage)
+                    ? cleanLocalizedTitleText(lessonTitle, currentLanguage)
+                    : `${tutorialData?.order} ${translateCurriculumTitle(tutorialData?.title, currentLanguage, selectedTopicId)}`}
                 </h1>
                 <RichLessonText
                   text={tutorialData?.overview}
